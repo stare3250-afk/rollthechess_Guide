@@ -106,6 +106,7 @@ function empty(title,msg,label){
 }
 function all(topic){
   const build=topic==='build';
+  if(!build&&!Object.hasOwn(topics,topic))topic='';
   const current=topics[topic]||build;
   const list=guides.filter(g=>!current||(build?g.topics.some(t=>['hero','growth'].includes(t)):g.topics.includes(topic)));
   const name=build?'사도 · 육성':topics[topic]||'전체 공략';
@@ -146,7 +147,8 @@ function render(animate=true,resetScroll=false){
     content.animate([{opacity:.55,transform:'perspective(1200px) rotateY(-4deg) translateX(7px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.22,.68,.3,1)'});
   }
   if(resetScroll){
-    if(tabs.getBoundingClientRect().top<0) tabs.scrollIntoView({block:'start'});
+    const edge = $('.cover').getBoundingClientRect().bottom;
+    if (edge < 0) window.scrollTo({top:route==='home'||!route ? 0 : Math.floor(window.scrollY+edge), behavior:'instant'});
     content.focus({preventScroll:true});
   }
 }

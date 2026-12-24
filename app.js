@@ -125,7 +125,23 @@ function bookmarkPage(){
 // Only the area below the binding and tabs turns. The new page stays live
 // throughout; disposable copies are inert and never participate in navigation.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const canMove = () => !reducedMotion.matches && typeof content.animate === 'function';
+// A reader may opt in on this tab without changing their device preferences.
+const motionButton=$('#motion');
+const motionKey='rollthechess.motion.1';
+let motionEnabled=!reducedMotion.matches;
+try{
+  const choice=sessionStorage.getItem(motionKey);
+  if(choice==='on'||choice==='off')motionEnabled=choice==='on';
+}catch{}
+const canMove=()=>motionEnabled && typeof content.animate==='function';
+function showMotionSetting(){
+  document.documentElement.dataset.motion=motionEnabled?'on':'off';
+  const action=motionEnabled?'애니메이션 끄기':'애니메이션 켜기';
+  motionButton.setAttribute('aria-pressed',String(motionEnabled));
+  motionButton.title=action;
+  motionButton.setAttribute('aria-label',action);
+}
+showMotionSetting();
 let page = null, cancelTurn = null;
 const sheetOrder = ['home','begin','all','topic','saved','official'];
 function motionFor(route,topic,text,animate){
@@ -218,7 +234,20 @@ function turnPage(outgoing,reverse){
 }
 window.addEventListener('resize',stopTurn);
 window.addEventListener('pagehide',stopTurn);
-reducedMotion.addEventListener?.('change',stopTurn);
+reducedMotion.addEventListener?.('change',()=>{
+  stopTurn();
+  motionEnabled=!reducedMotion.matches;
+  try{sessionStorage.removeItem(motionKey);}catch{}
+  showMotionSetting();
+});
+motionButton.addEventListener('click',()=>{
+  stopTurn();
+  motionEnabled=!motionEnabled;
+  showMotionSetting();
+  try{sessionStorage.setItem(motionKey,motionEnabled?'on':'off');}catch{}
+  if(canMove())turnPage(paperCopy(),false);
+  notify(motionEnabled?'애니메이션을 켰어요.':'애니메이션을 껐어요.');
+});
 function pulse(el,frames,duration=275){
   if(!el||!canMove())return;
   el.animate(frames,{duration,easing:'cubic-bezier(.19,.8,.31,1)'});
@@ -342,7 +371,7 @@ document.addEventListener('click',e=>{
   if(jump){
     stopTurn();
     const dest=document.getElementById(jump.dataset.jump);
-    dest.focus({preventScroll:true});dest.scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});
+    dest.focus({preventScroll:true});dest.scrollIntoView({block:'start',behavior:canMove()?'smooth':'instant'});
     return;
   }
   const a=e.target.closest('a[href^="#"]');

@@ -121,9 +121,172 @@ function bookmarkPage(){
     `<p class="hint">이 브라우저에 저장한 공략이에요.</p>`+Array.from(saved).reverse().map(id=>item(byId.get(id))).join(''):
     empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기'));
 }
+
+// Only the area below the binding and tabs turns. The new page stays live
+// throughout; disposable copies are inert and never participate in navigation.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const canMove = () => !reducedMotion.matches && typeof content.animate === 'function';
+let page = null, cancelTurn = null;
+const sheetOrder = ['home','begin','all','topic','saved','official'];
+function motionFor(route,topic,text,animate){
+  const name=text?'search':sheetOrder.includes(route)?route:'home';
+  const next={name,topic};
+  const from=page;
+  page=next;
+  if(!from||!canMove())return null;
+  if(name==='search')return from.name==='search'?'typing':'results';
+  if(!animate)return from.name==='search'?'results':null;
+  if(name===from.name&&topic===from.topic)return null;
+  if(['all','topic'].includes(from.name)&&['all','topic'].includes(name))return 'filter';
+  return sheetOrder.indexOf(name)>sheetOrder.indexOf(from.name)?'forward':'backward';
+}
+function paperCopy(){
+  const copy=content.cloneNode(true);
+  copy.removeAttribute('id');
+  copy.className='paper-copy';
+  copy.removeAttribute('tabindex');
+  copy.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  const past=Math.max(0,tabs.getBoundingClientRect().bottom-content.getBoundingClientRect().top);
+  copy.style.top=-Math.round(past)+'px';
+  return copy;
+}
+function stopTurn(){if(cancelTurn)cancelTurn();}
+function curlFrames(width,height,reverse){
+  const face=[],back=[],light=[],shadow=[];
+  // Reflect the lifted right edge over x = a + k*y. A changing slope lets the
+  // corner lift before the rest of the sheet and straighten at the spine.
+  for(let i=0;i<=32;i++){
+    const t=reverse?1-i/32:i/32;
+    const u=t*t*(3-2*t);
+    const lift=Math.sin(Math.PI*t);
+    const k=Math.min(.29,.34*width/height)*lift*(1.12-.46*u);
+    const a=width*(1-u)-height*k*.64;
+    const angle=Math.atan(k);
+    const dx=2*a/(1+k*k);
+    const y=k>0?Math.min(height,Math.max(0,(width-a)/k)):height;
+    const x=a+k*y;
+    const edge=a+'px 0px,'+x+'px '+y+'px';
+    const axis='translate3d('+a+'px,0,0) rotate('+-angle+'rad)';
+    face.push({clipPath:'polygon(0 0,'+edge+',100% 100%,0 100%)'});
+    back.push({
+      clipPath:'polygon('+edge+',100% '+y+'px,100% 0)',
+      transform:'translate3d('+dx+'px,'+(-dx*k)+'px,0) rotate('+(-2*angle)+'rad) scaleX(-1)'
+    });
+    light.push({transform:axis+' scaleX('+(.24+.76*lift)+')'});
+    shadow.push({transform:axis+' scaleX('+(.18+.82*lift)+')',opacity:Math.min(1,lift*2.6)});
+  }
+  return {face,back,light,shadow};
+}
+function turnPage(outgoing,reverse){
+  const box=content.getBoundingClientRect();
+  const height=Math.min(box.height,Math.ceil(window.innerHeight-Math.max(0,box.top))+32);
+  if(height<60||box.width<1)return;
+  const stage=document.createElement('div');
+  stage.className='paper-turn';
+  stage.setAttribute('aria-hidden','true');
+  stage.inert=true;
+  stage.style.top=content.offsetTop+'px';
+  stage.style.height=height+'px';
+  const layer=(name,parent=stage)=>{
+    const node=document.createElement('div');
+    node.className=name;parent.append(node);return node;
+  };
+  if(reverse)layer('turn-under').append(outgoing);
+  const face=layer('turn-face');
+  face.append(reverse?paperCopy():outgoing);
+  const shadow=layer('fold-shadow');
+  const back=layer('turn-back');
+  const light=layer('fold-light',back);
+  const frames=curlFrames(box.width,height,reverse);
+  const options={duration:box.width<650?485:550,easing:'linear',fill:'both'};
+  const effects=[];
+  const finish=()=>{
+    if(cancelTurn!==finish)return;
+    cancelTurn=null;
+    stage.remove();
+    effects.forEach(effect=>effect.cancel());
+  };
+  cancelTurn=finish;
+  content.before(stage);
+  try {
+    for(const [key,node] of Object.entries({face,back,light,shadow})){
+      effects.push(node.animate(frames[key],options));
+    }
+    effects[0].onfinish=finish;
+    effects[0].oncancel=finish;
+  }catch{finish();}
+}
+window.addEventListener('resize',stopTurn);
+window.addEventListener('pagehide',stopTurn);
+reducedMotion.addEventListener?.('change',stopTurn);
+function pulse(el,frames,duration=275){
+  if(!el||!canMove())return;
+  el.animate(frames,{duration,easing:'cubic-bezier(.19,.8,.31,1)'});
+}
+function animateView(mode,outgoing,active){
+  if(mode==='forward'||mode==='backward'){
+    turnPage(outgoing,mode==='backward');
+    pulse(active.querySelector('.icon'),[
+      {transform:'translateY(1px) scale(.82)'},
+      {transform:'translateY(-3px) rotate(-9deg) scale(1.15)',offset:.45},
+      {transform:'none'}],360);
+  }else if(mode==='results'||mode==='filter'){
+    const rows=content.querySelectorAll('.result,.channels,.empty,.chapter,.simple');
+    for(const [i,row] of Array.from(rows).slice(0,7).entries()){
+      row.animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
+        {duration:180,delay:i*16,fill:'backwards',easing:'ease-out'});
+    }
+  }else if(mode==='typing'){
+    pulse(content.querySelector('.heading>span'),[{transform:'translateY(3px)',opacity:.55},{transform:'none',opacity:1}],145);
+  }
+}
+function bookmarkFlight(source){
+  if(!canMove())return;
+  const target=$('#tabs a[href="#saved"] .icon');
+  const from=source.getBoundingClientRect(),to=target.getBoundingClientRect();
+  if(to.top<0||to.bottom>window.innerHeight)return;
+  const dx=to.left+to.width/2-from.left-from.width/2;
+  const dy=to.top+to.height/2-from.top-from.height/2;
+  const token=document.createElement('span');
+  token.className='flying-mark';
+  token.setAttribute('aria-hidden','true');
+  token.style.left=(from.left+from.width/2-11)+'px';
+  token.style.top=(from.top+from.height/2-11)+'px';
+  token.innerHTML=svg('mark');
+  document.body.append(token);
+  const flight=token.animate([
+    {transform:'translate(0,0) scale(.7)',opacity:0},
+    {transform:'translate(-8px,-11px) rotate(-13deg) scale(1.24)',opacity:1,offset:.18},
+    {transform:'translate('+(dx*.63-26)+'px,'+(dy*.68-19)+'px) rotate(14deg)',opacity:1,offset:.65},
+    {transform:'translate('+dx+'px,'+dy+'px) scale(.55)',opacity:0}
+  ],{duration:440,easing:'ease-in-out'});
+  flight.oncancel=()=>token.remove();
+  flight.onfinish=()=>{
+    token.remove();
+    pulse(target,[{transform:'scale(1.28) rotate(9deg)',color:'#d75140'},{transform:'none'}]);
+  };
+}
+function savedPositions(){
+  if(!canMove())return null;
+  return new Map(Array.from(content.querySelectorAll('.save'),b=>[b.dataset.id,b.getBoundingClientRect().top]));
+}
+function closeGap(previous){
+  if(!previous)return;
+  const controls=Array.from(content.querySelectorAll('.save'));
+  if(!controls.length)pulse(content.querySelector('.empty'),[{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}]);
+  const shift=controls.map(b=>[b.closest('.result'),previous.get(b.dataset.id)-b.getBoundingClientRect().top]);
+  for(const [row,delta] of shift)if(delta&&Math.abs(delta)<180){
+    pulse(row,[{transform:'translateY('+delta+'px)'},{transform:'none'}],220);
+  }
+}
+
 function render(animate=true,resetScroll=false){
   const [route,topic='']=location.hash.slice(1).split('/');
+  stopTurn();
   const text=query.value.trim();
+  const initial=page===null;
+  const mode=motionFor(route,topic,text,animate);
+  const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
   const idx=text||route==='topic'||route==='all'?1:route==='saved'?2:route==='official'?3:0;
   const nav=Array.from(tabs.querySelectorAll('a'));
   nav.forEach((a,i)=>i===idx?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -139,30 +302,31 @@ function render(animate=true,resetScroll=false){
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
+  if(initial&&canMove())content.querySelector('.toc')?.classList.add('intro');
   const headingText=content.querySelector('.heading h2')?.textContent;
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';
   if(!text)$('#status').textContent=headingText||'공략 목차';
-  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&content.animate){
-    content.getAnimations().forEach(a=>a.cancel());
-    content.animate([{opacity:.55,transform:'perspective(1200px) rotateY(-4deg) translateX(7px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.22,.68,.3,1)'});
-  }
   if(resetScroll){
     const edge = $('.cover').getBoundingClientRect().bottom;
     if (edge < 0) window.scrollTo({top:route==='home'||!route ? 0 : Math.floor(window.scrollY+edge), behavior:'instant'});
     content.focus({preventScroll:true});
   }
+  if(mode)animateView(mode,outgoing,nav[idx]);
 }
 document.addEventListener('click',e=>{
   const save=e.target.closest('[data-id]');
   if(save){
+    stopTurn();
     const id=save.dataset.id;
     const adding=!saved.has(id);
     if (adding)saved.add(id);else saved.delete(id);
     let msg=adding?'책갈피에 담았어요.':'책갈피에서 뺐어요.';
     try {localStorage.setItem(key,JSON.stringify([...saved]));} catch {msg='이 탭에서만 책갈피가 유지돼요.';}
     if(location.hash==='#saved'&&!query.value.trim()){
+      const previous=savedPositions();
       const index=[...content.querySelectorAll('.save')].indexOf(save);
       render(false);
+      closeGap(previous);
       const controls=content.querySelectorAll('.save');
       (controls[Math.min(index,controls.length-1)]||content.querySelector('a'))?.focus({preventScroll:true});
     }else{
@@ -170,13 +334,15 @@ document.addEventListener('click',e=>{
       save.title=save.getAttribute('aria-label').replace(/추가$|해제$/,adding?'해제':'추가');
       save.setAttribute('aria-label',save.title);
       updateCount();
+      if(adding)bookmarkFlight(save);
     }
     notify(msg); return;
   }
   const jump=e.target.closest('[data-jump]');
   if(jump){
+    stopTurn();
     const dest=document.getElementById(jump.dataset.jump);
-    dest.focus({preventScroll:true});dest.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    dest.focus({preventScroll:true});dest.scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});
     return;
   }
   const a=e.target.closest('a[href^="#"]');

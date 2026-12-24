@@ -289,11 +289,18 @@ footer span{color:#cc9951}footer a:hover{text-decoration:underline}
 .sheet-copy .tab-bar{position:relative}
 .paper-turn.pinned{border-top-right-radius:0}
 .turn-under,.turn-face,.turn-back{
-  position:absolute;inset:0;overflow:hidden;transform-origin:0 0;background:var(--paper);
+  position:absolute;overflow:hidden;isolation:isolate;background:var(--paper);
 }
-.turn-face{will-change:clip-path}
+.turn-under{inset:0}
+/* Overscan keeps both corners inside the tilted frame. Its right edge is the fold. */
+.turn-fold{
+  position:absolute;top:-50%;right:0;width:125%;height:200%;overflow:hidden;
+  transform-origin:100% 25%;will-change:transform;
+}
+.turn-face,.turn-back{
+  right:0;top:25%;width:80%;height:50%;transform-origin:100% 0;will-change:transform;
+}
 .turn-back{
-  will-change:transform,clip-path;
   background:
     linear-gradient(90deg,transparent calc(100% - var(--left)),#ce978065 calc(100% - var(--left)),#ce978065 calc(100% - var(--left) + 1px),transparent calc(100% - var(--left) + 1px)),
     repeating-linear-gradient(0deg,transparent 0 28px,#b9c6d348 28px 29px),

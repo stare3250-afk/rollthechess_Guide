@@ -174,30 +174,26 @@ function paperCopy(){
 }
 function stopTurn(){if(cancelTurn)cancelTurn();}
 function curlFrames(width,height,reverse){
-  const face=[],back=[],light=[],shadow=[];
-  // Reflect the lifted right edge over x = a + k*y. A changing slope lets the
-  // corner lift before the rest of the sheet and straighten at the spine.
+  const fold=[],face=[],back=[],light=[],shadow=[];
+  // Both sides share one tilted clipping frame. Counter-rotate the front
+  // to keep the text still and reflect the lifted side across the crease.
   for(let i=0;i<=32;i++){
     const t=reverse?1-i/32:i/32;
     const u=t*t*(3-2*t);
     const lift=Math.sin(Math.PI*t);
-    const k=Math.min(.29,.34*width/height)*lift*(1.12-.46*u);
+    const k=Math.min(.29,.34*width/height,.4*height/width)*lift*(1.12-.46*u);
     const a=width*(1-u)-height*k*.64;
     const angle=Math.atan(k);
-    const dx=2*a/(1+k*k);
-    const y=k>0?Math.min(height,Math.max(0,(width-a)/k)):height;
-    const x=a+k*y;
-    const edge=a+'px 0px,'+x+'px '+y+'px';
+    const offset=width-a;
+    const slide=' translate3d('+offset+'px,0,0)';
     const axis='translate3d('+a+'px,0,0) rotate('+-angle+'rad)';
-    face.push({clipPath:'polygon(0 0,'+edge+',100% 100%,0 100%)'});
-    back.push({
-      clipPath:'polygon('+edge+',100% '+y+'px,100% 0)',
-      transform:'translate3d('+dx+'px,'+(-dx*k)+'px,0) rotate('+(-2*angle)+'rad) scaleX(-1)'
-    });
+    fold.push({transform:'translate3d('+-offset+'px,0,0) rotate('+-angle+'rad)'});
+    face.push({transform:'rotate('+angle+'rad)'+slide});
+    back.push({transform:'rotate('+-angle+'rad) scaleX(-1)'+slide});
     light.push({transform:axis+' scaleX('+(.24+.76*lift)+')'});
     shadow.push({transform:axis+' scaleX('+(.18+.82*lift)+')',opacity:Math.min(1,lift*2.6)});
   }
-  return {face,back,light,shadow};
+  return {fold,face,back,light,shadow};
 }
 function turnPage(outgoing,reverse){
   const box=leaves.getBoundingClientRect();
@@ -216,10 +212,11 @@ function turnPage(outgoing,reverse){
     node.className=name;parent.append(node);return node;
   };
   if(reverse)layer('turn-under').append(outgoing);
-  const face=layer('turn-face');
+  const fold=layer('turn-fold');
+  const face=layer('turn-face',fold);
   face.append(reverse?paperCopy():outgoing);
   const shadow=layer('fold-shadow');
-  const back=layer('turn-back');
+  const back=layer('turn-back',fold);
   const light=layer('fold-light',back);
   const frames=curlFrames(box.width,height,reverse);
   const options={duration:box.width<650?485:550,easing:'linear',fill:'both'};
@@ -233,7 +230,7 @@ function turnPage(outgoing,reverse){
   cancelTurn=finish;
   leaves.append(stage);
   try {
-    for(const [key,node] of Object.entries({face,back,light,shadow})){
+    for(const [key,node] of Object.entries({fold,face,back,light,shadow})){
       effects.push(node.animate(frames[key],options));
     }
     effects[0].onfinish=finish;

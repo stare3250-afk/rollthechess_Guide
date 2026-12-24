@@ -122,8 +122,8 @@ function bookmarkPage(){
     empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기'));
 }
 
-// Only the area below the binding and tabs turns. The new page stays live
-// throughout; disposable copies are inert and never participate in navigation.
+// The cover stays behind the stack. Tabs, text and footer turn as one sheet.
+// The inert copies are purely visual. The new view stays interactive.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // A reader may opt in on this tab without changing their device preferences.
 const motionButton=$('#motion');
@@ -156,15 +156,21 @@ function motionFor(route,topic,text,animate){
   if(['all','topic'].includes(from.name)&&['all','topic'].includes(name))return 'filter';
   return sheetOrder.indexOf(name)>sheetOrder.indexOf(from.name)?'forward':'backward';
 }
+const leaves=$('.leaves');
 function paperCopy(){
+  const sheet=document.createElement('div');
+  const menu=tabs.cloneNode(true);
   const copy=content.cloneNode(true);
-  copy.removeAttribute('id');
+  const footer=leaves.querySelector('footer').cloneNode(true);
+  sheet.className='sheet-copy';
   copy.className='paper-copy';
   copy.removeAttribute('tabindex');
-  copy.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  // Retain the visible lines when the navbar was pinned above a long list.
   const past=Math.max(0,tabs.getBoundingClientRect().bottom-content.getBoundingClientRect().top);
-  copy.style.top=-Math.round(past)+'px';
-  return copy;
+  copy.style.marginTop=-Math.round(past)+'px';
+  sheet.append(menu,copy,footer);
+  sheet.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  return sheet;
 }
 function stopTurn(){if(cancelTurn)cancelTurn();}
 function curlFrames(width,height,reverse){
@@ -194,14 +200,16 @@ function curlFrames(width,height,reverse){
   return {face,back,light,shadow};
 }
 function turnPage(outgoing,reverse){
-  const box=content.getBoundingClientRect();
-  const height=Math.min(box.height,Math.ceil(window.innerHeight-Math.max(0,box.top))+32);
+  const box=leaves.getBoundingClientRect();
+  const top=Math.max(0,tabs.getBoundingClientRect().top-box.top);
+  const height=Math.min(box.height-top,Math.ceil(window.innerHeight-Math.max(0,box.top+top))+32);
   if(height<60||box.width<1)return;
   const stage=document.createElement('div');
   stage.className='paper-turn';
   stage.setAttribute('aria-hidden','true');
   stage.inert=true;
-  stage.style.top=content.offsetTop+'px';
+  stage.style.top=top+'px';
+  if(top>1)stage.classList.add('pinned');
   stage.style.height=height+'px';
   const layer=(name,parent=stage)=>{
     const node=document.createElement('div');
@@ -223,7 +231,7 @@ function turnPage(outgoing,reverse){
     effects.forEach(effect=>effect.cancel());
   };
   cancelTurn=finish;
-  content.before(stage);
+  leaves.append(stage);
   try {
     for(const [key,node] of Object.entries({face,back,light,shadow})){
       effects.push(node.animate(frames[key],options));
@@ -336,7 +344,7 @@ function render(animate=true,resetScroll=false){
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';
   if(!text)$('#status').textContent=headingText||'공략 목차';
   if(resetScroll){
-    const edge = $('.cover').getBoundingClientRect().bottom;
+    const edge = leaves.getBoundingClientRect().top;
     if (edge < 0) window.scrollTo({top:route==='home'||!route ? 0 : Math.floor(window.scrollY+edge), behavior:'instant'});
     content.focus({preventScroll:true});
   }

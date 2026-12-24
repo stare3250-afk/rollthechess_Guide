@@ -10,9 +10,9 @@
   <meta property="og:description" content="뉴비 가이드부터 볼갤 유틸까지, 필요한 공략을 찾아 책갈피에 담아 보세요.">
   <meta property="og:image" content="https://stare3250-afk.github.io/rollthechess_Guide/art/cover.webp">
   <link rel="icon" href="./book.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=4">
+  <link rel="stylesheet" href="./styles.css?v=5">
   <script defer src="./catalog.js"></script>
-  <script defer src="./app.js?v=4"></script>
+  <script defer src="./app.js?v=5"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -57,17 +57,19 @@
           <button type="button" id="reset" aria-label="검색 지우기" hidden><svg class="icon" aria-hidden="true"><use href="#i-cross"/></svg></button>
         </form>
       </header>
-      <nav aria-label="주요 메뉴" id="tabs">
-        <a href="#home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>공략 목차</a>
-        <a href="#all"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>전체 공략</a>
-        <a href="#saved"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg>책갈피<span id="count" hidden></span></a>
-        <a href="#official"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>공식 사이트</a>
-        <i id="ink" aria-hidden="true"></i>
-      </nav>
-      <section id="content" aria-label="공략 탐색" tabindex="-1">
-        <noscript>목차를 보려면 자바스크립트를 켜 주세요. <a href="https://gall.dcinside.com/rollthechess/3525210">갤러리 공략 모음 열기</a></noscript>
-      </section>
-      <footer><a href="https://gall.dcinside.com/mgallery/board/lists/?id=rollthechess" target="_blank" rel="noopener noreferrer">트릭컬 갤러리</a><span aria-hidden="true">✦</span>비공식 공략 모음</footer>
+      <div class="leaves">
+        <nav aria-label="주요 메뉴" id="tabs" class="tab-bar">
+          <a href="#home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>공략 목차</a>
+          <a href="#all"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>전체 공략</a>
+          <a href="#saved"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg>책갈피<span id="count" class="tab-count" hidden></span></a>
+          <a href="#official"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>공식 사이트</a>
+          <i class="tab-ink" aria-hidden="true"></i>
+        </nav>
+        <section id="content" aria-label="공략 탐색" tabindex="-1">
+          <noscript>목차를 보려면 자바스크립트를 켜 주세요. <a href="https://gall.dcinside.com/rollthechess/3525210">갤러리 공략 모음 열기</a></noscript>
+        </section>
+        <footer><a href="https://gall.dcinside.com/mgallery/board/lists/?id=rollthechess" target="_blank" rel="noopener noreferrer">트릭컬 갤러리</a><span aria-hidden="true">✦</span>비공식 공략 모음</footer>
+      </div>
     </div>
   </main>
   <div class="sr" id="status" aria-live="polite"></div>

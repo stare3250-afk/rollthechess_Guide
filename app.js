@@ -166,7 +166,9 @@ function paperCopy(){
   copy.className='paper-copy';
   copy.removeAttribute('tabindex');
   // Retain the visible lines when the navbar was pinned above a long list.
-  const past=Math.max(0,tabs.getBoundingClientRect().bottom-content.getBoundingClientRect().top);
+  const box=content.getBoundingClientRect();
+  const past=Math.max(0,tabs.getBoundingClientRect().bottom-box.top);
+  copy.style.minHeight=box.height+'px';
   copy.style.marginTop=-Math.round(past)+'px';
   sheet.append(menu,copy,footer);
   sheet.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
@@ -314,6 +316,20 @@ function closeGap(previous){
   }
 }
 
+// Measure before replacing the list. A shorter list can otherwise force the
+// browser to scroll up before we know where the reader's tabs were.
+function anchorSheet(){
+  const box=leaves.getBoundingClientRect();
+  const menuY=Math.max(0,box.top);
+  const target=Math.max(0,window.scrollY+box.top-menuY);
+  if(target>0){
+    const below=document.body.getBoundingClientRect().bottom-box.bottom;
+    leaves.style.setProperty('--sheet-inset',Math.floor(menuY+below)+'px');
+  }else{
+    leaves.style.removeProperty('--sheet-inset');
+  }
+  return target;
+}
 function render(animate=true,resetScroll=false){
   const [route,topic='']=location.hash.slice(1).split('/');
   stopTurn();
@@ -321,6 +337,7 @@ function render(animate=true,resetScroll=false){
   const initial=page===null;
   const mode=motionFor(route,topic,text,animate);
   const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
+  const targetY=resetScroll?anchorSheet():null;
   const idx=text||route==='topic'||route==='all'?1:route==='saved'?2:route==='official'?3:0;
   const nav=Array.from(tabs.querySelectorAll('a'));
   nav.forEach((a,i)=>i===idx?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -341,8 +358,7 @@ function render(animate=true,resetScroll=false){
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';
   if(!text)$('#status').textContent=headingText||'공략 목차';
   if(resetScroll){
-    const edge = leaves.getBoundingClientRect().top;
-    if (edge < 0) window.scrollTo({top:route==='home'||!route ? 0 : Math.floor(window.scrollY+edge), behavior:'instant'});
+    window.scrollTo({top:Math.floor(targetY),behavior:'instant'});
     content.focus({preventScroll:true});
   }
   if(mode)animateView(mode,outgoing,nav[idx]);

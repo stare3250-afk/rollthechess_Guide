@@ -4,6 +4,7 @@
   font-weight:400; font-display:swap
 }
 :root{
+  scrollbar-gutter:stable;
   --ink:#233654;--pencil:#52617a;--red:#d75140;--paper:#fffef8;
   --pop:Pop,"ONE Mobile POP","NanumSquareRound ExtraBold","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --body:"NanumSquareRound","NanumSquareRoundOTF","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
@@ -54,6 +55,9 @@ a:focus-visible,button:focus-visible{outline:3px solid #3978ba;outline-offset:2p
 .leaves{
   --corner:15px;
   position:relative;isolation:isolate;
+  display:flex;flex-direction:column;overflow-anchor:none;
+  min-height:calc(100vh - var(--sheet-inset,100vh));
+  min-height:calc(100dvh - var(--sheet-inset,100dvh));
   margin:13px 17px 0 0;border-radius:2px var(--corner) 12px 2px;
   background:var(--paper);
   box-shadow:
@@ -99,7 +103,7 @@ kbd{font:600 14px/24px system-ui;width:25px;text-align:center;border:1px solid #
 .tab-bar a:active{transform:scale(.95)}
 .tab-ink{position:absolute;bottom:-3px;left:1.5%;width:22%;height:5px;border-radius:70% 30% 43% 55%;background:#e0644b;transform:translateX(calc(var(--active) * 113.636%)) rotate(-.4deg);transition:transform .29s cubic-bezier(.23,.73,.26,1.13)}
 .tab-count{font:700 .82rem/1.55 var(--body);min-width:1.55em;text-align:center;padding:0 .2em;border-radius:1em;background:#fbe4cd;color:#994130;margin-left:-4px}
-#content{padding:0 var(--right) 25px var(--left);transform-origin:0 5%;min-height:360px}
+#content{flex-grow:1;padding:0 var(--right) 25px var(--left);transform-origin:0 5%;min-height:360px}
 .start,.shade-0{--color:#237a5c;--tape:#9dd9b5;--tint:#e2f5e9;--tilt:-2deg;--x:19%}
 .tools,.shade-1{--color:#7353ac;--tape:#c7b3ec;--tint:#eee9fc;--tilt:1.7deg;--x:1%}
 .lab,.shade-2{--color:#c24c35;--tape:#ffa685;--tint:#ffebdb;--tilt:-1.4deg;--x:52%}

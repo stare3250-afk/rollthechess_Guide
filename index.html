@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>트릭컬 갤러리 공략 모음</title>
+  <meta name="theme-color" content="#fff0cf">
+  <meta name="description" content="트릭컬 리바이브 뉴비 가이드, 사도와 전투 공략, 교단과 상점 정보, 볼갤 유틸을 한곳에서 찾아보세요.">
+  <meta property="og:title" content="트릭컬 갤러리 공략 모음">
+  <meta property="og:description" content="뉴비 가이드부터 볼갤 유틸까지, 필요한 공략을 찾아 책갈피에 담아 보세요.">
+  <meta property="og:image" content="https://stare3250-afk.github.io/rollthechess_Guide/art/cover.webp">
+  <link rel="icon" href="./book.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./catalog.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15M5.5 9l3 .2M5.5 13l3 .2M15.5 9.2l3-.2M15.5 13.2l3-.2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.4M3 12h.4M3 19h.4"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 21V4.7C5 3.2 6 2.5 7.3 2.5h9.4C18 2.5 19 3.2 19 4.7V21l-7-4.7z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.8"/><ellipse cx="12" cy="12" rx="4.4" ry="9.8"/><path d="M2.4 10h19.2M2.4 14h19.2"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4 10 14M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M3 3h5l13 18h-5L3 3Zm0 18 7.8-9.1M13.5 10.5 20 3"/></symbol>
+    <symbol id="i-cafe" viewBox="0 0 24 24"><path d="M3 8h14v6q0 5-7 5t-7-5z" fill="currentColor"/><path d="M17 9h2a3 3 0 0 1 0 6h-2M3 22h16M9 5q1-4 6-3-1 4-6 3Z"/></symbol>
+    <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="4" fill="currentColor"/><path d="m10 9 5 3-5 3z" stroke="#fff" fill="#fff"/></symbol>
+    <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.4"/><path d="M17.6 6.5h.01" stroke-width="2.8"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="2" width="16" height="20" rx="2"/><path d="M2.5 6h5m-5 6h5m-5 6h5M11 8h6m-6 5h4"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3zM8 7a4 4 0 0 1 8 0m-8 5q4 6 8 0"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0Q13 11 22 12 13 13 12 24 11 13 2 12 11 11 12 0"/></symbol>
+  </svg>
+  <a href="#content" class="skip">본문 바로가기</a>
+  <main class="book">
+    <div class="rings" aria-hidden="true"></div>
+    <div class="paper">
+      <header class="cover">
+        <div class="scene" aria-hidden="true">
+          <img src="./art/cover.webp" alt="" width="425" height="212" fetchpriority="high">
+          <svg class="spark s1"><use href="#i-star"/></svg><svg class="spark s2"><use href="#i-star"/></svg><svg class="spark s3"><use href="#i-star"/></svg>
+        </div>
+        <a href="#home" class="brand" aria-label="트릭컬 갤러리 공략 모음 목차">
+          <span class="byline"><i aria-hidden="true"></i>트릭컬 갤러리</span>
+          <h1>공략 <span>모음<svg viewBox="0 0 180 16" aria-hidden="true"><path d="M4 13Q75 -2 176 8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
+        </a>
+        <form id="search" role="search" autocomplete="off">
+          <svg class="icon" aria-hidden="true"><use href="#i-find"/></svg>
+          <input id="query" type="search" maxlength="80" spellcheck="false" placeholder="공략, 콘텐츠, 유틸 검색" aria-label="전체 공략 검색" enterkeyhint="search">
+          <kbd aria-hidden="true">/</kbd>
+          <button type="button" id="reset" aria-label="검색 지우기" hidden><svg class="icon" aria-hidden="true"><use href="#i-cross"/></svg></button>
+        </form>
+      </header>
+      <nav aria-label="주요 메뉴" id="tabs">
+        <a href="#home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>공략 목차</a>
+        <a href="#all"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>전체 공략</a>
+        <a href="#saved"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg>책갈피<span id="count" hidden></span></a>
+        <a href="#official"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>공식 사이트</a>
+        <i id="ink" aria-hidden="true"></i>
+      </nav>
+      <section id="content" aria-label="공략 탐색" tabindex="-1">
+        <noscript>목차를 보려면 자바스크립트를 켜 주세요. <a href="https://gall.dcinside.com/rollthechess/3525210">갤러리 공략 모음 열기</a></noscript>
+      </section>
+      <footer><a href="https://gall.dcinside.com/mgallery/board/lists/?id=rollthechess" target="_blank" rel="noopener noreferrer">트릭컬 갤러리</a><span aria-hidden="true">✦</span>비공식 공략 모음</footer>
+    </div>
+  </main>
+  <div class="sr" id="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>

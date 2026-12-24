@@ -1,0 +1,38 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const {parse,validate,compare,add,linkKey}=require('./catalog.cjs');
+const src=fs.readFileSync(path.resolve(__dirname,'../catalog.js'),'utf8');
+const data=parse(src);
+const before=validate(data);
+const fake={id:'example-test',title:'테스트',summary:'검수용 예시',topics:['battle','hero'],tags:'테스트',url:'https://example.org/test',section:'battle'};
+const next=parse(add(src,JSON.stringify(fake)));
+assert.equal(next.guides.length,data.guides.length+1);
+assert.equal(validate(next).length,before.length+1);
+assert.deepEqual(validate(next).slice(0,14),before.slice(0,14));
+for(const changes of [
+  {url:'https://m.dcinside.com/board/rollthechess/2569557?page=2'},
+  {url:'https://gall.dcinside.com/rollthechess/2569557'},
+  {url:'https://gall.dcinside.com/mgallery/board/view/?page=3&no=2569557&id=rollthechess'},
+  {url:'javascript:void(0)'},{id:'macro'},{topics:['none']},{topics:['hero','hero']},
+  {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''}
+])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
+for(const mutate of [
+  a=>a.guides.pop(), a=>a.official.pop(), a=>a.guides[0].url='https://example.org/',
+  a=>a.guides[0].id='renamed',a=>a.guides[0].no=2
+]){
+  const a=parse(src);
+  mutate(a);
+  assert.throws(()=>compare(data,a));
+}
+for(const mutate of [
+  a=>a.indexGroups[0].rows[0][2]='#topic/none',a=>a.indexGroups[0].picture='missing',
+  a=>a.guides.reverse(),a=>a.guides[0].no=13
+]){
+  const a=parse(src);
+  mutate(a);
+  assert.throws(()=>validate(a));
+}
+assert.notEqual(linkKey('https://gall.dcinside.com/other/2569557'),linkKey(data.guides[0].url));
+console.log('자료 추가, 링크 중복, 목차 연결, 누락, 번호 회귀 검사 통과');

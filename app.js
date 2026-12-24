@@ -1,25 +1,10 @@
 'use strict';
 const $ = sel => document.querySelector(sel);
 const content = $('#content'), query = $('#query'), tabs = $('#tabs');
-const topics = {start:'입문 · 리세',daily:'일일 숙제',story:'스토리',hero:'사도',growth:'육성',battle:'전투',base:'교단',money:'재화 · 상점',tools:'볼갤 유틸'};
-const indexGroups = [
-  {name:'뉴비 공략', picture:'start', rows:[
-    ['뉴비 필독 가이드','리세 · 육성 · 일일 숙제','#begin'],
-    ['스토리 길라잡이','감상 순서 · 가이드맵','story'],
-    ['매일 할 일','일일 숙제 · 상점 · 모험회','#topic/daily']
-  ]},
-  {name:'볼갤 유틸', picture:'tools', rows:[
-    ['리세 매크로','설치 · 사용법','macro'],
-    ['스킬 가이드','리세 · 사도 추천','pick'],
-    ['유틸 모음','도우미 · 계산기 · 스킬','#topic/tools']
-  ]},
-  {name:'기타 공략', picture:'lab', rows:[
-    ['사도 · 육성','애장품 · 보드 · 랭크작','#topic/build'],
-    ['전투 콘텐츠','PvE · 프티 · 심해 대격돌','#topic/battle'],
-    ['교단 본부','연구 · 생산 · 캬롯의 정원','#topic/base'],
-    ['재화 · 상점','엘리프 · 구매 우선순위','#topic/money']
-  ]}
-];
+const {topics,sections,indexGroups,guides,official}=catalog;
+const study=Object.entries(sections).map(([key,title])=>({
+  title, ids:guides.filter(g=>g.section===key).map(g=>g.id)
+})).filter(s=>s.ids.length);
 const byId = new Map(guides.map(g => [g.id,g]));
 const svg = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -56,12 +41,12 @@ function channelList(){
 function home(){
   return `<div class="toc">${indexGroups.map((g,i)=>`
     <section class="chapter ${g.picture}" style="--order:${i}">
-      <h2 class="photo"><img src="./art/${g.picture}.webp" alt=""><span>${g.name}</span></h2>
+      <h2 class="photo"><img src="./art/${g.picture}.webp" alt=""><span>${esc(g.name)}</span></h2>
       <div class="entries">${g.rows.map(([title,desc,to])=>{
         const internal=to.startsWith('#');
         return `<a class="entry" ${internal?`href="${to}"`:ext(byId.get(to).url)}>
-          <span class="entry-name">${title}</span><span class="dots"></span>
-          <span class="desc">${desc}</span>${svg(internal?'next':'out')}</a>`;
+          <span class="entry-name">${esc(title)}</span><span class="dots"></span>
+          <span class="desc">${esc(desc)}</span>${svg(internal?'next':'out')}</a>`;
       }).join('')}</div>
     </section>`).join('')}
     <section class="links"><h2>공식 사이트</h2>${channelList()}</section>
@@ -79,30 +64,30 @@ function item(g,n=0){
   </div>`;
 }
 const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''}${esc(title)}</h2>${num===undefined?'':`<span>${num}개</span>`}</div>`;
-const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${name}</h3>${html}</section>`;
+const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
 function beginner(){
   return heading('뉴비 필독 가이드',studyIds.length,'home')+
-    `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${s.title}</button>`).join('')}</div>`+
-    study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),studyIds.indexOf(id)+1)).join(''),i)}</div>`).join('')+
+    `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
+    study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no)).join(''),i)}</div>`).join('')+
     group('갤러리 원문',item(byId.get('beginner')),1);
 }
-const searchText=g=>clean([g.title,g.tags,g.summary,...g.topics.map(t=>topics[t]),studyIds.includes(g.id)?'뉴비가이드':''].join(' '));
+const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,...g.topics.map(t=>topics[t]),g.section?'뉴비가이드':''].join(' '));
 const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
 function results(text){
   const q = clean(text);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
   const found = guides.filter(g=>tokens.length&&tokens.every(t=>terms.get(g.id).includes(t)));
-  const score=g=>clean(g.title).startsWith(q)?0:clean(g.title).includes(q)?1:2;
+  const score=g=>clean(g.title)===q?0:clean(g.title).startsWith(q)?1:clean(g.title).includes(q)?2:clean(g.tags).includes(q)?3:4;
   found.sort((a,b)=>score(a)-score(b));
   const channels=official.filter(c=>q&&clean(c.title+' '+c.icon).includes(q));
   const total=found.length+channels.length;
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    found.map(g=>item(g)).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${c.title}${svg('out')}</a>`).join('')):''):
+    found.map(g=>item(g)).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
 function empty(title,msg,label){
-  return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="#all">${label}</a></div>`;
+  return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="#all">${esc(label)}</a></div>`;
 }
 function all(topic){
   const build=topic==='build';
@@ -113,7 +98,7 @@ function all(topic){
   const filters=[['','전체'],...Object.entries(topics)];
   if(build) filters.splice(4,0,['build',name]);
   return heading(name,list.length,'list')+
-    `<nav class="jump" aria-label="주제 선택">${filters.map(([id,label])=>`<a href="${id?'#topic/'+id:'#all'}" ${id===topic?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`+
+    `<nav class="jump" aria-label="주제 선택">${filters.map(([id,label])=>`<a href="${id?'#topic/'+id:'#all'}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`).join('')}</nav>`+
     list.map(g=>item(g)).join('');
 }
 function bookmarkPage(){

@@ -128,7 +128,9 @@ kbd{font:600 14px/24px system-ui;width:25px;text-align:center;border:1px solid #
   .entry:hover,.entry:hover .desc{color:var(--color)}
   .entry:hover .icon{transform:translateX(3px)}
   .chapter:has(.entry:hover) .photo{transform:rotate(0) translateY(-3px)}
-  .tab-bar a:hover{color:var(--red);transform:translateY(-2px)}
+  .tab-bar a:hover{color:var(--red)}
+  .tab-bar a:hover .icon{transform:translateY(-2px)}
+  .tab-bar .icon{transition:transform .18s}
 }
 .entry:active{transform:scale(.987);color:var(--color)}
 .links{border-top:3px solid var(--ink);margin-top:-2px}

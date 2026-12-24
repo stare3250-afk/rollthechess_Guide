@@ -1,0 +1,119 @@
+
+'use strict';
+// Node.js only. The source is parsed as JSON, never executed by this tool.
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const file = path.join(root,'catalog.js');
+const text = p => fs.readFileSync(p,'utf8');
+const requireThat = (ok,msg) => { if(!ok) throw Error(msg); };
+const validText = s => typeof s==='string' && s.trim() && !/[\r\n\t]/.test(s);
+const slug = s => typeof s==='string' && /^[a-z][a-z0-9-]*$/.test(s);
+function parse(src){
+  const raw=src.match(/^(?:\/\/[^\n]*\n)*const catalog = (\{[\s\S]*\});\s*$/);
+  requireThat(raw,'catalog.js 형식과 마지막 세미콜론을 확인하세요.');
+  return JSON.parse(raw[1]);
+}
+function linkKey(raw){
+  requireThat(validText(raw) && raw===raw.trim(),'빈 링크 또는 주소 공백');
+  const u=new URL(raw);
+  requireThat(u.protocol==='https:'&&!u.username&&!u.password,'HTTPS 주소 확인 '+raw);
+  if(['gall.dcinside.com','m.dcinside.com'].includes(u.hostname)){
+    const [,id,no]=u.pathname.match(/^\/(?:board\/)?([^/]+)\/(\d+)\/?$/)||[];
+    const gallery=id||u.searchParams.get('id'), post=no||u.searchParams.get('no');
+    requireThat(gallery&&/^\d+$/.test(post),'디시 게시글 주소 확인 '+raw);
+    return 'dc/'+gallery+'/'+post;
+  }
+  for(const k of [...u.searchParams.keys()]) if(/^utm_|^fbclid$/.test(k))u.searchParams.delete(k);
+  u.searchParams.sort();
+  return u.origin+u.pathname.replace(/\/$/,'')+u.search+u.hash;
+}
+function validate(data){
+  const {guides,official,indexGroups,sections,topics}=data;
+  const ids=new Set(), links=new Map();
+  for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
+    requireThat(slug(k)&&validText(v),'분류 확인 '+k);
+  for(const row of [...guides,...official]){
+    requireThat(validText(row.title),'제목 누락');
+    const k=linkKey(row.url);
+    requireThat(!links.has(k),'주소 중복 '+links.get(k)+' / '+row.title);
+    links.set(k,row.title);
+  }
+  for(const g of guides){
+    requireThat(slug(g.id)&&!ids.has(g.id),'ID 중복 또는 형식 오류 '+g.id);
+    ids.add(g.id);
+    requireThat(validText(g.summary)&&validText(g.tags),'요약 또는 검색어 확인 '+g.id);
+    requireThat(Array.isArray(g.topics)&&g.topics.length&&g.topics.every(k=>Object.hasOwn(topics,k))
+       &&new Set(g.topics).size===g.topics.length,'주제 확인 '+g.id);
+    if('section' in g)requireThat(Object.hasOwn(sections,g.section),'입문 분류 확인 '+g.id);
+    if('no' in g)requireThat(g.section&&Number.isInteger(g.no)&&g.no>=1&&g.no<=14,'번호 확인 '+g.id);
+    if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
+    if('checked' in g)requireThat(/^\d{4}-\d{2}-\d{2}$/.test(g.checked)&&
+      new Date(g.checked).toISOString().slice(0,10)===g.checked,'확인일 오류 '+g.id);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked'].includes(k),'알 수 없는 항목 '+k);
+  }
+  const order=Object.keys(sections).flatMap(k=>guides.filter(g=>g.section===k));
+  requireThat(order.length>=14&&order.every((g,i)=>i<14?g.no===i+1:!g.no),'01~14 순서 또는 번호 없는 구역 확인');
+  requireThat(ids.has('beginner')&&topics.hero&&topics.growth,'입문 원문 또는 사도·육성 연결 누락');
+  const html=text(path.join(root,'index.html'));
+  for(const c of official)requireThat(slug(c.icon)&&html.includes('id="i-'+c.icon+'"'),'아이콘 누락 '+c.title);
+  const routes=new Set(['#begin','#all','#saved','#official','#topic/build',...Object.keys(topics).map(t=>'#topic/'+t)]);
+  for(const group of indexGroups){
+    requireThat(validText(group.name)&&slug(group.picture)&&fs.existsSync(path.join(root,'art',group.picture+'.webp')),'목차 이미지 확인 '+group.name);
+    for(const [title,desc,to] of group.rows)
+      requireThat(validText(title)&&validText(desc)&&(ids.has(to)||routes.has(to)),'목차 연결 확인 '+title);
+  }
+  return order;
+}
+function compare(old,data){
+  for(const [list,key] of [['guides','id'],['official','icon']]){
+    const next=new Map(data[list].map(g=>[g[key],g]));
+    for(const g of old[list]){
+      const row=next.get(g[key]);
+      requireThat(row,'기존 항목 누락 '+g[key]);
+      requireThat(row.url===g.url,'기존 주소 변경 '+g[key]);
+      requireThat(row.no===g.no,'기존 번호 변경 '+g[key]);
+      if(g.section)requireThat(row.section===g.section,'입문 분류 변경 '+g[key]);
+    }
+  }
+}
+function add(src,input){
+  const g=JSON.parse(input);
+  const before=parse(src);
+  validate(before);
+  const end=src.indexOf('\n  ]',src.indexOf('"guides": ['));
+  requireThat(end>=0,'guides 배열 서식 확인');
+  const out=src.slice(0,end)+',\n    '+JSON.stringify(g)+src.slice(end);
+  const data=parse(out);
+  validate(data);compare(before,data);
+  requireThat(data.guides.length===before.guides.length+1,'추가 실패');
+  return out;
+}
+function main([cmd='check',arg]){
+  const src=text(file);
+  if(cmd==='add'){
+    const out=add(src,arg?text(arg):text(0));
+    const tmp=file+'.'+process.pid+'.tmp';
+    fs.writeFileSync(tmp,out,{flag:'wx'});
+    fs.renameSync(tmp,file);
+  }else requireThat(['check','list','review'].includes(cmd),'check [기준커밋] | add [JSON파일] | list | review');
+  const data=parse(text(file));
+  const order=validate(data);
+  if(cmd==='check'&&arg){
+    requireThat(/^[a-zA-Z0-9][a-zA-Z0-9_.~^/-]*$/.test(arg),'기준 커밋 확인');
+    const prev=execFileSync('git',['show',arg+':catalog.js'],{cwd:root,encoding:'utf8'});
+    compare(parse(prev),data);
+    console.log('기준본 대비 누락·주소·번호 변경 없음');
+  }
+  console.log('공략 '+data.guides.length+'개 / 입문 '+order.length+'개 / 공식 '+data.official.length+'개');
+  console.log(Object.entries(data.topics).map(([k,v])=>v+' '+data.guides.filter(g=>g.topics.includes(k)).length).join(' | '));
+  if(cmd==='check'||cmd==='add')return;
+  const rows=cmd==='list'?data.guides:data.guides.filter(g=>!g.checked).sort((a,b)=>priority(b)-priority(a));
+  for(const g of rows)console.log([g.id,g.title,g.topics.join(','),g.basis||'-',g.checked||'미기록',g.url].join('\t'));
+}
+const priority=g=>Number(Boolean(g.basis))*2+Number(g.topics.some(t=>['battle','money','tools'].includes(t)));
+if(require.main===module){
+  try{main(process.argv.slice(2));}catch(e){console.error(e.message);process.exitCode=1;}
+}
+module.exports={parse,validate,add,compare,linkKey};

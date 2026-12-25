@@ -41,12 +41,19 @@ const clean = s => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'
 const key = 'rollthechess.bookmarks.1';
 const studyIds=study.flatMap(s=>s.ids);
 const saved = new Set();
+// Keep a temporarily hidden link in storage even when another bookmark changes.
+const heldIds = new Set((catalog.held||[]).map(g=>g.id));
+const heldSaved = new Set();
 function readSaved(){
   try {
     const values = JSON.parse(localStorage.getItem(key) || '[]');
     if (Array.isArray(values)) {
       saved.clear();
-      for(const id of values) if(byId.has(id))saved.add(id);
+      heldSaved.clear();
+      for(const id of values){
+        if(byId.has(id))saved.add(id);
+        else if(heldIds.has(id))heldSaved.add(id);
+      }
     }
   } catch { /* Keep the in-memory set if browser storage is disabled. */ }
 }
@@ -116,7 +123,7 @@ function pinShelf(){
       const g=byId.get(id);
       return `<article class="pin ${ribbonTheme(g)}">
         <a ${guideLink(g)} title="${esc(g.title)}">
-          <span class="pin-image">${illustration(g,true)||supplement(g)||svg('home')}</span>
+          <span class="pin-image">${illustration(g,true)||shortcutIcon(id)||supplement(g)||svg('home')}</span>
           <strong>${esc(g.title)}</strong>
         </a>
         <button type="button" class="ribbon" data-id="${id}" title="${markLabel(g)}" aria-label="${markLabel(g)}" aria-pressed="${saved.has(id)}">${svg('mark')}</button>
@@ -276,19 +283,23 @@ function watchRelease(){
 }
 watchRelease();
 const shortcutArt={
-  food:{file:'food.webp',hint:'사도별 선호 음식'},
+  'food-web':{file:'food.webp',hint:'사도별 선호 음식'},
   recommend:{file:'recommend.webp',hint:'리세마라 추천표'},
   package:{file:'package.webp',hint:'구매 효율 비교'},
   'story-map':{file:'story-map.png',hint:'에피소드 감상 순서'}
 };
+function shortcutIcon(id){
+  const art=shortcutArt[id];
+  if(!art)return '';
+  const stars=id==='recommend'
+    ? '<span class="quick-stars">'+'<img src="./art/shortcuts/star.webp" alt="">'.repeat(2)+'</span>' : '';
+  return `<span class="quick-art" aria-hidden="true"><img src="./art/shortcuts/${art.file}" alt="">${stars}</span>`;
+}
 function quickLinks(){
   return `<nav class="quick-links" aria-label="자주 쓰는 자료">${catalog.shortcuts.map(([id,label])=>{
     const g=byId.get(id),art=shortcutArt[id];
-    const stars=id==='recommend'
-      ? '<span class="quick-stars">'+'<img src="./art/shortcuts/star.webp" alt="">'.repeat(2)+'</span>' : '';
-    const icon=art ? `<span class="quick-art" aria-hidden="true"><img src="./art/shortcuts/${art.file}" alt="">${stars}</span>` : '';
     return `<a ${guideLink(g)} title="${esc(g.title)}" aria-label="${esc(label)}">
-      ${icon}<span class="quick-label">${esc(label)}${art?`<small>${esc(art.hint)}</small>`:''}</span>${svg('out')}
+      ${shortcutIcon(id)}<span class="quick-label">${esc(label)}${art?`<small>${esc(art.hint)}</small>`:''}</span>${svg('out')}
     </a>`;
   }).join('')}</nav>`;
 }
@@ -374,7 +385,7 @@ content.addEventListener('input',e=>{
 });
 function supplement(g){
   if(!g.parent)return '';
-  const type=g.part?(g.parent==='level'?'연재':'편지'):g.topics.includes('tools')?'도구':'보충';
+  const type=g.part?(g.parent==='level'?'연재':'편지'):g.topics.includes('pc')?'PC':g.topics.includes('tools')?'도구':'보충';
   return `<span class="extra-tag ${audiences.get(g.audience).picture}">${type}</span>`;
 }
 function item(g,n=0,showAudience=false,includePanel=true){
@@ -382,7 +393,7 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const audience=audiences.get(g.audience);
   const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
   const art=illustration(g);
-  const thumb=art?`<span class="thumb">${art}${num}</span>`:num||supplement(g);
+  const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplement(g);
   return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
       <small>${badge}${esc(g.summary)}</small></div>${svg('out')}</a>
@@ -394,7 +405,7 @@ const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
 function beginner(){
   return heading('뉴비 필독 가이드',studyIds.length,'home')+
-    `<div class="legacy-note">기존 목차 순서에 맞춰 관련 도구와 보충 글을 붙였어요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
+    `<div class="legacy-note">관련 도구는 각 공략 아래에서 열 수 있어요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
     study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no,true)+guides.filter(g=>g.parent===id).map(g=>item(g,0,true)).join('')).join(''),i)}</div>`).join('')+
     group('갤러리 원문',item(byId.get('beginner')),1);
@@ -1183,7 +1194,7 @@ document.addEventListener('click',e=>{
     const adding=!saved.has(id);
     if (adding)saved.add(id);else saved.delete(id);
     let msg=adding?'책갈피에 담았어요.':'책갈피에서 뺐어요.';
-    try {localStorage.setItem(key,JSON.stringify([...saved]));} catch {msg='이 탭에서만 책갈피가 유지돼요.';}
+    try {localStorage.setItem(key,JSON.stringify([...heldSaved,...saved]));} catch {msg='이 탭에서만 책갈피가 유지돼요.';}
     const shelf=save.closest('.pin-shelf');
     if(shelf){
       if(adding)bookmarkFlight(save);

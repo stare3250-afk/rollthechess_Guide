@@ -25,7 +25,7 @@
 .quick-art>img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #6b3a2c22)}
 [data-guide="recommend"] .quick-art>img{border-radius:50%;background:#fff9e9;box-shadow:0 0 0 2px white}
 [data-guide="package"] .quick-art>img{border-radius:50%}
-[data-guide="food"] .quick-art>img{padding:4%}
+[data-guide="food-web"] .quick-art>img{padding:4%}
 [data-guide="story-map"] .quick-art>img{transform:scale(1.12)}
 .quick-stars{display:flex;position:absolute;bottom:-8%;left:10%;width:80%;justify-content:center;filter:drop-shadow(0 1px 1px #86531055)}
 .quick-stars img{width:50%;height:auto}
@@ -48,6 +48,11 @@ html[data-motion="on"] .quick-links a:is(:active,.pressed) .quick-art{transform:
 @media(max-width:700px){
   .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 8px;margin-top:13px}
 }
+
+.phone-row .quick-art{width:38px}
+.phone-note .quick-art{width:29px}
+.result .quick-art{width:44px;margin-inline:clamp(4px,calc(8vw - 22px),31px)}
+.pin-image .quick-art{width:39%;max-width:130px}
 
 /* The closed phone and the open reader share the same case and camera. */
 .handset{

@@ -6,6 +6,21 @@ const {parse,validate,compare,add,linkKey}=require('./catalog.cjs');
 const src=fs.readFileSync(path.resolve(__dirname,'../catalog.js'),'utf8');
 const data=parse(src);
 const before=validate(data);
+if(data.held?.length){
+  const active=structuredClone(data);
+  const {reviewNote,...restored}=active.held.shift();
+  assert.ok(reviewNote);
+  assert.throws(()=>compare(data,active));
+  active.guides.push(restored);
+  validate(active);
+  compare(data,active);
+  compare(active,data);
+  for(const changes of [{id:'macro'},{url:data.guides[0].url},{reviewNote:''},{parent:'missing'}]){
+    const copy=structuredClone(data);
+    Object.assign(copy.held[0],changes);
+    assert.throws(()=>validate(copy));
+  }
+}
 const fake={id:'example-test',audience:'advanced',title:'테스트',summary:'검수용 예시',topics:['battle','hero'],tags:'테스트',url:'https://example.org/test',section:'battle'};
 const next=parse(add(src,JSON.stringify(fake)));
 assert.equal(next.guides.length,data.guides.length+1);

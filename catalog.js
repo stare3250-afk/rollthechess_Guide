@@ -9,7 +9,8 @@ const catalog = {
     "battle": "전투",
     "base": "교단",
     "money": "재화 · 상점",
-    "tools": "볼갤 유틸"
+    "tools": "볼갤 유틸",
+    "pc": "PC 클라이언트"
   },
 
   "sections": {
@@ -24,7 +25,7 @@ const catalog = {
   },
 
   "suggestions": ["tasks", "macro", "board"],
-  "shortcuts": [["food","음식 취향표"],["recommend","사도 추천"],["package","패키지 계산기"],["story-map","스토리맵"]],
+  "shortcuts": [["food-web","음식 취향표"],["recommend","사도 추천"],["package","패키지 계산기"],["story-map","스토리맵"]],
   "indexGroups": [
     {
       "id": "newbie",
@@ -63,7 +64,7 @@ const catalog = {
       "rows": [
         [
           "사도 · 육성",
-          "랭크작 · 2관 보드 · 도시락",
+          "랭크작 · 보드 · 도시락",
           "#topic/build/advanced",
           "rank"
         ],
@@ -85,7 +86,7 @@ const catalog = {
       "id": "common",
       "label": "공통",
       "name": "공통 자료",
-      "caption": "숙제 · 상점 · 유틸",
+      "caption": "숙제 · 상점 · PC 클라",
       "cover": "tools",
       "picture": "tools",
       "rows": [
@@ -103,7 +104,7 @@ const catalog = {
         ],
         [
           "볼갤 유틸",
-          "패키지 계산기 · 도우미",
+          "PC 클라이언트 · 패키지 계산기",
           "#topic/tools/common",
           "utilities"
         ],
@@ -122,21 +123,16 @@ const catalog = {
     {"id":"manual","audience":"newbie","imageX":51,"title":"손리세 방법","topics":["start"],"summary":"직접 리세마라 하는 법","tags":"리세 손리세 수동 수동리세","url":"https://gall.dcinside.com/rollthechess/2631593","section":"reroll","no":2},
     {"id":"pick","audience":"newbie","imageX":50,"title":"리세·스킬·사도 추천 가이드","topics":["start","hero","tools"],"summary":"리세 추천과 사도별 스킬","tags":"스킬표 추천표 리세마라 사도추천","url":"https://mediate1082.github.io/Trickal-Revive-Skill-Guide-Beta-0.8/","section":"reroll","no":3},
     {"id":"recommend","parent":"pick","audience":"newbie","title":"리세 사도 추천","topics":["start","hero","tools"],"summary":"리세마라 때 고를 사도 비교","tags":"손리세 추천표 리세마라 픽 캐릭터","url":"https://mediate1082.github.io/trickcal-guide/recommend.html"},
-    {"id":"skill-order","parent":"pick","audience":"newbie","title":"사도별 스킬 투자 순서","topics":["hero","growth"],"summary":"명함 기준으로 성격별 스킬 우선순위 보기","tags":"스킬작 스킬렙 스킬 강화 순서 명함","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3799843","checked":"2026-12-25"},
     {"id":"level","audience":"newbie","imageX":48,"title":"뉴비 성장 길라잡이","topics":["start","growth"],"summary":"첫날 목표부터 침략 40지 이후까지","tags":"초보 육성 입문 성장 연재 길라잡이 16편","url":"https://gall.dcinside.com/rollthechess/2859655","section":"basics","no":4},
-    {"id":"base-chart","parent":"level","audience":"newbie","title":"교단 콘텐츠 정리표","topics":["base","growth"],"summary":"성장 길라잡이 부록 · 교단 기능 한눈에 보기","tags":"교단표 성장 부록 교단 본부","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2878821","checked":"2026-12-25"},
     {"id":"board","audience":"newbie","imageX":86,"title":"보드 색칠 가이드","topics":["growth"],"summary":"보드 색칠과 성장","tags":"황크 색칠공부 황금크레용","url":"https://gall.dcinside.com/rollthechess/2628374","section":"basics","no":5},
-    {"id":"board-two","parent":"board","audience":"advanced","title":"2관 이후 보드 색칠","topics":["growth","hero"],"summary":"기본 보드 다음에 칠할 칸과 순서","tags":"황크 두번째 보드 2관 보드작 황금 크레용","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2968360","checked":"2026-12-25"},
     {"id":"rank","audience":"advanced","imageX":47,"title":"랭크작","topics":["growth","hero"],"summary":"사도 랭크 올리기","tags":"랭크 장비 랭크업","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=318164","section":"basics","no":6},
     {"id":"currency","audience":"newbie","imageX":51,"title":"트릭컬 재화 공략","topics":["money"],"summary":"재화 종류와 사용처","tags":"돈 골드","url":"https://m.dcinside.com/board/rollthechess/2677441","section":"basics","no":7},
-    {"id":"exchange","parent":"currency","audience":"newbie","title":"교환용 재화 사용처","topics":["money"],"summary":"교환에 쓰는 재화와 사용처 정리","tags":"재화 교환처 교환소 상점","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2679423","checked":"2026-12-25"},
     {"id":"lunch","audience":"advanced","imageX":87,"title":"도시락 싸기 공략","topics":["growth"],"summary":"도시락 준비 방법","tags":"장비","url":"https://gall.dcinside.com/rollthechess/2695387","section":"basics","no":8},
-    {"id":"lunch-rank","parent":"lunch","audience":"advanced","title":"도시락으로 랭크 올리기","topics":["growth","money"],"summary":"왕사탕을 모아 랭크작과 빙고에 쓰는 방법","tags":"도시락 보충 왕사탕 빙고 랭크작","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2990312","checked":"2026-12-25"},
     {"id":"tasks","audience":"common","imageX":47,"title":"일일 숙제","topics":["daily"],"summary":"매일 챙길 일 정리","tags":"일퀘 루틴 숙제 일일퀘스트 데일리","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403","section":"routine","no":9},
-    {"id":"food","parent":"tasks","audience":"common","title":"사도별 음식 취향표","topics":["daily","hero","tools"],"summary":"연회장에서 줄 음식 찾기 · 구글 시트","tags":"음식취향표 연회장 호감도 식성 요리 선물 캐릭터 좋아하는 음식","url":"https://docs.google.com/spreadsheets/d/1OF0Qh0SsgUacdMjDND6B3Cxm-oXiwwI83RlluGcj4DY/edit?gid=1717213993#gid=1717213993"},
+    {"id":"food-web","parent":"tasks","audience":"common","title":"사도 선호 음식표 · 트릭컬 연회장","topics":["daily","hero","tools"],"summary":"사도별로 좋아하는 음식과 호감도 찾기","tags":"사도별 음식 취향표 사도 음식 선호도 음식선호표 연회장 요리 선물 식성","url":"https://lsbim.github.io/foods/"},
+    {"id":"food","parent":"tasks","audience":"common","title":"사도별 음식 취향표 · 구글 시트","topics":["daily","hero","tools"],"summary":"구글 시트에서 사도별 음식 취향 비교하기","tags":"음식취향표 연회장 호감도 식성 요리 선물 캐릭터 좋아하는 음식","url":"https://docs.google.com/spreadsheets/d/1OF0Qh0SsgUacdMjDND6B3Cxm-oXiwwI83RlluGcj4DY/edit?gid=1717213993#gid=1717213993"},
     {"id":"daily-shop","audience":"common","imageX":51,"title":"일일 상점","topics":["daily","money"],"summary":"매일 확인하는 상점","tags":"구매 일상 루틴 상점 리셋","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2630189","section":"routine","no":10},
     {"id":"tips","audience":"newbie","imageX":53,"title":"뉴비 주의사항","topics":["start"],"summary":"시작 전 알아둘 점","tags":"실수 주의사항 초보","url":"https://gall.dcinside.com/rollthechess/2416083","section":"tips","no":11},
-    {"id":"nururing","parent":"tips","audience":"newbie","title":"누루링과 어사이드","topics":["start","growth"],"summary":"티켓 충전과 면제 단계 알아보기","tags":"누루링 버스터즈 티켓 면제 어사이드","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2398146","checked":"2026-12-25"},
     {"id":"adventure","audience":"newbie","imageX":25,"title":"모험회 뉴비 가이드","topics":["daily","base"],"summary":"모험회 입문","tags":"뉴비 파견","url":"https://gall.dcinside.com/rollthechess/2340920","section":"tips","no":12},
     {"id":"spell","audience":"newbie","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle"],"summary":"프론티어 스펠 입문","tags":"프티 아티팩트","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13},
     {"id":"artifact","audience":"advanced","imageX":39,"title":"감투·단도 잘 뽑는 법","topics":["battle"],"summary":"아티팩트와 스펠 선택","tags":"프티 프론티어 감투 단도","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
@@ -153,10 +149,21 @@ const catalog = {
     {"id":"treasure","audience":"common","imageX":51,"title":"사도별 애장품 편지","topics":["story","hero"],"summary":"사도 이름으로 편지 원문과 영상 찾기","tags":"애장품 공략 사도 애장 감상 편지 영상","url":"https://gall.dcinside.com/rollthechess/3877086"},
     {"id":"utilities","audience":"common","imageX":2,"title":"유틸 모음","topics":["tools"],"summary":"트릭컬 도우미와 스킬 가이드 모음","tags":"유틸리티 도구 도우미","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=3147896"},
     {"id":"package","parent":"utilities","audience":"common","title":"패키지 효율 계산기","topics":["tools","money"],"summary":"패스·은총·주간 패키지 비교","tags":"패키지계산기 패키지효율 과금 효율표 가성비","url":"https://hn01182-hue.github.io/trickcal-calc/"},
+    {"id":"pc-arca","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 아카","title":"PC 클라 관련 글","summary":"아카라이브 원문","url":"https://arca.live/b/trickcal/190545385"},
+    {"id":"pc-freeze","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 PC 클라이언트 화면 멈춤 해결 방법 프리징 렉 먹통 정지 오류 디시","title":"PC 클라 화면 멈춤 해결법","summary":"트릭컬 갤러리 원문","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3989589"},
     {"id":"pve","audience":"advanced","imageX":47,"title":"PvE 공략","topics":["battle"],"summary":"이전 시즌 프론티어·대충돌 덱과 보스 패턴","tags":"피브이이 조합 덱추천 차원 대충돌 프티 프론티어 시즌 기록","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347028"},
-    {"id":"headquarters","audience":"common","imageX":47,"title":"교단 본부 공략","topics":["base"],"summary":"연구와 생산, 수집품","tags":"교단 본부 생산 연구 수집품","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347025"},
-    {"id":"production","parent":"headquarters","audience":"common","title":"생산 랩 제작 순서도","topics":["base"],"summary":"연구 단계와 제작에 필요한 재료 찾기","tags":"생산랩 생산 연구실 가구 사복 재료","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2350932","checked":"2026-12-25"},
-    {"id":"collectibles","parent":"headquarters","audience":"common","title":"제작 수집품 종합표","topics":["base"],"summary":"피규어·포스터·인형·베개·키링 도감","tags":"수집품 도감 제작 피규어 포스터 인형 베개 키링","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=189815","checked":"2026-12-25"}
+    {"id":"headquarters","audience":"common","imageX":47,"title":"교단 본부 공략","topics":["base"],"summary":"연구와 생산, 수집품","tags":"교단 본부 생산 연구 수집품","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347025"}
+  ],
+
+  "held": [
+    {"id":"skill-order","parent":"pick","audience":"newbie","title":"사도별 스킬 투자 순서","topics":["hero","growth"],"summary":"명함 기준으로 성격별 스킬 우선순위 보기","tags":"스킬작 스킬렙 스킬 강화 순서 명함","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3799843","checked":"2026-12-25","reviewNote":"대상 사도와 명함 기준 스킬 우선순위가 현재 스킬 효과와 맞는지 확인"},
+    {"id":"base-chart","parent":"level","audience":"newbie","title":"교단 콘텐츠 정리표","topics":["base","growth"],"summary":"성장 길라잡이 부록 · 교단 기능 한눈에 보기","tags":"교단표 성장 부록 교단 본부","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2878821","checked":"2026-12-25","reviewNote":"교단 콘텐츠별 해금 조건과 성장 단계 확인"},
+    {"id":"board-two","parent":"board","audience":"advanced","title":"2관 이후 보드 색칠","topics":["growth","hero"],"summary":"기본 보드 다음에 칠할 칸과 순서","tags":"황크 두번째 보드 2관 보드작 황금 크레용","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2968360","checked":"2026-12-25","reviewNote":"2관 이후 보드 비용과 색칠 순서를 현재 보드와 대조"},
+    {"id":"exchange","parent":"currency","audience":"newbie","title":"교환용 재화 사용처","topics":["money"],"summary":"교환에 쓰는 재화와 사용처 정리","tags":"재화 교환처 교환소 상점","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2679423","checked":"2026-12-25","reviewNote":"상점별 교환 품목, 가격, 구매 제한 확인"},
+    {"id":"lunch-rank","parent":"lunch","audience":"advanced","title":"도시락으로 랭크 올리기","topics":["growth","money"],"summary":"왕사탕을 모아 랭크작과 빙고에 쓰는 방법","tags":"도시락 보충 왕사탕 빙고 랭크작","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2990312","checked":"2026-12-25","reviewNote":"장비 경험치와 랭크별 소모량을 현재 육성 방식과 대조"},
+    {"id":"nururing","parent":"tips","audience":"newbie","title":"누루링과 어사이드","topics":["start","growth"],"summary":"티켓 충전과 면제 단계 알아보기","tags":"누루링 버스터즈 티켓 면제 어사이드","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2398146","checked":"2026-12-25","reviewNote":"누루링 사용처와 어사이드 해금 조건 확인"},
+    {"id":"production","parent":"headquarters","audience":"common","title":"생산 랩 제작 순서도","topics":["base"],"summary":"연구 단계와 제작에 필요한 재료 찾기","tags":"생산랩 생산 연구실 가구 사복 재료","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2350932","checked":"2026-12-25","reviewNote":"생산 랩의 연구 단계와 제작 재료 확인"},
+    {"id":"collectibles","parent":"headquarters","audience":"common","title":"제작 수집품 종합표","topics":["base"],"summary":"피규어·포스터·인형·베개·키링 도감","tags":"수집품 도감 제작 피규어 포스터 인형 베개 키링","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=189815","checked":"2026-12-25","reviewNote":"신규 수집품 누락 여부와 제작 조건 확인"}
   ],
 
   "chapters": [

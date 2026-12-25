@@ -1,6 +1,8 @@
 'use strict';
-// Leave actual links in the notebook. Only an ordinary click uses the phone.
+// All placements of the same shortcut use the anchor's native new-tab action.
+const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),'pc-arca']);
 function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
+  if(externalGuides.has(g.id))return '';
   const url=new URL(g.url);
   if(['gall.dcinside.com','m.dcinside.com'].includes(url.hostname)){
     const no=url.searchParams.get('no')||url.pathname.match(/\/rollthechess\/(\d+)\/?$/)?.[1];
@@ -11,7 +13,7 @@ function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.u
       :'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no='+no+'#container';
   }
   if(g.id==='food')return g.url.replace('/edit?','/preview?');
-  if(['pick','recommend','story-map','package'].includes(g.id))return g.url;
+  if(g.id==='pick')return g.url;
   // Video links retain the author's timestamp and open only on explicit request.
   return '';
 }
@@ -176,7 +178,7 @@ function startPhone(){
     animate(false,()=>{dialog.close();release();});
   }
   function links(rows){
-    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${svg('call')}<span>${esc(g.title)}</span>${svg('next')}</a>`).join('');
+    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
   }
   function homeScreen(){
     title.textContent='서마터펀';
@@ -186,7 +188,7 @@ function startPhone(){
     const pinned=catalog.shortcuts.map(([id])=>id);
     const history=recording?recent.filter(id=>!pinned.includes(id)):[];
     screen.innerHTML=`<section class="dialer"><time>${phoneClock()}</time><h3>바로가기</h3>
-      ${links(pinned.map(id=>byId.get(id)))}
+      ${links(catalog.shortcuts.map(([id,label])=>({...byId.get(id),title:label})))}
       <button class="phone-pref" data-phone="auto" type="button" role="switch" aria-checked="${auto}">공략을 폰에서 열기<span></span></button>
       ${history.length?`<h3>최근 본 공략</h3>${links(history.map(id=>byId.get(id)))}`:''}
     </section>`;
@@ -195,7 +197,7 @@ function startPhone(){
     const set=collections.get(g.id);
     const picture=illustration(g,true)||illustration(byId.get(g.parent),true);
     const rows=phoneRelated(g);
-    const isVideo=!phoneFrame(g);
+    const isVideo=g.url.startsWith('https://www.youtube.com/');
     return `<section class="phone-note">
       ${picture}<h3>${esc(g.title)}</h3><p>${esc(g.summary)}</p>
       ${isVideo?`<a class="phone-video" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
@@ -214,7 +216,7 @@ function startPhone(){
     const desktop=url.startsWith('https://gall.dcinside.com/');
     if(!show&&!attempted){
       attempted=true;
-      fit(desktop||current.id==='food'||current.id==='story-map');
+      fit(desktop||current.id==='food');
       if(dc&&typeof quickBook!=='undefined'&&(desktop||url.startsWith('https://m.dcinside.com/'))){
         const active=frame;
         quick=quickBook.mount(current,screen,()=>{
@@ -280,7 +282,9 @@ function startPhone(){
     if(e.defaultPrevented||e.button!==0||!unmodified(e)||(!auto&&!dialog.open))return;
     const link=e.target.closest('a[data-guide]');
     const g=byId.get(link?.dataset.guide);
-    if(g){e.preventDefault();open(g,Boolean(link.closest('.guide-list')));}
+    if(!g||externalGuides.has(g.id))return;
+    e.preventDefault();
+    open(g,Boolean(link.closest('.guide-list')));
   }
   content.addEventListener('click',follow);
   screen.addEventListener('click',recordVisit);
@@ -325,7 +329,7 @@ function startPhone(){
   });
   function restorePhone(entry){
     if(!entry){close(true);return;}
-    if(!dialog.open)open(byId.get(entry.id)??null,entry.direct,true);
+    if(!dialog.open)open(externalGuides.has(entry.id)?null:byId.get(entry.id)??null,entry.direct,true);
   }
   window.addEventListener('popstate',e=>restorePhone(e.state?.guidePhone));
   window.addEventListener('hashchange',()=>close(true));

@@ -23,7 +23,7 @@ const map=new Map();
 const content=select('#content'),dialog=select('#phone'),screen=select('#phone-screen'),source=select('#phone-source');
 const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{...element(),innerWidth:390},document:{documentElement:element(),createElement:element},
   localStorage:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)},setInterval(){},pulse(){},canMove:()=>false,
-  svg:()=>'',illustration:()=>'',guideLink:g=>'data-guide="'+g.id+'"',ext:()=>'',esc:s=>s,clean:s=>s.trim(),recordVisit(){},
+  svg:()=>'',illustration:()=>'',shortcutIcon:()=>'',guideLink:g=>'data-guide="'+g.id+'"',ext:()=>'',esc:s=>s,clean:s=>s.trim(),recordVisit(){},
   unmodified:e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey,studyIds:[],recording:true,recent:[],
   catalog:data,guides:data.guides,byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
@@ -43,7 +43,7 @@ const button=phone=>dialog.emit('click',{target:{closest:()=>({...element(),data
 function click(id,options={}){
   const link={dataset:{guide:id},closest:selector=>selector==='.guide-list'&&options.directory};
   const event={button:0,target:{closest:()=>link},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...options};
-  content.emit('click',event);
+  (options.inPhone?screen:content).emit('click',event);
   return event.defaultPrevented;
 }
 for(const mods of [{ctrlKey:true},{shiftKey:true},{metaKey:true},{button:1}])assert.equal(click('tasks',mods),false);
@@ -58,18 +58,37 @@ button('mode');assert.ok(screen.child.hidden);
 button('mode');assert.ok(!screen.child.hidden);
 button('size');assert.ok(dialog.classList.contains('wide'));
 ctx.recent.push('package','board');button('home');
-assert.equal(screen.innerHTML.match(/패키지 효율 계산기/g).length,1);
+assert.equal(screen.innerHTML.match(/data-guide="package"/g).length,1);
 assert.ok(screen.innerHTML.indexOf('공략을 폰에서 열기')<screen.innerHTML.indexOf('최근 본 공략'));
 assert.match(screen.innerHTML,/보드 색칠 가이드/);
 button('close');assert.ok(!dialog.open);
 assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(screen.child.hidden);
 button('mode');assert.match(screen.child.src,/2859655$/);
 button('close');assert.ok(click('food'));assert.match(screen.child.src,/\/preview\?gid=1717213993/);
-button('close');assert.ok(click('package'));assert.equal(screen.child.src,ctx.byId.get('package').url);
+button('close');
+for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca']){
+  assert.equal(ctx.phoneFrame(ctx.byId.get(id)),'');
+  assert.equal(click(id),false);
+  assert.equal(click(id,{directory:true}),false);
+  assert.equal(dialog.open,false);
+}
+assert.ok(click('pc-freeze'));assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/3989589');
+for(const [id] of data.shortcuts){
+  assert.equal(click(id,{inPhone:true}),false);
+  assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/3989589');
+}
 button('close');
 const clip=data.letters.find(g=>g.url.includes('&t='));
 assert.ok(click(clip.id));assert.equal(source.href,clip.url);assert.match(screen.innerHTML,/영상에서 보기/);
-button('close');select('#phone-dock').emit('click',{});assert.ok(dialog.open);button('auto');button('close');
+button('close');select('#phone-dock').emit('click',{});assert.ok(dialog.open);
+for(const [id,label] of data.shortcuts){
+  assert.ok(screen.innerHTML.includes('data-guide="'+id+'"'));
+  assert.ok(screen.innerHTML.includes('>'+label+'<'));
+  const initial=screen.innerHTML;
+  assert.equal(click(id,{inPhone:true}),false);
+  assert.equal(screen.innerHTML,initial);
+}
+button('auto');button('close');
 assert.equal(click('tasks'),false);assert.ok(!dialog.open);
 select('#phone-dock').emit('click',{});button('auto');button('close');ctx.navigator.userAgent='Desktop';ctx.window.innerWidth=1280;
 assert.ok(click('board'));assert.ok(dialog.classList.contains('wide'));assert.match(screen.child.src,/2628374#container$/);

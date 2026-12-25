@@ -75,14 +75,26 @@ const shortcuts=run('quickLinks()');
 assert.deepEqual(linked(shortcuts),Array.from(run('catalog.shortcuts.map(([id])=>id)')));
 for(const [,id,body] of shortcuts.matchAll(/<a data-guide="([a-z-]+)"([^>]*>[\s\S]*?)<\/a>/g)){
   const label=run('catalog.shortcuts.find(([id])=>id==="'+id+'")[1]');
+  assert.match(body,/target="_blank" rel="noopener noreferrer"/);
   assert.ok(body.includes('aria-label="'+label+'"')&&body.includes('>'+label+'<'));
   const images=Array.from(body.matchAll(/<img src="\.\/art\/shortcuts\/([\w.-]+)" alt="">/g),m=>m[1]);
-  assert.deepEqual(images,[id+(id==='story-map'?'.png':'.webp'),...(id==='recommend'?['star.webp','star.webp']:[])]);
+  const image=id==='food-web'?'food.webp':id+(id==='story-map'?'.png':'.webp');
+  assert.deepEqual(images,[image,...(id==='recommend'?['star.webp','star.webp']:[])]);
   for(const image of images)assert.ok(fs.statSync(path.resolve(__dirname,'../art/shortcuts',image)).size>0);
 }
-for(const k of ['recommend','story-map','package','food'])assert.ok(linked(run('home()')).includes(k));
-assert.ok(linked(run('results("음식 취향")')).includes('food'));
-assert.ok(linked(run('results("2관 보드")')).includes('board-two'));
+for(const k of ['recommend','story-map','package','food-web'])assert.ok(linked(run('home()')).includes(k));
+assert.match(shortcuts,/href="https:\/\/lsbim\.github\.io\/foods\/"/);
+for(const id of ['food-web','food'])assert.ok(linked(run('results("음식 취향")')).includes(id));
+assert.ok(linked(run('results("사도 선호 음식표")')).includes('food-web'));
+for(const search of ['PC클라','pc 클라이언트','피씨클라']){
+  assert.deepEqual(linked(run('results("'+search+'")')).sort(),['pc-arca','pc-freeze']);
+}
+assert.deepEqual(linked(run('all("pc","common")')).sort(),['pc-arca','pc-freeze']);
+for(const g of run('catalog.held')){
+  assert.ok(!linked(run('results('+JSON.stringify(g.title)+')')).includes(g.id));
+  assert.ok(!linked(run('beginner()')).includes(g.id));
+  assert.equal(run('byId.has("'+g.id+'")'),false);
+}
 assert.ok(linked(run('results("패키지 계산기")')).includes('package'));
 assert.deepEqual(linked(run('results("에르핀 편지")')),Array.from(run('catalog.letters.filter(g=>g.title.startsWith("에르핀")).map(g=>g.id)')));
 assert.equal(linked(run('results("에르핀*")')).length,1);

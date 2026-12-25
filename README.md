@@ -7,7 +7,21 @@
 - 처음에는 `suggestions`의 공략 3개를 보여준다. 첫 책갈피를 저장하면 최근 저장한 순으로 최대 3개를 표시한다. 전체 목록은 책갈피 탭에서 본다.
 - 최근 본 공략은 원문을 연 순서대로 3개까지 이 브라우저에만 저장한다. 같은 글을 다시 열면 맨 앞으로 옮긴다. 공식 사이트나 내부 메뉴는 기록하지 않는다.
 - 책갈피 탭에서 기록을 끄거나 이전 기록을 지울 수 있다. 기록을 꺼도 기존 기록은 보관하며, 지울 때는 책갈피를 유지한다.
-- `indexGroups`의 `caption`은 주제별 목차를 접었을 때 보이는 설명이다. 펼치면 해당 주제의 `rows`가 나타난다.
+- `indexGroups`의 `caption`은 대상별 목차를 접었을 때 보이는 설명이다. 펼치면 자동 집계한 전체 보기 링크와 `rows`에 지정한 바로가기가 나타난다.
+
+## 공략을 분류하는 기준
+
+먼저 글을 읽을 때 필요한 사전 지식을 보고 `audience`를 하나 고른다. 같은 글을 복사하지 않고 `topics`를 여러 개 붙이면 각 주제에서 찾을 수 있다.
+
+| 대상 | 값 | 분류 기준 | 예시 |
+| --- | --- | --- | --- |
+| [뉴비](https://stare3250-afk.github.io/rollthechess_Guide/#all/newbie) | `newbie` | 처음 접하는 시스템의 설명과 첫 진행 순서 | 리세, 기본 보드 색칠, 프론티어 스펠 입문 |
+| [숙련자](https://stare3250-afk.github.io/rollthechess_Guide/#all/advanced) | `advanced` | 기본 조작을 아는 상태에서 효율, 조합, 공략법을 선택 | 랭크작, 프티 템 분배, 심해 대격돌 |
+| [공통](https://stare3250-afk.github.io/rollthechess_Guide/#all/common) | `common` | 진행 단계와 무관하게 찾는 자료 | 일일 숙제, 상점, 계산기, 스토리 |
+
+같은 콘텐츠에서도 처음 하는 법은 뉴비, 최적화는 숙련자로 나눈다. 과금 규모는 숙련도 판단에 쓰지 않는다. 기존 목차에 포함되었는지는 `section`에 따로 둔다. 새 글은 대상과 주제를 정하면 전체 목록, 필터, 검색과 대상별 건수에 바로 반영된다.
+
+목차에 바로가기를 노출하려면 해당 그룹의 `rows`에 행을 추가한다. 전투 주제에서 숙련자 글만 열려면 `#topic/battle/advanced`를 쓴다. 대상이 없는 `#topic/battle`은 모든 전투 공략을 연다. `#begin`은 기존 번호와 순서를 확인할 수 있는 수록본이다.
 
 ## 공략별 그림
 
@@ -23,7 +37,7 @@
 
 `catalog.js`의 `guides`에 원문 하나당 한 줄을 둔다. 제목이나 주소가 바뀌어도 같은 글의 `id`는 유지한다. 책갈피가 이 값으로 연결된다. `topics`는 여러 개를 선택할 수 있고, `section`은 뉴비 가이드에 함께 실을 때만 지정한다. 각 구역에서는 파일에 적힌 순서대로 보인다.
 
-- `topics`에 주제명, `sections`에 입문 순서, `indexGroups`에 대문, `official`에 공식 채널을 둔다.
+- `topics`에 주제명, `sections`에 기존 수록 순서, `indexGroups`에 대상별 목차, `official`에 공식 채널을 둔다.
 - 목차 행의 세 번째 값은 공략 ID 또는 내부 경로다. 원문 주소는 해당 글에만 둔다.
 - 01~14는 기존 순번이다. 새 글에는 `no`를 넣지 않는다. 뉴비 가이드의 성장·전투·기타에 더할 때는 각각 `growth`, `battle`, `etc`를 쓴다.
 - `tags`에는 사람들이 쓰는 약칭과 다른 표기를 넣는다. 선택값 `basis`는 원문이 다루는 버전이나 시점, `checked`는 실제 본문을 확인한 날(YYYY-MM-DD)이다. 확인하지 않은 값은 비워 두는 대신 필드를 생략한다.
@@ -34,14 +48,16 @@
 실행 시 별도 빌드가 필요 없다. 도구는 저장소 루트에서 Node.js로 실행한다. 입력 파일은 아래 형태의 UTF-8 JSON 한 건이며 저장소 밖에 둔다.
 
 ```json
-{"id":"sample-post","title":"공략 제목","topics":["hero","growth"],"summary":"이 글을 보면 해결할 수 있는 문제","tags":"별칭 검색어","url":"https://example.org/guide"}
+{"id":"sample-post","title":"공략 제목","audience":"advanced","topics":["hero","growth"],"summary":"이 글을 보면 해결할 수 있는 문제","tags":"별칭 검색어","url":"https://example.org/guide"}
 ```
 
 | 명령 | 하는 일 |
 | --- | --- |
 | `node tools/catalog.cjs add ../entry.json` | 검사를 통과한 글 한 건을 끝에 추가 |
 | `node tools/catalog.cjs check HEAD` | 커밋 전 직전 목록과 ID·번호·주소·기존 분류 대조 |
-| `node tools/catalog.cjs list` | 주제별 건수와 전체 목록 출력 |
+| `node tools/catalog.cjs list` | 대상별·주제별 건수와 전체 목록 출력 |
+| `node tools/catalog.cjs list advanced` | 숙련자 공략만 출력. `newbie`와 `common`도 사용 가능 |
+| `node tools/catalog.cjs review newbie` | 뉴비 공략 중 확인일이 없는 글만 검토 |
 | `node tools/catalog.cjs review` | 확인일 없는 글 중 기준 시점이 있거나 전투·재화·유틸인 항목부터 출력 |
 | `node tools/catalog.test.cjs` | 테스트용 데이터로 중복 주소·누락·잘못된 순번과 분류 차단 확인 |
 

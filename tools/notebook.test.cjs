@@ -50,6 +50,29 @@ assert.deepEqual(artIds(run('results("평농")')),['farm']);
 assert.equal(artIds(run('subjectIndex()')).length,10);
 assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>/);
 assert.equal(run('illustration({id:"no-image"})'),'');
+const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
+const everyone=linked(run('all("")'));
+const groups=['newbie','advanced','common'];
+const partitions=groups.map(k=>linked(run('all("","'+k+'")')));
+assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
+assert.ok(partitions[0].includes('spell')&&!partitions[0].includes('frontier'));
+assert.ok(partitions[1].includes('frontier')&&partitions[1].includes('abyss'));
+assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));
+for(const id of groups){
+  const pool=linked(run('all("","'+id+'")'));
+  assert.ok(run('home()').includes('href="#all/'+id+'"'));
+  for(const topic of run('Object.keys(topics).concat("build")')){
+    const topicIds=linked(run('all("'+topic+'")'));
+    const view=run('all("'+topic+'","'+id+'")');
+    assert.deepEqual(linked(view),topicIds.filter(t=>pool.includes(t)));
+    assert.ok(view.includes('href="#all/'+id+'"'));
+  }
+}
+assert.deepEqual(linked(run('results("뉴비 전투")')),linked(run('all("battle","newbie")')));
+assert.deepEqual(linked(run('results("숙련자 전투")')),linked(run('all("battle","advanced")')));
+assert.doesNotMatch(run('results("뉴비")'),/data-guide="(?:frontier|abyss|pay)"/);
+assert.ok(run('beginner()').includes('data-guide="abyss"'));
+assert.deepEqual(linked(run('all("missing","__proto__")')),everyone);
 click(null);click('removed');click('macro','auxclick',2);
 assert.deepEqual(list(),[]);
 click('tasks');click('macro','auxclick',1);click('board');click('abyss');click('macro');
@@ -77,4 +100,4 @@ run('readHistory()');assert.deepEqual(list(),['board','tasks']);
 const blocked=()=>{throw Error('storage disabled')};
 const fallback=setup({getItem:blocked,setItem:blocked,removeItem:blocked});
 click('tasks');assert.deepEqual(Array.from(fallback('recent')),['tasks']);
-console.log('목차, 검색, 책갈피, 최근 글 정렬·중복·끄기·삭제, 저장소 차단 검사 통과');
+console.log('대상·주제 조합, 기존 목차, 검색, 책갈피, 최근 글 정렬·중복·끄기·삭제, 저장소 차단 검사 통과');

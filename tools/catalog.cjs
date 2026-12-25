@@ -32,6 +32,8 @@ function linkKey(raw){
 function validate(data){
   const {guides,official,indexGroups,sections,topics}=data;
   const ids=new Set(), links=new Map();
+  const audiences=new Set(indexGroups.map(group=>group.id));
+  requireThat(indexGroups.length===3&&['newbie','advanced','common'].every(k=>audiences.has(k)),'대상별 목차 ID 확인');
   const images=new Map();
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
     requireThat(slug(k)&&validText(v),'분류 확인 '+k);
@@ -43,6 +45,7 @@ function validate(data){
   }
   for(const g of guides){
     requireThat(slug(g.id)&&!ids.has(g.id),'ID 중복 또는 형식 오류 '+g.id);
+    requireThat(audiences.has(g.audience),'공략 대상 확인 '+g.id);
     ids.add(g.id);
     requireThat(validText(g.summary)&&validText(g.tags),'요약 또는 검색어 확인 '+g.id);
     requireThat(Array.isArray(g.topics)&&g.topics.length&&g.topics.every(k=>Object.hasOwn(topics,k))
@@ -63,7 +66,7 @@ function validate(data){
     }
     if('checked' in g)requireThat(/^\d{4}-\d{2}-\d{2}$/.test(g.checked)&&
       new Date(g.checked).toISOString().slice(0,10)===g.checked,'확인일 오류 '+g.id);
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX','audience'].includes(k),'알 수 없는 항목 '+k);
   }
   const order=Object.keys(sections).flatMap(k=>guides.filter(g=>g.section===k));
   requireThat(order.length>=14&&order.every((g,i)=>i<14?g.no===i+1:!g.no),'01~14 순서 또는 번호 없는 구역 확인');
@@ -72,13 +75,19 @@ function validate(data){
   requireThat(Array.isArray(picks)&&picks.length===3&&new Set(picks).size===3&&picks.every(id=>ids.has(id)),'추천 공략 3개를 확인하세요.');
   const html=text(path.join(root,'index.html'));
   for(const c of official)requireThat(slug(c.icon)&&html.includes('id="i-'+c.icon+'"'),'아이콘 누락 '+c.title);
-  const routes=new Set(['#begin','#all','#saved','#official','#topic/build',...Object.keys(topics).map(t=>'#topic/'+t)]);
   for(const group of indexGroups){
-    requireThat(validText(group.caption)&&group.rows.length,'주제별 목차 설명 또는 글 누락 '+group.name);
+    const pool=guides.filter(g=>g.audience===group.id);
+    requireThat(validText(group.label)&&validText(group.caption)&&pool.length&&group.rows.length,'대상별 목차 설명 또는 글 누락 '+group.name);
     requireThat(validText(group.name)&&slug(group.picture)&&fs.existsSync(path.join(root,'art',group.picture+'.webp')),'목차 이미지 확인 '+group.name);
     for(const [title,desc,to,preview] of group.rows){
-      requireThat(validText(title)&&validText(desc)&&(ids.has(to)||routes.has(to)),'목차 연결 확인 '+title);
-      if(preview!==undefined)requireThat(routes.has(to)&&guides.some(g=>g.id===preview&&g.imageX!=null),'목차 삽화 확인 '+title);
+      requireThat(validText(title)&&validText(desc)&&validText(to),'목차 연결 확인 '+title);
+      const internal=to.startsWith('#');
+      const sample=pool.find(g=>g.id===(internal?preview:to));
+      requireThat(sample&&sample.imageX!=null,'대상 또는 목차 삽화 확인 '+title);
+      if(!internal){requireThat(preview===undefined,'목차 연결 확인 '+title);continue;}
+      if(to==='#begin'){requireThat(sample.id==='beginner','기존 목차 연결 확인');continue;}
+      const [,topic,who]=to.match(/^#topic\/([a-z-]+)\/([a-z-]+)$/)||[];
+      requireThat(who===group.id&&(topic==='build'?sample.topics.some(t=>t==='hero'||t==='growth'):sample.topics.includes(topic)),'목차 주제 또는 대상 확인 '+title);
     }
   }
   return order;
@@ -115,7 +124,7 @@ function main([cmd='check',arg]){
     const tmp=file+'.'+process.pid+'.tmp';
     fs.writeFileSync(tmp,out,{flag:'wx'});
     fs.renameSync(tmp,file);
-  }else requireThat(['check','list','review'].includes(cmd),'check [기준커밋] | add [JSON파일] | list | review');
+  }else requireThat(['check','list','review'].includes(cmd),'check [기준커밋] | add [JSON파일] | list [대상] | review [대상]');
   const data=parse(text(file));
   const order=validate(data);
   if(cmd==='check'&&arg){
@@ -124,11 +133,14 @@ function main([cmd='check',arg]){
     compare(parse(prev),data);
     console.log('기준본 대비 누락·주소·번호 변경 없음');
   }
-  console.log('공략 '+data.guides.length+'개 / 입문 '+order.length+'개 / 공식 '+data.official.length+'개');
+  console.log('공략 '+data.guides.length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
+  console.log(data.indexGroups.map(a=>a.label+' '+data.guides.filter(g=>g.audience===a.id).length).join(' | '));
   console.log(Object.entries(data.topics).map(([k,v])=>v+' '+data.guides.filter(g=>g.topics.includes(k)).length).join(' | '));
   if(cmd==='check'||cmd==='add')return;
-  const rows=cmd==='list'?data.guides:data.guides.filter(g=>!g.checked).sort((a,b)=>priority(b)-priority(a));
-  for(const g of rows)console.log([g.id,g.title,g.topics.join(','),g.basis||'-',g.checked||'미기록',g.url].join('\t'));
+  requireThat(!arg||data.indexGroups.some(a=>a.id===arg),'대상은 newbie, advanced, common 중 하나로 지정하세요.');
+  const pool=data.guides.filter(g=>!arg||g.audience===arg);
+  const rows=cmd==='list'?pool:pool.filter(g=>!g.checked).sort((a,b)=>priority(b)-priority(a));
+  for(const g of rows)console.log([g.id,g.title,g.audience,g.topics.join(','),g.basis||'-',g.checked||'미기록',g.url].join('\t'));
 }
 const priority=g=>Number(Boolean(g.basis))*2+Number(g.topics.some(t=>['battle','money','tools'].includes(t)));
 if(require.main===module){

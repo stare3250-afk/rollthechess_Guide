@@ -6,6 +6,10 @@ const study=Object.entries(sections).map(([key,title])=>({
   title, ids:guides.filter(g=>g.section===key).map(g=>g.id)
 })).filter(s=>s.ids.length);
 const byId = new Map(guides.map(g => [g.id,g]));
+const audiences=new Map(indexGroups.map(group=>[group.id,group]));
+const forAudience=(id,list=guides)=>id?list.filter(g=>g.audience===id):list;
+const hasTopic=(g,id)=>!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
+const listRoute=(topic,id)=> (topic?'#topic/'+topic:'#all')+(id?'/'+id:'');
 const svg = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const ext = url => `href="${esc(url)}" target="_blank" rel="noopener noreferrer"`;
@@ -55,13 +59,8 @@ function refreshHistory(){
   const panel=content.querySelector('.recent-slot');
   if(!panel)return;
   const focused=panel.querySelector('a:focus')?.dataset.guide;
-  const anchor=content.querySelector('.subject-index');
-  const was=anchor?.getBoundingClientRect().top;
   panel.innerHTML=recentList();
   if(focused)panel.querySelector('[data-guide="'+focused+'"]')?.focus({preventScroll:true});
-  // When a home shortcut opens in a new tab, keep the open topic under the pointer.
-  if(anchor&&was<tabs.getBoundingClientRect().bottom+60)
-    window.scrollBy({top:anchor.getBoundingClientRect().top-was,behavior:'instant'});
 }
 function recordVisit(e){
   if(!recording||e.defaultPrevented||(e.type==='auxclick'&&e.button!==1))return;
@@ -114,12 +113,13 @@ function recentList(){
 }
 function subjectIndex(){
   return `<section class="subject-index">
-    <div class="shelf-head"><h2>${svg('home')}주제별 목차</h2></div>
+    <div class="shelf-head"><h2>${svg('home')}대상별 목차</h2><a href="#all">전체 공략 보기${svg('next')}</a></div>
     <div class="subjects">${indexGroups.map((g,i)=>`
       <button class="subject ${g.picture}" type="button" data-subject="${i}" aria-expanded="false" aria-controls="subject-${i}">
         <strong>${esc(g.name)}</strong><span>${esc(g.caption)}</span>${svg('next')}
       </button>
       <div class="entries ${g.picture}" id="subject-${i}" hidden>
+        <a class="audience-link" href="${listRoute('',g.id)}">${esc(g.name)} ${forAudience(g.id).length}개 모두 보기${svg('next')}</a>
         ${g.rows.map(([title,desc,to,preview=to])=>{
           const internal=to.startsWith('#');
           return `<a class="entry" ${internal?`href="${esc(to)}"`:guideLink(byId.get(to))}>
@@ -132,7 +132,7 @@ function subjectIndex(){
 }
 function home(){
   return `<div class="toc"><section class="pin-shelf">${pinShelf()}</section>
-    <div class="recent-slot">${recentList()}</div>${subjectIndex()}</div>`;
+    ${subjectIndex()}<div class="recent-slot">${recentList()}</div></div>`;
 }
 function changeSubject(button){
   stopTurn();
@@ -154,13 +154,15 @@ function changeSubject(button){
 function markLabel(g){
   return esc(g.title + (saved.has(g.id)?' 책갈피 해제':' 책갈피 추가'));
 }
-function item(g,n=0){
+function item(g,n=0,showAudience=false){
   const num = n && n<=14 ? `<span class="number">${String(n).padStart(2,'0')}</span>`:'';
+  const audience=audiences.get(g.audience);
+  const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
   const art=illustration(g);
   const thumb=art?`<span class="thumb">${art}${num}</span>`:num;
   return `<div class="result">
     <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
-      <small>${esc(g.summary)}</small></div>${svg('out')}</a>
+      <small>${badge}${esc(g.summary)}</small></div>${svg('out')}</a>
     <button class="save" type="button" data-id="${g.id}" aria-label="${markLabel(g)}" title="${markLabel(g)}" aria-pressed="${saved.has(g.id)}">${svg('mark')}</button>
   </div>`;
 }
@@ -168,11 +170,13 @@ const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
 function beginner(){
   return heading('뉴비 필독 가이드',studyIds.length,'home')+
+    `<div class="legacy-note">기존 목차 순서로 숙련자·공통 자료도 함께 보여요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
-    study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no)).join(''),i)}</div>`).join('')+
+    study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no,true)).join(''),i)}</div>`).join('')+
     group('갤러리 원문',item(byId.get('beginner')),1);
 }
-const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,...g.topics.map(t=>topics[t]),g.section?'뉴비가이드':''].join(' '));
+const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
+  g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'심화 숙련 고인물':'공통 공용'].join(' '));
 const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
 function results(text){
   const q = clean(text);
@@ -184,23 +188,31 @@ function results(text){
   const total=found.length+channels.length;
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    found.map(g=>item(g)).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    found.map(g=>item(g,0,true)).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
-function empty(title,msg,label){
-  return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="#all">${esc(label)}</a></div>`;
+function empty(title,msg,label,to='#all'){
+  return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="${esc(to)}">${esc(label)}</a></div>`;
 }
-function all(topic){
+function all(topic,audience=''){
   const build=topic==='build';
   if(!build&&!Object.hasOwn(topics,topic))topic='';
-  const current=topics[topic]||build;
-  const list=guides.filter(g=>!current||(build?g.topics.some(t=>['hero','growth'].includes(t)):g.topics.includes(topic)));
-  const name=build?'사도 · 육성':topics[topic]||'전체 공략';
-  const filters=[['','전체'],...Object.entries(topics)];
-  if(build) filters.splice(4,0,['build',name]);
-  return heading(name,list.length,'list')+
-    `<nav class="jump" aria-label="주제 선택">${filters.map(([id,label])=>`<a href="${id?'#topic/'+id:'#all'}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`).join('')}</nav>`+
-    list.map(g=>item(g)).join('');
+  if(!audiences.has(audience))audience='';
+  const pool=forAudience(audience);
+  const list=pool.filter(g=>hasTopic(g,topic));
+  const name=build?'사도 · 육성':topics[topic]||audiences.get(audience)?.name||'전체 공략';
+  const groups=[{id:'',label:'전체',picture:'any'},...indexGroups];
+  const filters=[['','모든 주제'],...Object.entries(topics)];
+  if(build)filters.splice(4,0,['build',name]);
+  const audienceNav=`<nav class="audience-nav" aria-label="대상 선택">${groups.map(({id,label,picture})=>
+    `<a class="${picture}" href="${listRoute(topic,id)}" ${id===audience?'aria-current="page"':''}>${esc(label)}</a>`
+  ).join('')}</nav>`;
+  const topicNav=`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>id===topic||pool.some(g=>hasTopic(g,id))).map(([id,label])=>
+    `<a href="${listRoute(id,audience)}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
+  ).join('')}</nav>`;
+  const rows=list.length?list.map(g=>item(g,0,!audience)).join(''):
+    empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
+  return heading(name,list.length,'list')+audienceNav+topicNav+rows;
 }
 function bookmarkPage(){
   return heading('책갈피',saved.size,'mark')+
@@ -213,7 +225,7 @@ function bookmarkPage(){
       </button>
       ${recent.length?'<button type="button" data-clear-recent>기록 지우기</button>':''}
     </div>`+(saved.size?
-    Array.from(saved).reverse().map(id=>item(byId.get(id))).join(''):
+    Array.from(saved).reverse().map(id=>item(byId.get(id),0,true)).join(''):
     empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기'));
 }
 
@@ -426,11 +438,11 @@ function anchorSheet(){
   return target;
 }
 function render(animate=true,resetScroll=false){
-  const [route,topic='']=location.hash.slice(1).split('/');
+  const [route,topic='',audience='']=location.hash.slice(1).split('/');
   stopTurn();
   const text=query.value.trim();
   const initial=page===null;
-  const mode=motionFor(route,topic,text,animate);
+  const mode=motionFor(route,topic+'/'+audience,text,animate);
   const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
   const targetY=resetScroll?anchorSheet():null;
   const idx=text||route==='topic'||route==='all'?1:route==='saved'?2:route==='official'?3:0;
@@ -443,7 +455,8 @@ function render(animate=true,resetScroll=false){
   let body;
   if(text)body=results(text);
   else if(route==='begin')body=beginner();
-  else if(route==='topic' || route==='all')body=all(route==='all'?'':topic);
+  else if(route==='topic')body=all(topic,audience);
+  else if(route==='all')body=all('',topic);
   else if(route==='saved')body=bookmarkPage();
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();

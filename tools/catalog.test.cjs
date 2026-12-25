@@ -6,12 +6,13 @@ const {parse,validate,compare,add,linkKey}=require('./catalog.cjs');
 const src=fs.readFileSync(path.resolve(__dirname,'../catalog.js'),'utf8');
 const data=parse(src);
 const before=validate(data);
-const fake={id:'example-test',title:'테스트',summary:'검수용 예시',topics:['battle','hero'],tags:'테스트',url:'https://example.org/test',section:'battle'};
+const fake={id:'example-test',audience:'advanced',title:'테스트',summary:'검수용 예시',topics:['battle','hero'],tags:'테스트',url:'https://example.org/test',section:'battle'};
 const next=parse(add(src,JSON.stringify(fake)));
 assert.equal(next.guides.length,data.guides.length+1);
 assert.equal(validate(next).length,before.length+1);
 assert.deepEqual(validate(next).slice(0,14),before.slice(0,14));
 for(const changes of [
+  {audience:undefined},{audience:'expert'},{audience:['newbie','advanced']},
   {url:'https://m.dcinside.com/board/rollthechess/2569557?page=2'},
   {url:'https://gall.dcinside.com/rollthechess/2569557'},
   {url:'https://gall.dcinside.com/mgallery/board/view/?page=3&no=2569557&id=rollthechess'},
@@ -29,6 +30,8 @@ for(const mutate of [
 for(const mutate of [
   a=>a.indexGroups[0].rows[0][2]='#topic/none',a=>a.indexGroups[0].picture='missing',
   a=>a.indexGroups[0].rows[0][3]='missing',a=>a.guides[0].imageX=-1,
+  a=>a.indexGroups[1].id='common',a=>a.indexGroups[1].rows[0][2]='#topic/build/newbie',
+  a=>a.indexGroups[2].rows[0][2]='#topic/money/common',a=>a.indexGroups[0].rows[0][2]='abyss',
   a=>a.guides.reverse(),a=>a.guides[0].no=13,
   a=>a.suggestions[0]='missing',a=>a.suggestions[0]=a.suggestions[1],a=>a.indexGroups[0].caption=''
 ]){

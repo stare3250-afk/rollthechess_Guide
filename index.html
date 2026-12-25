@@ -10,7 +10,7 @@
   <meta property="og:description" content="뉴비 가이드부터 볼갤 유틸까지, 필요한 공략을 찾아 책갈피에 담아 보세요.">
   <meta property="og:image" content="https://stare3250-afk.github.io/rollthechess_Guide/art/cover.webp">
   <link rel="icon" href="./book.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=27">
+  <link rel="stylesheet" href="./styles.css?v=28">
   <link rel="stylesheet" href="./reader.css?v=9">
   <link rel="stylesheet" href="./mobile.css?v=3" media="(max-width:700px)">
   <script type="application/json" id="lounge-seed">
@@ -42,10 +42,14 @@
   <script defer src="./app.js?v=28"></script>
   <script defer src="./quick-book.js?v=2"></script>
   <script defer src="./reader.js?v=9"></script>
-  <script defer src="./butter.js?v=1"></script>
+  <script defer src="./butter.js?v=2"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <filter id="butter-detail" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation=".85" result="soft"/>
+      <feComposite in="SourceGraphic" in2="soft" operator="arithmetic" k2="1.8" k3="-.8"/>
+    </filter>
     <symbol id="i-call" viewBox="0 0 24 24"><path d="M7.3 3.3 5.2 2.2a2 2 0 0 0-2.6 1.2C.7 9.1 10.9 22.9 19 21.6a2.4 2.4 0 0 0 1.9-1.6l.7-2.2c.2-.8-.2-1.5-1-1.9l-4.2-1.7c-.7-.3-1.3-.1-1.9.5l-1.3 1.4a17.4 17.4 0 0 1-5.6-6l1.6-1.4c.6-.5.8-1.1.5-1.8Z"/></symbol>
     <symbol id="i-date" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18m-13 5 2.5 2.5 5-5"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l4 2.5"/></symbol>
@@ -114,7 +118,6 @@
       </div>
     </div>
   </main>
-  <canvas id="butter" aria-hidden="true" hidden></canvas>
   <dialog id="phone" class="handset" aria-labelledby="phone-title">
     <div class="phone-shell">
       <div class="phone-glass">

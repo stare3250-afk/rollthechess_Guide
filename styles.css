@@ -970,8 +970,20 @@ h1 path{stroke-dasharray:205;animation:underline .57s .14s cubic-bezier(.33,.64,
   .reading-list{grid-template-columns:minmax(0,1fr);padding-inline:3px}
   .reading-row a{gap:4px}.reading-row .save{width:42px}
 }
-#butter{position:fixed;z-index:1;pointer-events:none;user-select:none}
-@media print{#butter{display:none}}
+.butter-stage{display:none}
+@media screen and (min-width:1001px) and (any-pointer:fine){
+  .home-feed:has(.butter-stage){
+    display:grid;align-self:stretch;grid-template-rows:auto auto 1fr
+  }
+  .butter-stage{
+    display:block;position:relative;pointer-events:none;user-select:none;
+    margin-top:12px;min-height:clamp(210px,15vw,244px)
+  }
+  .home-feed:has(.record-trigger[aria-expanded="true"]) .butter-stage{display:none}
+  .butter-stage canvas{
+    position:absolute;inset:0;width:100%;height:100%;filter:url(#butter-detail)
+  }
+}
 /* Wait for the saved ribbon setting so opted-out readers see no initial flash. */
 html:not([data-motion="on"]) *,html:not([data-motion="on"]) *::after,html:not([data-motion="on"]) *::before{
   animation:none!important;transition:none!important;scroll-behavior:auto!important

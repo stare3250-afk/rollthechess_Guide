@@ -970,6 +970,8 @@ h1 path{stroke-dasharray:205;animation:underline .57s .14s cubic-bezier(.33,.64,
   .reading-list{grid-template-columns:minmax(0,1fr);padding-inline:3px}
   .reading-row a{gap:4px}.reading-row .save{width:42px}
 }
+#butter{position:fixed;z-index:1;pointer-events:none;user-select:none}
+@media print{#butter{display:none}}
 /* Wait for the saved ribbon setting so opted-out readers see no initial flash. */
 html:not([data-motion="on"]) *,html:not([data-motion="on"]) *::after,html:not([data-motion="on"]) *::before{
   animation:none!important;transition:none!important;scroll-behavior:auto!important

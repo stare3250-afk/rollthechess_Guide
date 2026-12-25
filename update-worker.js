@@ -3,7 +3,7 @@
 // external feeds, embedded articles and other GitHub Pages projects alone.
 const root=new URL(self.registration.scope);
 const files=new Set(['','index.html','app.js','catalog.js','reader.js','styles.css',
-  'reader.css','quick-book.js','record/card.js','record/card.css'].map(file=>root.pathname+file));
+  'reader.css','quick-book.js','butter.js','record/card.js','record/card.css'].map(file=>root.pathname+file));
 
 self.addEventListener('fetch',event=>{
   const req=event.request;

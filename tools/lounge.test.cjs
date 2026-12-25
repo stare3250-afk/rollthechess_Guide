@@ -68,3 +68,10 @@ test('고정글 제외, 마지막 확인 일정 보존, 지난 일정 삭제',as
   const found=await collectEvents(page,{boardRows:rows,readArticle:read,posted:()=>schedule.date,calendar,tidy:s=>s},now);
   assert.deepEqual(found.map(r=>r.id),['21','321']);
 });
+
+test('라운지 상태와 분류는 떼고 제목 속 사도 이명과 테마는 보존',()=>{
+  const parse=title=>parseEvent(schedule,{board:'진행 이벤트',title,text:'이벤트 기간\n12/17 11:00 ~ 12/31 10:59'},calendar).title;
+  assert.equal(parse('진행 중[이벤트] 특별 7일 미션 이벤트 진행 예정 안내(~12월 31일)'),'특별 7일 미션 이벤트');
+  assert.equal(parse('진행 중[커뮤니티] [연말] 로네(시장)에게 연하장 보내기 (~12월 31일)'),'[연말] 로네(시장)에게 연하장 보내기');
+  assert.equal(parse('[업데이트] 예술의 쩐당 「에피카의 인형극장」 오픈 안내'),'예술의 쩐당 「에피카의 인형극장」 오픈');
+});

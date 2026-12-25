@@ -19,11 +19,13 @@ function parseEvent(post,article,calendar){
   const start=sh?first+asTime(sh,si):new Date(Date.parse(first)+day).toISOString().slice(0,10)+'T00:00';
   const end=calendar(em,ed,first,ey)+asTime(eh,ei);
   if(start>end||Date.parse(end.slice(0,10))-Date.parse(first)>100*day)return;
-  const subject=article.title.replace(/^\s*\[이벤트\]\s*/,'').replace(/\s*\(.*?~[^)]*\).*$/,'')
+  const subject=article.title.trim().replace(/^(?:진행\s*중|진행\s*예정|종료)\s*(?=\[)/,'')
+    .replace(/^\[(?:이벤트|업데이트|커뮤니티|공지(?:사항)?)\]\s*/,'')
+    .replace(/\s*\([^()]*~[^)]*\).*$/,'')
     .replace(/\s*\(수정\)\s*$/,'').replace(/\s*(?:진행\s*)?(?:예정\s*)?안내\s*$/,'').trim();
   const pick=/픽업\s*사도|사도\s*(?:모집\s*)?픽업/.test(subject);
   const name=lines.join(' ').match(/(?:신규\s*)?(?:엘다인\s*)?사도\s*["“‘']([^"”’']{1,24})["”’']\s*픽업/);
-  const title=pick?(name?.[1]||(/특별/.test(subject)?'특별 선택 픽업':subject)):subject;
+  const title=pick?(name?.[1]||(/특별/.test(subject)?'특별 픽업':subject)):subject;
   if(!title||title.length>90)return;
   return {id:post.id,title,pick,start,end};
 }

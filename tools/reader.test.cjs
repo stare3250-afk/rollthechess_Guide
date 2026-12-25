@@ -83,4 +83,49 @@ grip.emit('dblclick',{});assert.equal(dialog.offsetWidth,600);
 ctx.window.innerWidth=390;
 drag(80,-30);assert.equal(dialog.offsetWidth,600);
 button('close');
-console.log('폰 열기·닫기, 목차와 원문, 도구, 영상 시작 시간, 새 탭 설정 검사 통과');
+// A finished Web Animation can still emit cancel if cancel() is called on
+// the next open. Delay delivery as browsers do, until the new phone is visible.
+const dock=select('#phone-dock'),pending=[];
+ctx.canMove=()=>true;
+dialog.getBoundingClientRect=dock.getBoundingClientRect=()=>({left:0,top:0,width:400,height:600});
+let last;
+dialog.animate=()=>last={
+  cancel(){pending.push(()=>this.oncancel?.())},
+  finish(){this.onfinish?.()}
+};
+function flush(){while(pending.length)pending.shift()()}
+dock.emit('click',{});
+last.finish();
+button('close');
+flush();
+last.finish();
+assert.equal(dialog.open,false);
+dock.emit('click',{});
+flush();
+assert.ok(dialog.open,'one click reopens the phone after a completed close');
+// Close during the opening animation, then reopen from a notebook link.
+button('close');
+flush();
+assert.ok(dialog.open);
+const interrupted=last;
+interrupted.cancel();
+flush();
+assert.equal(dialog.open,false);
+assert.ok(click('tasks'));
+flush();
+assert.ok(dialog.open);
+assert.equal(source.href,ctx.byId.get('tasks').url);
+last.finish();
+dialog.emit('cancel',{preventDefault(){}});
+flush();
+last.finish();
+assert.equal(dialog.open,false);
+assert.ok(click('board'));
+flush();
+assert.ok(dialog.open,'a previous close must not dismiss the next article');
+assert.equal(source.href,ctx.byId.get('board').url);
+ctx.canMove=()=>false;
+button('close');
+flush();
+assert.equal(dialog.open,false);
+console.log('폰 한 번에 다시 열기·닫기, 목차와 원문, 도구, 영상 시작 시간, 새 탭 설정 검사 통과');

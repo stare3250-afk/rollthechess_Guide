@@ -118,15 +118,24 @@ function startPhone(){
     size.setAttribute('aria-pressed',String(wide));
     size.textContent=wide?'좁게':'넓게';
   }
-  function animate(open){
+  function animate(open,done){
     zoom?.cancel();
-    if(!canMove())return null;
+    zoom=null;
+    if(!canMove()){done?.();return;}
     const thumb=dock.getBoundingClientRect(),box=dialog.getBoundingClientRect();
     const dx=thumb.left+thumb.width/2-box.left-box.width/2;
     const dy=thumb.top+thumb.height/2-box.top-box.height/2;
     const from='translate('+dx+'px,'+dy+'px) rotate(-10deg) scale('+dock.offsetWidth/box.width+','+dock.offsetHeight/box.height+')';
-    return zoom=dialog.animate([{transform:from,opacity:.82},{transform:'translateY(-5px) scale(1.012)',opacity:1,offset:.82},{transform:'none',opacity:1}],
+    const anim=zoom=dialog.animate([{transform:from,opacity:.82},{transform:'translateY(-5px) scale(1.012)',opacity:1,offset:.82},{transform:'none',opacity:1}],
       {duration:open?400:260,direction:open?'normal':'reverse',easing:open?'cubic-bezier(.24,.78,.28,1)':'cubic-bezier(.7,0,.87,.48)'});
+    // A finished animation can fire cancel later. A stale close must never
+    // dismiss a newly opened dialog or return focus to its previous trigger.
+    anim.onfinish=anim.oncancel=()=>{
+      if(zoom!==anim)return;
+      anim.onfinish=anim.oncancel=null;
+      zoom=null;
+      done?.();
+    };
   }
   function release(){
     frame=null;
@@ -140,9 +149,7 @@ function startPhone(){
   function close(){
     if(!dialog.open||closing)return;
     closing=true;
-    const finish=()=>{dialog.close();release();};
-    const anim=animate(false);
-    if(anim)anim.onfinish=anim.oncancel=finish;else finish();
+    animate(false,()=>{dialog.close();release();});
   }
   function links(rows){
     return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${svg('call')}<span>${esc(g.title)}</span>${svg('next')}</a>`).join('');

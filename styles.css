@@ -782,11 +782,7 @@ h1 path{stroke-dasharray:205;animation:underline .57s .14s cubic-bezier(.33,.64,
   .jump :is(a,button):hover:not([aria-current],:active),.empty a:hover:not(:active){transform:translateY(-3px)}
 }
 @media(max-width:700px){#tabs a::before{bottom:14%;height:9px}}
-html[data-motion="off"] *,html[data-motion="off"] *::after,html[data-motion="off"] *::before{
+/* Wait for the saved ribbon setting so opted-out readers see no initial flash. */
+html:not([data-motion="on"]) *,html:not([data-motion="on"]) *::after,html:not([data-motion="on"]) *::before{
   animation:none!important;transition:none!important;scroll-behavior:auto!important
-}
-@media(prefers-reduced-motion:reduce){
-  html:not([data-motion="on"]) *,html:not([data-motion="on"]) *::after,html:not([data-motion="on"]) *::before{
-    animation:none!important;transition:none!important;scroll-behavior:auto!important
-  }
 }

@@ -264,8 +264,7 @@ function bookmarkPage(){
 
 // The cover stays behind the stack. Tabs, text and footer turn as one sheet.
 // The inert copies are purely visual. The new view stays interactive.
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-// Follow the device until the reader chooses a setting for this guide.
+// Motion is on by default. Only the reader's explicit opt-out disables it.
 const motionButton=$('#motion');
 const motionKey='rollthechess.motion.1';
 const validMotion=value=>value==='on'||value==='off';
@@ -291,9 +290,7 @@ function readMotion(){
   }catch{}
   return null;
 }
-let motionChoice=readMotion();
-const wantsMotion=choice=>validMotion(choice)?choice==='on':!reducedMotion.matches;
-let motionEnabled=wantsMotion(motionChoice);
+let motionEnabled=readMotion()!=='off';
 const canMove=()=>motionEnabled && typeof content.animate==='function';
 function showMotionSetting(){
   document.documentElement.dataset.motion=motionEnabled?'on':'off';
@@ -424,18 +421,17 @@ function turnPage(outgoing,reverse){
 window.addEventListener('resize',stopTurn);
 window.addEventListener('pagehide',stopTurn);
 function applyMotion(choice){
-  motionChoice=validMotion(choice)?choice:null;
-  const next=wantsMotion(motionChoice);
+  const next=choice!=='off';
   if(next===motionEnabled)return;
   clearTouch();
   stopTurn();
   motionEnabled=next;
   showMotionSetting();
 }
-reducedMotion.addEventListener?.('change',()=>applyMotion(motionChoice));
 motionButton.addEventListener('click',()=>{
-  applyMotion(motionEnabled?'off':'on');
-  const savedHere=saveMotion(motionChoice);
+  const choice=motionEnabled?'off':'on';
+  applyMotion(choice);
+  const savedHere=saveMotion(choice);
   if(canMove())turnPage(paperCopy(),false);
   notify((savedHere?'이 브라우저에서 ':'이 탭에서 ')+(motionEnabled?'애니메이션을 켰어요.':'애니메이션을 껐어요.'));
 });

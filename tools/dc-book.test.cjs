@@ -6,7 +6,11 @@ const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'..
 const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
 test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번호 적용',()=>{
   const all=records(cat,[]);
-  assert.ok(all.size>=69);assert.equal(all.get('2628374'),'board');
+  const list=[...cat.guides,...cat.chapters,...cat.letters];
+  const dc=list.filter(g=>/https:\/\/(gall|m)\.dcinside\.com\//.test(g.url));
+  assert.equal(all.size,dc.length);
+  assert.equal(all.get('2628374'),'board');
+  for(const held of cat.held||[])assert.ok(![...all.values()].includes(held.id));
   assert.equal(records(cat,['2628374']).size,all.size-1);
   assert.equal(records({...cat,guides:[...cat.guides,...cat.guides]},[]).size,all.size);
 });

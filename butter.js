@@ -7,10 +7,13 @@
   const stage=document.createElement('div');
   stage.className='butter-stage';
   stage.setAttribute('aria-hidden','true');
+  const friends=document.createElement('div');
+  friends.className='crayon-friends';
+  friends.innerHTML='<span></span><span></span><span></span>';
   const canvas=document.createElement('canvas');
   canvas.id='butter';
   canvas.hidden=true;
-  stage.append(canvas);
+  stage.append(friends,canvas);
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
 
@@ -28,9 +31,7 @@
   const lift=[0,0,0,6,46,66,81,93,102,102,102,103,103,102,99,100,97,97,96,97,
     98,94,91,102,106,110,112,111,108,102,85,55,29,1,1,12,29,47,54,61,57,34,19,0,0,0,0,0];
   const strideLift=[22,12,1,1,1,1,11,17,19,21,23,23,22,11,1,1,1,1,7,20,22,22,22,22];
-  // The visible idle pose is about 125 pixels tall inside its 160px cell.
-  const scale=155/125;
-  // Horizontal clearance in CSS pixels at this scale, including the weapon.
+  // Horizontal clearance in CSS pixels at full size, including the weapon.
   const inset={walk:74,shoot:84,low:108};
   let width=0,height=0,inView=false,left=0,span=0;
   let active=false,raf=0,start=0,current='idle',next='',duration=0,last=-1;
@@ -90,6 +91,9 @@
     const clip=clips[key];
     const frame=key==='walk'?(step+3)%clip.frames:step;
     const floor=height-12;
+    // Idle is 125px tall. Reserve the tallest pose (152px) plus 24px of lift
+    // on compact pages. Use one scale for every action, even mid-jump.
+    const scale=Math.min(155/125,floor/176);
     const x=left+position*span;
     const air=key==='low'?lift[frame]:key==='walk'?strideLift[frame]:0;
     const drop=key==='low'?air*Math.max(0,1-(floor/scale-152)/106):0;
@@ -141,7 +145,8 @@
     if(!feed)stage.remove();
     else if(stage.parentNode!==feed)feed.append(stage);
     width=stage.clientWidth;
-    height=Math.min(340,stage.clientHeight);
+    // Keep the floor fixed and fit even the highest jump below the drawings.
+    height=Math.min(340,stage.clientHeight-friends.offsetHeight);
     if(!inView||document.hidden||phone.open||!width||!height){
       cancelAnimationFrame(raf);
       active=false;

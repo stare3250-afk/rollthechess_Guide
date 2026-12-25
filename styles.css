@@ -1029,6 +1029,37 @@ h1 a span::after{animation:underline .57s .14s cubic-bezier(.33,.64,.32,1) backw
     margin:12px 0 -80px;min-height:254px
   }
   .home-feed:has(.record-trigger[aria-expanded="true"]) .butter-stage{display:none}
+  /* The recent list changes the space under the rankings. Keep at least
+     204px for Butter's ears and feet, and let the drawings use the rest. */
+  .crayon-friends{
+    position:absolute;inset:0 0 clamp(204px,69%,340px);container-type:size;
+    display:flex;justify-content:center;align-items:center;gap:3%;
+  }
+  .crayon-friends span{
+    position:relative;flex:none;width:min(27cqw,83cqh);aspect-ratio:1;
+    background:url("./art/butter/crayon.webp") no-repeat 0 50% / 300% 100%
+  }
+  .crayon-friends span::after{
+    content:"";position:absolute;left:10%;bottom:-2%;width:82%;height:10%;
+    background:#f3b544;opacity:.48;
+    -webkit-mask:var(--crayon) center/100% 100% no-repeat;
+    mask:var(--crayon) center/100% 100% no-repeat
+  }
+  .crayon-friends span:first-child{
+    background-position:50% 50%;transform:translateY(-3%) rotate(-6deg)
+  }
+  .crayon-friends span:nth-child(2){
+    width:min(31cqw,88cqh);transform:translateY(6%) rotate(3deg)
+  }
+  .crayon-friends span:last-child{
+    background-position:100% 50%;transform:translateY(-6%) rotate(5deg)
+  }
+  .crayon-friends span:first-child::after{background:#f498b3;transform:rotate(4deg)}
+  .crayon-friends span:last-child::after{background:#86bb9f;transform:rotate(-6deg)}
+  @container (min-height:155px){
+    .crayon-friends span:nth-child(2){transform:translateY(18%) rotate(3deg)}
+    .crayon-friends span:first-child{transform:translateY(-9%) rotate(-6deg)}
+  }
   .butter-stage canvas{
     position:absolute;bottom:0;left:0;width:100%;filter:url(#butter-detail)
   }

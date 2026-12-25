@@ -10,7 +10,7 @@ const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agend
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['art/cover.webp','art/trickcal-logo.webp',...['shortcuts','pickups'].flatMap(dir=>
+  const art=new Map(['art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp',...['shortcuts','pickups'].flatMap(dir=>
     fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png)$/.test(n)).map(n=>'art/'+dir+'/'+n)
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
@@ -50,6 +50,16 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   // PC displays each announcement once, including simultaneous pickups.
   await first.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
   await first.evaluate(()=>window.guideAgenda.update([]));
+  const friends=first.locator('.butter-stage .crayon-friends');
+  await friends.waitFor({state:'visible'});
+  assert.equal(await friends.locator('span').count(),3);
+  await friends.evaluate(async row=>{
+    const sheet=new Image();
+    sheet.src=getComputedStyle(row.firstElementChild).backgroundImage.split('"')[1];
+    await sheet.decode();
+    if(sheet.naturalWidth!==3*sheet.naturalHeight)throw Error('Expected three crayon portraits');
+  });
+  assert.ok(await friends.evaluate(row=>row.parentElement.clientHeight-row.offsetHeight>=204));
   assert.equal(await first.locator('.ag-banners .ag-perf').count(),2);
   assert.equal(await first.locator('.ag-perf[data-mode=single] img').count(),1);
   const scene=async (banner,race,file)=>{
@@ -237,6 +247,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.lobby-art').tap();
   await returned.waitForFunction(()=>window.motionLog.includes('pickup-enter')&&window.motionLog.includes('pickup-scene'));
   assert.equal(await returned.locator('.butter-stage canvas').count(),0);
+  assert.equal(await returned.locator('.crayon-friends').count(),0);
   await scene(returned.locator('.lobby'),'요정','fairy.jpg');
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에\s*외 4명/);
   assert.deepEqual(await portraits(),['sparrow','barong','miro','rone-mayor','chloe']);

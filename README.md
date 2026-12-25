@@ -6,10 +6,11 @@
 
 메인 목차에 [공식 업데이트](https://game.naver.com/lounge/Trickcal/board/11?order=new)와 [개발자 노트](https://game.naver.com/lounge/Trickcal/board/8?order=new)의 최신 글을 표시한다. PC에서는 오른쪽에, 모바일에서는 뉴비 필독 가이드 아래에 패치 요약과 픽률 TOP 3를 함께 표시한다. 소식 제목을 눌러 개발자 노트로 전환해도 픽률은 그대로 보인다. 날짜와 옆의 화살표로 원문을 열고, ‘인기 조합’을 누르면 포지션별 배치를 확인할 수 있다.
 
-- [수집 작업](https://github.com/stare3250-afk/rollthechess_Guide/actions/workflows/lounge.yml)은 매일 한국 시간 19시 23분 실행을 예약한다. 보통 월요일에 개발자 노트, 수요일에 패치 예고가 올라오며 다른 요일의 수정도 확인한다. 필요하면 Actions에서 수동으로 실행할 수 있다.
+- [공식 소식 수집](https://github.com/stare3250-afk/rollthechess_Guide/actions/workflows/lounge.yml)은 한국 시간으로 월·수에는 매시 23분과 53분에, 나머지 요일에는 00시·06시·12시·18시 23분에 업데이트와 개발자 노트를 함께 확인한다.
+- [트릭컬 레코드 수집](https://github.com/stare3250-afk/rollthechess_Guide/actions/workflows/record.yml)은 한국 시간으로 매일 00시·06시·12시·18시 31분에 최근 종료 시즌을 확인한다. 두 작업은 GitHub Actions에서 각각 수동으로 실행할 수도 있다.
 - 패치는 제목의 적용일이 우선이다. 적용일 전에는 ‘예정’, 적용일부터 7일이 지나면 ‘최근 패치’로 표시한다. 같은 시기에 따로 올라온 업데이트도 최대 두 건까지 연결한다. 개발자 노트는 새 글이 올라올 때까지 게시일을 붙여 유지한다.
 - `tools/lounge.cjs`는 게시판 공통 고정글을 제외하고 본문의 게시판 이름을 확인한다. 소제목·수치·편의 기능을 규칙으로 최대 세 줄까지 추린다. 이미지에만 있는 정보나 자유 서술은 빠질 수 있다. AI 모델과 별도 API 키는 사용하지 않는다.
-- 매일 본문을 다시 읽고 제목·날짜·요약·링크가 바뀔 때만 [데이터 브랜치](https://github.com/stare3250-afk/rollthechess_Guide/tree/lounge-data)의 `weekly.json`을 갱신한다. 댓글, 조회수, 요약 밖의 문구 수정은 저장하지 않는다. 어느 한 게시판이라도 수집에 실패하면 이전 자료를 보존한다. 원본 공략이나 사이트의 main 브랜치는 자동으로 변경하지 않는다.
+- 수집할 때마다 본문을 다시 읽고 제목·날짜·요약·링크가 바뀔 때만 [데이터 브랜치](https://github.com/stare3250-afk/rollthechess_Guide/tree/lounge-data)의 `weekly.json`을 갱신한다. 댓글, 조회수, 요약 밖의 문구 수정은 저장하지 않는다. 어느 한 게시판이라도 수집에 실패하면 이전 자료를 보존한다. 원본 공략이나 사이트의 main 브랜치는 자동으로 변경하지 않는다.
 - 사이트는 첫 화면에서 저장된 소식을 보여주고 데이터 브랜치를 조회한다. 열린 탭에서는 30분 간격으로 최신 자료를 확인한다. 네트워크가 끊기면 해당 브라우저에 마지막으로 저장한 자료 또는 `index.html`의 초기 자료가 남는다.
 - 검사는 `node --test tools/lounge.test.cjs`와 `node tools/notebook.test.cjs`로 실행한다. 실제 수집에는 Chrome과 `playwright-core`가 필요하다. `node tools/lounge.cjs <출력파일>`로 저장소 밖에 결과를 생성할 수 있다.
 

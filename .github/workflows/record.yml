@@ -2,7 +2,8 @@ name: 트릭컬 최근 집계
 
 on:
   schedule:
-    - cron: '31 10 * * *' # 매일 한국 시간 19:31
+    - cron: '31 0,6,12,18 * * *' # 매일 6시간 간격
+      timezone: 'Asia/Seoul'
   workflow_dispatch:
   push:
     branches: [main]

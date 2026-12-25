@@ -99,11 +99,16 @@ async function get(url,referer){
 }
 async function encode(input){
   const sharp=require('sharp');
-  const image=sharp(input,{limitInputPixels:50000000,animated:true});
-  const info=await image.metadata();
-  if(!['webp','gif','png','jpeg','avif','heif'].includes(info.format)||info.width*info.height>50000000||info.width<2||info.height<2)throw Error('그림 형식 또는 크기 확인 필요');
-  if(!info.pages||info.pages===1)image.rotate();
-  const {data,info:out}=await image.resize({width:1440,withoutEnlargement:true}).webp({quality:86,effort:3}).toBuffer({resolveWithObject:true});
+  // Frame count multiplies libvips' decoded pixel budget. Check the first
+  // frame separately, and constrain per-frame dimensions to WebP limits.
+  const maxPixels=160000000;
+  const info=await sharp(input,{limitInputPixels:maxPixels}).metadata();
+  const frames=info.pages||1,height=info.pageHeight||info.height;
+  if(!['webp','gif','png','jpeg','avif','heif'].includes(info.format)||info.width<2||height<2)throw Error('그림 형식 또는 크기 확인 필요');
+  if(info.width*height*frames>maxPixels)throw RangeError('움직이는 그림 크기 초과');
+  const image=sharp(input,{limitInputPixels:maxPixels,animated:frames>1});
+  if(frames===1)image.rotate();
+  const {data,info:out}=await image.resize({width:1440,height:16380,fit:'inside',withoutEnlargement:true}).webp({quality:86,effort:3}).toBuffer({resolveWithObject:true});
   if(data.length>limit)throw Error('변환 크기 초과');
   return {file:digest(data)+'.webp',w:out.width,h:out.pageHeight||out.height/(out.pages||1),data};
 }
@@ -123,6 +128,10 @@ async function images(post,old,dir,read=get){
         saved=out;reusable.set(key,out);
       }catch(err){
         if([403,429].includes(err.status))throw err;
+        if(/pixel limit|그림 크기 초과|변환 크기 초과|WebP.*limit/i.test(err.message)){
+          console.warn(post.no,'큰 그림은 원문 연결',err.message);
+          block.original=true;block.large=true;continue;
+        }
         missing.push(err.message);block.original=true;continue;
       }
     }
@@ -159,7 +168,8 @@ async function run(dir){
       if([404,410].includes(err.status)){delete posts[no];console.log(no,'삭제');continue}
       // Give a transient first connection failure one later attempt, after
       // other public pages have succeeded. Stop on a persistent refusal.
-      if(err.status===403&&i===0&&queue.length>8){
+      if(err.status===403&&i===0){
+        if(queue.length<5)await sleep(2300);
         queue.push([no,id]);blocked++;continue;
       }
       bad++;console.warn(no,id,'본문',err.message);
@@ -169,6 +179,7 @@ async function run(dir){
   for(const [no,id,post] of ready){
     try{
       await images(post,posts[no],media);
+      if(post.blocks.some(b=>b.large)&&!post.blocks.some(b=>b.file||b.line))throw Error('원문에서만 열리는 그림');
       posts[no]={...post,checked:stamp()};
       console.log(no,id,post.blocks.filter(b=>b.file).length+'장');
       good++;blocked=0;

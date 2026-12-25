@@ -44,4 +44,7 @@ test('실제 WebP로 크기 및 중복 재사용 확인',async t=>{
   assert.ok(one.blocks[0].w>0&&one.blocks[0].h>0);
   assert.equal(fs.readdirSync(dir).length,1);
   await assert.rejects(encode(Buffer.from('오류 페이지')));
+  const extra={no:'18',blocks:[{src:source},{src:source+'2'}]};
+  await images(extra,one,dir,async()=>{throw Error('Input image exceeds pixel limit')});
+  assert.ok(extra.blocks[0].file&&extra.blocks[1].original&&extra.blocks[1].large);
 });

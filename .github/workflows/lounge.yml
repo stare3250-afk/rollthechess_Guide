@@ -1,0 +1,56 @@
+name: 트릭컬 금주 패치
+
+on:
+  schedule:
+    - cron: '23 10 * * *' # 매일 한국 시간 19:23
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/lounge.yml', 'tools/lounge*.cjs']
+
+permissions:
+  contents: write
+concurrency:
+  group: lounge-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: 수집 규칙 검사
+        run: node --test tools/lounge.test.cjs
+      - name: 공개 게시판 두 곳에서 요약 추출
+        env:
+          TZ: Asia/Seoul
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.62.1
+          NODE_PATH="$RUNNER_TEMP/node_modules" node tools/lounge.cjs "$RUNNER_TEMP/weekly.json"
+      - name: 바뀐 소식만 데이터 브랜치에 게시
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref=refs/heads/lounge-data
+          previous=$(git ls-remote --heads origin "$ref")
+          parents=()
+          if [[ -n "$previous" ]]; then
+            git fetch -q --no-tags --depth=1 origin "$ref"
+            parents=(-p FETCH_HEAD)
+            git show FETCH_HEAD:weekly.json > "$RUNNER_TEMP/previous.json"
+            if cmp -s "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/weekly.json"; then
+              echo "변경 없음"
+              exit 0
+            fi
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w "$RUNNER_TEMP/weekly.json")
+          tree=$(printf '100644 blob %s\tweekly.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m '공식 업데이트와 개발자 노트 갱신')
+          git -c credential.helper='!gh auth git-credential' push origin "$commit:$ref"

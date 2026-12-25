@@ -165,3 +165,67 @@ mobile.innerWidth=1280;
 assert.ok(click('board'));assert.equal(pos,0);
 button('close');
 console.log('폰 한 번에 열기, 모바일 뒤로가기·복귀, 목차와 원문, 영상 및 새 탭 검사 통과');
+
+async function checkQuick(){
+  let hits=0,observer,files=[];
+  const sample={version:1,posts:{2628374:{no:'2628374',author:'작성자',date:'2026.12.01',
+    title:'<제목>',checked:new Date().toISOString().slice(0,10),blocks:[
+      {line:[{text:'<script>본문',href:'javascript:bad()'},{text:'연결',href:ctx.byId.get('tasks').url}]},
+      ...['a','b'].map(c=>({file:c.repeat(32)+'.webp',w:850,h:422})),{original:true}
+    ]}}};
+  ctx.esc=s=>String(s).replaceAll('<','&lt;').replaceAll('>','&gt;');
+  ctx.ext=url=>'href="'+url+'"';
+  Object.assign(ctx,{setTimeout,clearTimeout,AbortController,fetch:async()=>{
+    hits++;return {ok:true,json:async()=>sample}
+  }});
+  ctx.document.createElement=tag=>{
+    const el=element();
+    if(tag==='article'){
+      files=['a','b'].map(c=>({dataset:{file:c.repeat(32)+'.webp'}}));
+      el.querySelectorAll=()=>files;
+      el.clientHeight=600;
+      el.remove=()=>{el.disposed=true};
+    }
+    return el;
+  };
+  ctx.window.requestIdleCallback=()=>{};
+  ctx.IntersectionObserver=ctx.window.IntersectionObserver=class{
+    constructor(callback,options){observer=this;this.callback=callback;this.options=options}
+    observe(img){this.observed=img}
+    unobserve(){}
+    disconnect(){this.done=true}
+  };
+  // This VM has already compiled reader.js in the no-bundle test above.
+  ctx.quickBook=vm.runInContext(read('quick-book.js')+'\nquickBook',ctx);
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  click('board');const panel=screen.child;
+  await settle();
+  assert.equal(panel.className,'quick-article');
+  assert.ok(panel.innerHTML.includes('&lt;script&gt;본문'));
+  assert.doesNotMatch(panel.innerHTML,/javascript:bad|<script>/);
+  assert.match(panel.innerHTML,/data-guide="tasks"/);
+  assert.ok(panel.innerHTML.includes(ctx.byId.get('board').url));
+  assert.match(panel.innerHTML,/작성자/);
+  assert.equal(files[0].fetchPriority,'high');assert.ok(files[0].src);
+  assert.equal(files[1].src,undefined);
+  assert.equal(observer.options.root,panel);
+  assert.match(observer.options.rootMargin,/1200px/);
+  observer.callback([{target:files[1],isIntersecting:true}]);
+  assert.ok(files[1].src);
+  panel.scrollTop=241;
+  button('mode');assert.equal(panel.hidden,true);
+  button('mode');assert.equal(panel.hidden,false);
+  button('dc');assert.match(screen.child.src,/2628374#container$/);assert.ok(panel.hidden);
+  button('dc');assert.ok(!panel.hidden);assert.ok(screen.child.hidden);assert.equal(panel.scrollTop,241);
+  button('home');assert.ok(observer.done&&panel.disposed);
+  click('tasks');await settle();assert.match(screen.child.src,/2636403#container$/);
+  button('close');
+  click('tasks');click('board');await settle();
+  assert.equal(screen.child.className,'quick-article');assert.equal(hits,1);
+  button('close');
+  sample.posts[2628374].checked='2020-01-01';
+  click('board');await settle();assert.match(screen.child.src,/2628374#container$/);
+  button('close');
+  console.log('빠른 보기·그림 우선순위·원문 전환·출처·오래된 자료와 전환 중 응답 검사 통과');
+}
+checkQuick().catch(error=>{console.error(error);process.exitCode=1});

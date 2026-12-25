@@ -99,6 +99,14 @@ function startPhone(){
   const title=$('#phone-title'),actions=$('#phone-actions');
   const mode=dialog.querySelector('[data-phone="mode"]'),size=dialog.querySelector('[data-phone="size"]');
   const restoreSize=bindPhoneSize(dialog);
+  const dc=dialog.querySelector('[data-phone="dc"]');
+  let quick=null,attempted=false,original=false,directory=false;
+  function clearQuick(){
+    quick?.dispose();
+    quick=null;
+    attempted=original=directory=false;
+    if(dc)dc.hidden=true;
+  }
   const setting='rollthechess.phone.1';
   let auto=true,current=null,zoom=null,closing=false,frame=null;
   try{auto=localStorage.getItem(setting)!=='off';}catch{}
@@ -138,6 +146,7 @@ function startPhone(){
     };
   }
   function release(){
+    clearQuick();
     frame=null;
     current=null;
     screen.replaceChildren();
@@ -196,18 +205,36 @@ function startPhone(){
     </section>`;
   }
   function showText(show){
+    directory=show;
     mode.textContent=show?'본문':'목차';
-    mode.setAttribute('aria-label',show?'원문 보기':'요약과 관련 목차 보기');
+    mode.setAttribute('aria-label',show?'본문 보기':'요약과 관련 목차 보기');
     screen.querySelector('.phone-note').hidden=!show;
-    if(frame){
-      frame.hidden=show;
-      if(!show&&!frame.hasAttribute('src')){
-        const url=phoneFrame(current);
-        const desktop=url.startsWith('https://gall.dcinside.com/');
-        frame.className=desktop?'dc-article':current.id==='food'?'food-view':'';
-        fit(desktop||current.id==='food'||current.id==='story-map');
-        frame.src=url;
+    if(!frame)return;
+    const url=phoneFrame(current);
+    const desktop=url.startsWith('https://gall.dcinside.com/');
+    if(!show&&!attempted){
+      attempted=true;
+      fit(desktop||current.id==='food'||current.id==='story-map');
+      if(dc&&typeof quickBook!=='undefined'&&(desktop||url.startsWith('https://m.dcinside.com/'))){
+        const active=frame;
+        quick=quickBook.mount(current,screen,()=>{
+          if(active!==frame||closing)return;
+          quick?.dispose();
+          quick=null;
+          showText(directory);
+        });
       }
+    }
+    if(quick)quick.panel.hidden=show||original;
+    if(dc){
+      dc.hidden=show||!quick;
+      dc.textContent=original?'빠른 보기':'디시 원문';
+    }
+    frame.hidden=show||Boolean(quick&&!original);
+    if(!frame.hidden&&!frame.hasAttribute('src')){
+      frame.className=desktop?'dc-article':current.id==='food'?'food-view':'';
+      frame.src=url;
+      if(!frame.parentElement)screen.append(frame);
     }
   }
   function article(g,direct){
@@ -223,7 +250,9 @@ function startPhone(){
       frame.title=g.title+' 원문';
       frame.referrerPolicy='no-referrer';
       frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
-      screen.append(frame);
+      // Attach only after setting src so delayed fallback creates no blank
+      // iframe history entry on mobile.
+      if(typeof quickBook==='undefined')screen.append(frame);
     }
     // The full directory already has separate expandable chapter lists.
     // Its title links open the article immediately, with 목차 still available.
@@ -233,6 +262,7 @@ function startPhone(){
     if(closing)return;
     const fresh=!dialog.open;
     if(!restore)savePhoneEntry(fresh,g,direct);
+    clearQuick();
     current=g;
     frame=null;
     if(g)article(g,direct);else homeScreen();
@@ -270,7 +300,10 @@ function startPhone(){
       case 'close':close();break;
       case 'home':open();break;
       case 'size':fit(!dialog.classList.contains('wide'));break;
-      case 'mode':if(frame)showText(!frame.hidden);break;
+      case 'mode':if(frame)showText(!directory);break;
+      case 'dc':
+        if(quick){original=!original;showText(false);}
+        break;
       case 'auto':
         auto=!auto;
         control.setAttribute('aria-checked',String(auto));

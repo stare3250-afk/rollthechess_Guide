@@ -128,6 +128,40 @@ html.phone-open{overflow:hidden}
 .phone-video{display:flex;justify-content:center;align-items:center;padding:13px;border-radius:10px;font:400 1.07rem var(--pop)}
 #phone-actions .icon,.phone-video .icon{width:16px;height:16px}
 #phone-actions>*:hover{filter:brightness(.95)}
+/* The reading surface owns its scroll position, including on a return
+   from the index or the original post. */
+#phone-screen:has(.quick-article:not([hidden])){
+  margin:clamp(6px,.8vw,14px) clamp(6px,.9vw,16px) 0;
+  border-radius:10px;box-shadow:0 0 0 1px #3548611c
+}
+.quick-article{
+  min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;color:var(--ink);background-color:var(--paper);
+  background-image:linear-gradient(#8fa5a810 1px,transparent 1px),linear-gradient(90deg,#8fa5a810 1px,transparent 1px);
+  background-size:23px 23px;overflow-wrap:anywhere
+}
+.quick-loading{display:grid;place-content:center;min-height:100%;font:400 1.15rem var(--pop);color:var(--pencil)}
+.quick-page{max-width:936px;margin:auto;padding:clamp(18px,4cqw,40px) clamp(14px,4.5cqw,42px) 32px}
+.quick-heading{display:flex;align-items:center;gap:10px;font:400 1rem var(--pop);color:#32745c}
+.quick-heading span:last-child{border-left:1px solid #98aa9b;padding-left:10px;color:#617088;font:700 .85rem var(--body)}
+.quick-page h3{font:400 clamp(1.28rem,4.7cqw,1.9rem)/1.38 var(--pop);margin:11px 0 6px;word-break:keep-all}
+.quick-meta{font:600 .93rem/1.6 var(--body);color:var(--pencil);padding-bottom:15px;border-bottom:2px solid #c6d3dc}
+.quick-copy{font:500 clamp(1rem,2.35cqw,1.12rem)/1.72 var(--body);color:#26364b;margin:20px auto 28px;letter-spacing:-.018em}
+.quick-copy p{margin:.45em 0;white-space:pre-wrap}
+.quick-copy figure{margin:1em auto;width:100%;border-radius:6px;overflow:hidden;background:#eff1ea}
+.quick-copy figure a,.quick-copy img{display:block;width:100%;height:auto}
+.quick-copy p a,.quick-cite a{color:#245c91;text-decoration:underline;text-underline-offset:3px}
+.quick-external{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 8px;background:#e7eef7;border-radius:8px;width:100%;color:#37526f;font-weight:700}
+.quick-cite{border-top:1px dashed #9aa9af;padding-top:17px;display:grid;gap:6px;font:600 .94rem/1.5 var(--body);color:var(--pencil)}
+.quick-cite strong{font:400 1.08rem var(--pop);color:#32745c}
+.quick-cite .icon{height:1em;vertical-align:middle}
+.quick-cite small{font-size:.83rem}
+#phone-actions [data-phone="dc"]{white-space:nowrap;flex:1.25;color:#285b4b;background:#edf7ed;border-color:#bcd7c6}
+@media(max-width:420px){
+  #phone-actions:has([data-phone="dc"]:not([hidden])){gap:4px;font-size:.9rem;padding-inline:5px}
+  #phone-actions:has([data-phone="dc"]:not([hidden]))>*{padding-inline:2px}
+  #phone-actions:has([data-phone="dc"]:not([hidden])) a{gap:3px}
+}
 .phone-handle{display:grid;place-items:center;justify-self:center;width:38%;height:100%}
 .phone-handle:before{content:"";background:#c6a7aa;height:4px;width:72%;border-radius:5px}
 /* The handle stays on the case, outside the embedded page. */

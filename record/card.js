@@ -32,6 +32,7 @@ try{
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const tones=['#ffded3','#fff2c2','#e5dffe','#fce2ce','#f7def0','#ffeed1','#d6ecff','#e1dcfb','#ffddd3'];
 function draw(card,data){
+  const compact=window.matchMedia('(max-width:700px)').matches;
   const colors=[...new Set([...data.top.map(p=>p.name),...data.rows.flat()])];
   const portrait=name=>{
     const color=tones[colors.indexOf(name)%tones.length];
@@ -44,16 +45,19 @@ function draw(card,data){
   const columns=[['후열',back],['중열',middle],['전열',front]].map(([label,heroes])=>
     '<dt>'+label+'</dt>'+heroes.map(name=>'<dd>'+portrait(name)+'<span>'+escape(name)+'</span></dd>').join('')
   ).join('');
+  const label=compact?data.title.replace(' 시즌 ',' '):data.title;
+  const dates=compact&&data.start.slice(0,7)===data.end.slice(0,7)
+    ?shortDate(data.start)+'~'+data.end.slice(8):shortDate(data.start)+' ~ '+shortDate(data.end);
   const focus=card.querySelector(':focus')?.className;
   card.innerHTML=`<div class="record-top">
     <span class="record-label"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>최근 집계</span>
-    <h2>${escape(data.title)} <i>·</i> ${escape(data.boss)}</h2>
-    <time title="${data.start} ~ ${data.end}">${shortDate(data.start)} ~ ${shortDate(data.end)}</time>
+    <h2>${escape(label)} <i>·</i> ${escape(data.boss)}</h2>
+    <time title="${data.start} ~ ${data.end}">${dates}</time>
     <a class="record-source" href="${origin+data.path}" target="_blank" rel="noopener noreferrer" aria-label="트릭컬 레코드 열기">트릭컬 레코드<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
   </div>
   <button type="button" class="record-trigger" aria-expanded="${expanded}" aria-controls="record-lineup">
-    <span class="record-heading"><span class="record-title"><span>1~300위</span> 픽률 TOP 3</span>
-      <span class="record-toggle">인기 조합<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></span></span>
+    <span class="record-heading"><span class="record-title"><span class="sample">1~300위</span> <span class="title-text">픽률 TOP 3</span></span>
+      <span class="record-toggle"><span>인기 조합</span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></span></span>
     <span class="record-rates">${stars}</span>
   </button>
   <div class="record-drawer" id="record-lineup" ${expanded?'':'inert'}><div class="record-clip">
@@ -70,8 +74,16 @@ function draw(card,data){
     else img.src=origin+'/images/character/'+encodeURIComponent(name)+'.webp';
   }
   const trigger=card.querySelector('.record-trigger');
+  const syncHeading=()=>{
+    if(!compact)return;
+    trigger.querySelector('.sample').textContent=expanded?'1~100위':'1~300위';
+    trigger.querySelector('.title-text').textContent=expanded?'인기 조합':'픽률 TOP 3';
+    trigger.querySelector('.record-toggle span').textContent=expanded?'픽률 보기':'인기 조합';
+  };
+  syncHeading();
   trigger.addEventListener('click',()=>{
     expanded=!expanded;
+    syncHeading();
     trigger.setAttribute('aria-expanded',String(expanded));
     trigger.nextElementSibling.toggleAttribute('inert',!expanded);
     if(document.documentElement.dataset.motion==='on'){

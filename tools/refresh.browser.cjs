@@ -10,11 +10,11 @@ const files=new Map(['index.html','app.js','agenda.js','agenda.css','styles.css'
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const coverArt=fs.readFileSync(path.join(root,'art/cover.webp'));
+  const art=new Map(['art/cover.webp','art/shortcuts/crepe.webp','art/shortcuts/chloe.webp'].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
-    if(name==='art/cover.webp'){res.writeHead(200,{'Content-Type':'image/webp'}).end(coverArt);return;}
+    if(art.has(name)){res.writeHead(200,{'Content-Type':'image/webp'}).end(art.get(name));return;}
     if(!files.has(name)){res.writeHead(404).end();return;}
     if(name==='index.html')documentChecks++;
     let body=files.get(name);
@@ -88,40 +88,62 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await returned.locator('.record-trigger').getAttribute('aria-expanded'),'false');
   const rect=selector=>returned.locator(selector).boundingBox();
   const feed=await rect('.home-feed'),tools=await rect('.quick-links'),bar=await rect('#tabs');
-  assert.ok(feed.y+feed.height<=tools.y);
-  // The fixed tabs sit inside the 3px bottom edge of the notebook cover.
-  assert.equal(bar.y+bar.height,returned.viewportSize().height-3);
+  assert.ok((await rect('.lobby')).y<tools.y && tools.y+tools.height<=feed.y);
+  assert.ok(feed.y+feed.height<=bar.y);
+  assert.equal(bar.y+bar.height,returned.viewportSize().height);
   const rings=await rect('.book .rings');
   assert.ok(rings && rings.width>0 && rings.x+rings.width<=tools.x);
-  assert.ok(tools.y+tools.height<=bar.y);
-  assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),returned.viewportSize().width);
   assert.equal(await returned.locator('.quick-links a[target="_blank"]').count(),4);
-  // A short mobile viewport used to clip both the artwork and the pause glyph.
-  await returned.setViewportSize({width:370,height:675});
-  await returned.locator('.scene img').evaluate(img=>img.decode());
-  const cover=await rect('.cover'),art=await rect('.scene img'),title=await rect('.cover h1');
-  assert.ok(art.height>0 && art.y>=cover.y && art.y+art.height<=cover.y+cover.height);
+  assert.equal(await returned.locator('.quick-links .quick-stars img').count(),2);
+
+  // Test the same pickup art, date cutoff and source links that the mobile home uses.
+  await returned.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
+  await returned.evaluate(()=>window.guideAgenda.update([]));
+  for(const [width,height] of [[320,675],[360,640],[370,675],[390,810]]){
+    await returned.setViewportSize({width,height});
+    await returned.locator('.lobby-art img').evaluate(img=>img.decode());
+    const title=await rect('.lobby h1'),options=await rect('.lobby-options'),buttons=await rect('.quick-links');
+    assert.ok(title.y>0 && options.y+options.height<=buttons.y);
+    assert.ok((await rect('.home-feed')).y>=(await rect('.starter')).y);
+    assert.ok((await rect('.record-review')).y+(await rect('.record-review')).height<=(await rect('#tabs')).y);
+    assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.ok(await returned.locator('#mobile-search').isVisible());
+  }
+  assert.match(await returned.locator('.lobby-label').innerText(),/D-6/);
+  await returned.locator('.lobby-art').tap();
+  assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에/);
+  assert.equal(await returned.locator('#agenda').isVisible(),false);
+  await returned.locator('.lobby-options button').first().tap();
+  assert.match(await returned.locator('.lobby-deadline strong').innerText(),/크레페/);
+  await returned.locator('.lobby-deadline').tap();
+  assert.ok(await returned.locator('#agenda').isVisible());
+  await returned.locator('#agenda [data-close]').tap();
+  // Other pages still expose the original motion preference.
+  await returned.locator('#tabs a[href="#all"]').tap();
   for(const pressed of ['true','false']){
     assert.equal(await returned.locator('#motion').getAttribute('aria-pressed'),pressed);
-    const glyph=await rect('#motion svg');
-    assert.ok(glyph.y>cover.y && glyph.y+glyph.height<title.y);
     await returned.locator('#motion').tap();
   }
-  await returned.setViewportSize({width:390,height:820});
+  await returned.locator('#tabs a[href="#home"]').tap();
+
+  await returned.locator('.lobby-deadline').waitFor();
   // A cached page must roll over Korean deadlines even on a device in another timezone.
   await returned.clock.setFixedTime(new Date('2030-12-31T10:59:59+09:00'));
   await returned.evaluate(()=>window.guideAgenda.update([
     {id:'1',pick:true,title:'모집',start:'2030-12-24T13:00',end:'2030-12-31T10:59'},
     {id:'2',title:'새해 출석',start:'2030-12-30T04:00',end:'2031-01-01T03:59'}
   ]));
-  assert.ok(await returned.locator('#content .ag-mini').isVisible());
-  await returned.locator('#content .ag-mini').tap();
+  assert.ok(await returned.locator('#content .lobby-deadline').isVisible());
+  await returned.locator('#content .lobby-deadline').tap();
   await returned.locator('#agenda [data-filter="pick"]').tap();
   assert.equal(await returned.locator('.ag-item').count(),1);
   assert.equal(await returned.locator('.ag-item').getAttribute('target'),'_blank');
   await returned.clock.setFixedTime(new Date('2030-12-31T11:00:00+09:00'));
   await returned.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
   assert.equal(await returned.locator('.ag-item').count(),0);
+  assert.equal(await returned.locator('.lobby').getAttribute('data-art'),'cover');
+  assert.equal(await returned.locator('.lobby-options').count(),0);
+  assert.match(await returned.locator('.lobby-deadline strong').innerText(),/새해 출석/);
   await returned.locator('#agenda [data-filter="all"]').tap();
   await returned.locator('#agenda [data-date="2031-01-01"]').tap();
   assert.equal(await returned.locator('.ag-item strong').innerText(),'새해 출석');

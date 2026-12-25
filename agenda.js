@@ -7,7 +7,7 @@ window.guideAgenda=(()=>{
   const seed=[
     {id:'8616987',title:'엘리아스 프론티어 12월 정규 시즌',short:'프론티어',label:'엘리아스 프론티어',end:maintenance},
     {id:'8586653',title:'크레페(맛들림)',pick:true,art:'crepe',end:maintenance},
-    {id:'8613173',title:'스패럿 · 바롱 · 클로에 · 미로 · 로네(시장)',pick:true,choice:5,art:'chloe',end:maintenance},
+    {id:'8613173',title:'스패럿 · 바롱 · 클로에 · 미로 · 로네(시장)',pick:true,choice:5,featured:'클로에',art:'chloe',end:maintenance},
     {id:'8586670',title:'특별 7일 미션 · 난 슬플 때 호른을 불어',short:'7일 미션',end:maintenance},
     {id:'8586668',title:'스펙타클 카드 · 블랑셰의 유리 파랑새',short:'스펙타클 카드',end:maintenance},
     {id:'8616990',title:'에피카의 인형극장',short:'인형극장',start:'2026-12-28T04:00',end:maintenance},
@@ -52,21 +52,80 @@ window.guideAgenda=(()=>{
       `<img src="./art/shortcuts/${e.art||'star'}.webp" alt="">`).join('')+'</span>';
   }
   const more=`<small>전체 일정 ${ico('next')}</small>`;
+  // One deadline list powers both the mobile lobby and the full calendar.
+  let compact=false,featuredId='';
+  function highlights(){
+    const picks=events.filter(e=>e.pick);
+    return picks.length?picks:events.slice(0,1);
+  }
+  function lobby(){
+    const items=highlights();
+    const entry=items.find(e=>e.id===featuredId)||items[0];
+    featuredId=entry?.id||'';
+    const title=entry?.featured||entry?.short||entry?.title||'교주 수첩';
+    const caption=entry?.choice?'선택 픽업':entry?.pick?'사도 픽업':entry?'진행 이벤트':'트릭컬 갤러리';
+    const subject=escape(title).replace(/(\([^()]*\))$/,'<small>$1</small>');
+    const name=entry?.choice?subject+' <small>외 '+(entry.choice-1)+'명</small>':subject;
+    const when=entry?format(entry.end)+' '+entry.end.slice(11)+'까지':'전체 일정 보기';
+    const image=e=>e?.art?'./art/shortcuts/'+e.art+'.webp':'./art/cover.webp';
+    const multiple=items.length>1;
+    const choices=multiple?items.map(e=>
+      `<button type="button" data-pick="${e.id}" aria-label="${escape(e.title)} 보기" aria-pressed="${e===entry}"><img src="${image(e)}" alt=""></button>`
+    ).join(''):'';
+    const agenda='aria-haspopup="dialog" aria-controls="agenda"';
+    return `<div class="lobby" data-art="${entry?.art||'cover'}">
+      <div class="lobby-sky" aria-hidden="true"><i></i><b></b><em></em></div>
+      <h1>트릭컬 <span>공략집</span></h1>
+      <div class="lobby-info">
+        <button type="button" class="lobby-deadline" ${agenda} aria-label="${escape(title)} · ${when} · 이벤트와 픽업 일정 열기">
+          <span class="lobby-label">${caption} ${entry?tag(entry):''}</span>
+          <strong aria-live="polite">${name}</strong>
+          <span class="lobby-until">${when} ${ico('next')}</span>
+        </button>
+        ${multiple?`<div class="lobby-options" role="group" aria-label="픽업 선택">${choices}</div>`:''}
+      </div>
+      <button type="button" class="lobby-art" ${multiple?'data-step="1" aria-label="다음 픽업 보기"':agenda+' aria-label="전체 일정 보기"'}>
+        <img src="${image(entry)}" alt="" fetchpriority="high">
+      </button>
+      <span class="lobby-spark" aria-hidden="true">✦</span><span class="lobby-spark second" aria-hidden="true">✦</span>
+    </div>`;
+  }
+  function switchPickup(el,id,step){
+    const items=highlights();
+    if(items.length<2)return;
+    const current=items.findIndex(e=>e.id===featuredId);
+    featuredId=id||items[(current+step+items.length)%items.length].id;
+    const focus=el.contains(document.activeElement);
+    el.innerHTML=lobby();
+    if(focus)el.querySelector(id?'[aria-pressed="true"]':'[data-step]').focus({preventScroll:true});
+  }
+  let swipe=null;
+  document.addEventListener('touchstart',e=>{
+    const el=e.target.closest('.ag-home');
+    const finger=e.touches[0];
+    swipe=el?.querySelector('.lobby-options')&&e.touches.length===1?{el,x:finger.clientX,y:finger.clientY}:null;
+  },{passive:true});
+  document.addEventListener('touchcancel',()=>{swipe=null;},{passive:true});
+  document.addEventListener('touchend',e=>{
+    if(!swipe)return;
+    const {el,x,y}=swipe;
+    swipe=null;
+    const dx=e.changedTouches[0].clientX-x;
+    if(el.isConnected&&Math.abs(dx)>48&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-y)*1.5)
+      switchPickup(el,null,dx<0?1:-1);
+  },{passive:true});
   function summary(){
+    if(compact)return lobby();
     if(!events.length)return '';
     const event=events.find(e=>!e.pick);
     const pick=events.find(e=>e.pick);
     const picks=events.filter(e=>e.pick&&e.end===pick.end);
     const other=picks.slice(1).reduce((n,e)=>n+(e.choice||1),0);
     const label=pick?(pick.choice?'특별 선택 픽업':pick.title):event.label||event.title;
-    const shortPick=pick?.choice?'선택 픽업':label.split('(')[0];
     const portraits=people(picks);
-    const lhs=event?`<span class="ag-lhs">${calendar(event)}<span><small>이벤트 ${tag(event)}</small><strong>${escape(event.short||event.title)}</strong></span></span>`:'';
-    const rhs=pick?`<span class="ag-rhs">${portraits}<span><small>픽업 ${tag(pick)}</small><strong>${escape(shortPick)}${other?' 외 '+other+'명':''}</strong></span></span>`:'';
     const attrs='type="button" aria-haspopup="dialog" aria-controls="agenda"';
     const headline=escape(label)+(other?' · '+(picks[1].choice?'선택 '+other+'종':'외 '+other+'명'):'');
-    return `<button ${attrs} class="ag-mini${pick&&event?'':' ag-single'}">${lhs}${rhs}${pick&&event?ico('next'):more}</button>
-      <button ${attrs} class="ag-ticket">
+    return `<button ${attrs} class="ag-ticket">
         <span class="ag-perf"><span class="ag-banner"><span class="ag-flag">${ico('star')} ${pick?'사도 픽업':'이벤트'} ${ico('star')}</span>${tag(pick||event)}</span>
           <strong>${headline}</strong><span class="ag-till">${until((pick||event).end)}까지</span>
           ${pick?portraits:calendar(event)}<i aria-hidden="true">✦</i></span>
@@ -124,7 +183,8 @@ window.guideAgenda=(()=>{
     today=now.slice(0,10);
     events=schedules(data);
   }
-  function home(data){
+  function home(data,isMobile){
+    compact=isMobile;
     setData(data);
     return `<section class="ag-home" aria-label="이벤트와 픽업 일정">${summary()}</section>`;
   }
@@ -138,7 +198,10 @@ window.guideAgenda=(()=>{
     if(sheet.open)draw();
   }
   document.addEventListener('click',e=>{
-    if(!e.target.closest('.ag-home button'))return;
+    const button=e.target.closest('.ag-home button');
+    if(!button)return;
+    const {pick,step}=button.dataset;
+    if(pick||step)return switchPickup(button.closest('.ag-home'),pick,Number(step));
     filter='all';selected='';week=0;
     update(feed);
     draw('[data-close]');

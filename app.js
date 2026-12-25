@@ -322,12 +322,12 @@ function quickLinks(){
   }).join('')}</nav>`;
 }
 function home(){
+  const schedule=window.guideAgenda?.home(lounge?.events,!!mobile?.matches)||'';
   return `<div class="toc">
-    ${quickLinks()}
-    ${window.guideAgenda?.home(lounge?.events)||''}
+    ${mobile?.matches?schedule+quickLinks():quickLinks()+schedule}
     <a class="starter" href="#begin">
       <span class="starter-art"><img src="./art/guides/beginner.webp" alt="" width="504" height="252"></span>
-      <span class="starter-copy"><small>처음 시작했다면?</small><strong>뉴비 필독 <em>가이드</em></strong></span>
+      <span class="starter-copy"><small>${mobile?.matches?'뭐부터 해야 돼?':'처음 시작했다면?'}</small><strong>뉴비 필독 <em>가이드</em></strong></span>
       <span class="starter-arrow">${svg('next')}</span>
     </a>
     <aside class="home-feed" aria-label="소식과 전투 기록">

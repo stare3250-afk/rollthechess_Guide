@@ -75,20 +75,25 @@ function recordVisit(e){
 content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
 const guideLink=g=>`data-guide="${g.id}" ${ext(g.url)}`;
-function pictureFor(g){
+function ribbonTheme(g){
   if(g.topics.includes('tools'))return 'tools';
   if(g.topics.some(t=>t==='start'||t==='daily'||t==='story'))return 'start';
   return 'lab';
+}
+// Keep the same illustration and focal point across the shelf and compact lists.
+function illustration(g,eager=false){
+  if(g?.imageX==null)return '';
+  return `<img class="guide-art" src="./art/guides/${g.id}.webp" alt="" style="--focus:${g.imageX}%" loading="${eager?'eager':'lazy'}" decoding="async">`;
 }
 function pinShelf(){
   const picks=saved.size?[...saved].reverse().slice(0,previewLimit):catalog.suggestions;
   return `<div class="shelf-head"><h2>${svg('mark')}${saved.size?'내 책갈피':'추천 공략'}</h2>
     <a href="#saved">${saved.size?'모두 보기':'내 책갈피'}${svg('next')}</a></div>
     <div class="pins count-${picks.length}">${picks.map(id=>{
-      const g=byId.get(id),pic=pictureFor(g);
-      return `<article class="pin ${pic}">
+      const g=byId.get(id);
+      return `<article class="pin ${ribbonTheme(g)}">
         <a ${guideLink(g)} title="${esc(g.title)}">
-          <span class="pin-image"><img src="./art/${pic}.webp" alt=""></span>
+          <span class="pin-image">${illustration(g,true)||svg('home')}</span>
           <strong>${esc(g.title)}</strong>
         </a>
         <button type="button" class="ribbon" data-id="${id}" title="${markLabel(g)}" aria-label="${markLabel(g)}" aria-pressed="${saved.has(id)}">${svg('mark')}</button>
@@ -104,7 +109,7 @@ function recentList(){
       const g=byId.get(id),topic=g.topics[0];
       const color=['start','daily','story'].includes(topic)?0:['hero','growth','tools'].includes(topic)?1:2;
       return `<a class="recent-item shade-${color}" ${guideLink(g)}>
-        <span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong>${svg('out')}</a>`;
+        ${illustration(g)}<div><span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong></div>${svg('out')}</a>`;
     }).join('')}</section>`;
 }
 function subjectIndex(){
@@ -115,9 +120,10 @@ function subjectIndex(){
         <strong>${esc(g.name)}</strong><span>${esc(g.caption)}</span>${svg('next')}
       </button>
       <div class="entries ${g.picture}" id="subject-${i}" hidden>
-        ${g.rows.map(([title,desc,to])=>{
+        ${g.rows.map(([title,desc,to,preview=to])=>{
           const internal=to.startsWith('#');
           return `<a class="entry" ${internal?`href="${esc(to)}"`:guideLink(byId.get(to))}>
+            ${illustration(byId.get(preview))}
             <span class="entry-name">${esc(title)}</span><span class="dots"></span>
             <span class="desc">${esc(desc)}</span>${svg(internal?'next':'out')}</a>`;
         }).join('')}
@@ -150,8 +156,10 @@ function markLabel(g){
 }
 function item(g,n=0){
   const num = n && n<=14 ? `<span class="number">${String(n).padStart(2,'0')}</span>`:'';
+  const art=illustration(g);
+  const thumb=art?`<span class="thumb">${art}${num}</span>`:num;
   return `<div class="result">
-    <a ${guideLink(g)}>${num}<div><strong>${esc(g.title)}</strong>
+    <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
       <small>${esc(g.summary)}</small></div>${svg('out')}</a>
     <button class="save" type="button" data-id="${g.id}" aria-label="${markLabel(g)}" title="${markLabel(g)}" aria-pressed="${saved.has(g.id)}">${svg('mark')}</button>
   </div>`;

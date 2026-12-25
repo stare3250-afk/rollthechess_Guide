@@ -32,6 +32,7 @@ function linkKey(raw){
 function validate(data){
   const {guides,official,indexGroups,sections,topics}=data;
   const ids=new Set(), links=new Map();
+  const images=new Map();
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
     requireThat(slug(k)&&validText(v),'분류 확인 '+k);
   for(const row of [...guides,...official]){
@@ -49,9 +50,20 @@ function validate(data){
     if('section' in g)requireThat(Object.hasOwn(sections,g.section),'입문 분류 확인 '+g.id);
     if('no' in g)requireThat(g.section&&Number.isInteger(g.no)&&g.no>=1&&g.no<=14,'번호 확인 '+g.id);
     if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
+    if('imageX' in g){
+      requireThat(Number.isInteger(g.imageX)&&g.imageX>=0&&g.imageX<=100,'이미지 위치 확인 '+g.id);
+      const src=path.join(root,'art','guides',g.id+'.webp');
+      requireThat(fs.existsSync(src),'공략 이미지 누락 '+g.id);
+      const bytes=fs.readFileSync(src);
+      requireThat(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'&&
+        bytes.readUInt32LE(4)===bytes.length-8,'WebP 형식 확인 '+g.id);
+      const key=bytes.toString('base64');
+      requireThat(!images.has(key),'같은 이미지 중복 '+images.get(key)+' / '+g.id);
+      images.set(key,g.id);
+    }
     if('checked' in g)requireThat(/^\d{4}-\d{2}-\d{2}$/.test(g.checked)&&
       new Date(g.checked).toISOString().slice(0,10)===g.checked,'확인일 오류 '+g.id);
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX'].includes(k),'알 수 없는 항목 '+k);
   }
   const order=Object.keys(sections).flatMap(k=>guides.filter(g=>g.section===k));
   requireThat(order.length>=14&&order.every((g,i)=>i<14?g.no===i+1:!g.no),'01~14 순서 또는 번호 없는 구역 확인');
@@ -64,8 +76,10 @@ function validate(data){
   for(const group of indexGroups){
     requireThat(validText(group.caption)&&group.rows.length,'주제별 목차 설명 또는 글 누락 '+group.name);
     requireThat(validText(group.name)&&slug(group.picture)&&fs.existsSync(path.join(root,'art',group.picture+'.webp')),'목차 이미지 확인 '+group.name);
-    for(const [title,desc,to] of group.rows)
+    for(const [title,desc,to,preview] of group.rows){
       requireThat(validText(title)&&validText(desc)&&(ids.has(to)||routes.has(to)),'목차 연결 확인 '+title);
+      if(preview!==undefined)requireThat(routes.has(to)&&guides.some(g=>g.id===preview&&g.imageX!=null),'목차 삽화 확인 '+title);
+    }
   }
   return order;
 }
@@ -77,6 +91,7 @@ function compare(old,data){
       requireThat(row,'기존 항목 누락 '+g[key]);
       requireThat(row.url===g.url,'기존 주소 변경 '+g[key]);
       requireThat(row.no===g.no,'기존 번호 변경 '+g[key]);
+      if(g.imageX!=null)requireThat(row.imageX!=null,'기존 이미지 누락 '+g.id);
       if(g.section)requireThat(row.section===g.section,'입문 분류 변경 '+g[key]);
     }
   }

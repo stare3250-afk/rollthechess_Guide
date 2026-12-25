@@ -16,11 +16,11 @@ for(const changes of [
   {url:'https://gall.dcinside.com/rollthechess/2569557'},
   {url:'https://gall.dcinside.com/mgallery/board/view/?page=3&no=2569557&id=rollthechess'},
   {url:'javascript:void(0)'},{id:'macro'},{topics:['none']},{topics:['hero','hero']},
-  {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''}
+  {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''},{imageX:50},{imageX:101}
 ])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
 for(const mutate of [
   a=>a.guides.pop(), a=>a.official.pop(), a=>a.guides[0].url='https://example.org/',
-  a=>a.guides[0].id='renamed',a=>a.guides[0].no=2
+  a=>a.guides[0].id='renamed',a=>a.guides[0].no=2,a=>delete a.guides[0].imageX
 ]){
   const a=parse(src);
   mutate(a);
@@ -28,6 +28,7 @@ for(const mutate of [
 }
 for(const mutate of [
   a=>a.indexGroups[0].rows[0][2]='#topic/none',a=>a.indexGroups[0].picture='missing',
+  a=>a.indexGroups[0].rows[0][3]='missing',a=>a.guides[0].imageX=-1,
   a=>a.guides.reverse(),a=>a.guides[0].no=13,
   a=>a.suggestions[0]='missing',a=>a.suggestions[0]=a.suggestions[1],a=>a.indexGroups[0].caption=''
 ]){

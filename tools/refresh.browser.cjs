@@ -10,7 +10,7 @@ const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agend
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['art/cover.webp',...['shortcuts','pickups'].flatMap(dir=>
+  const art=new Map(['art/cover.webp','art/trickcal-logo.webp',...['shortcuts','pickups'].flatMap(dir=>
     fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png)$/.test(n)).map(n=>'art/'+dir+'/'+n)
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
@@ -205,11 +205,13 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   }
   await returned.evaluate(()=>scrollTo(0,0));
   const mobileSizes=[[320,675],[360,640],[370,675],[390,810],[360,740],[390,844],[430,932]];
+  await returned.getByRole('heading',{name:'트릭컬 갤러리 공략 모음',exact:true}).locator('img').evaluate(img=>img.decode());
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
     await returned.locator('.lobby-art img').evaluate(img=>img.decode());
     const title=await rect('.lobby h1'),options=await rect('.lobby-options'),buttons=await rect('.quick-links');
     assert.ok(title.y>0 && options.y+options.height<=buttons.y);
+    assert.ok(title.y+title.height<=(await rect('.lobby-label')).y);
     assert.ok((await rect('.home-feed')).y>=(await rect('.starter')).y);
     const news=await rect('#home-news'),stats=await rect('#home-stats');
     assert.equal(Math.round(stats.y-news.y-news.height),14);

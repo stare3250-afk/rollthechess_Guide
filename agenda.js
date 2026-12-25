@@ -142,7 +142,7 @@ window.guideAgenda=(()=>{
     const agenda='aria-haspopup="dialog" aria-controls="agenda"';
     return `<div class="lobby" data-mode="${mode}" data-art="${entry?.art||'cover'}"${sceneAttr(entry)}>
       <div class="lobby-sky" aria-hidden="true"><i></i><b></b><em></em></div>
-      <h1>트릭컬 <span>공략집</span></h1>
+      <h1><img src="./art/trickcal-logo.webp" width="600" height="325" alt="트릭컬" fetchpriority="high"><span>갤러리 <em>공략 모음</em></span></h1>
       <div class="lobby-info">
         <button type="button" class="lobby-deadline" ${agenda} aria-label="${escape(entry?.title||'교주 수첩')} · ${when} · 이벤트와 픽업 일정 열기">
           <span class="lobby-label">${caption} ${entry?tag(entry):''}</span>

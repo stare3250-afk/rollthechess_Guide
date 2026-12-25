@@ -745,9 +745,9 @@ function stopTurn(){
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
 function mobileLeaf(back){
   tween(content,[
-    {transformOrigin:'left 30vh',transform:'perspective(500vw) rotateY('+(back?-60:34)+'deg)',opacity:.25},
-    {transformOrigin:'left 30vh',transform:'perspective(500vw) rotateY(0deg)',opacity:1}
-  ],315);
+    {transformOrigin:'left 30vh',transform:'perspective(900vw) rotateY('+(back?-42:22)+'deg)',opacity:.4},
+    {transformOrigin:'left 30vh',transform:'perspective(900vw) rotateY(0deg)',opacity:1}
+  ],230);
 }
 function mobileTurn(mode,paint){
   const root=document.documentElement,target=page;

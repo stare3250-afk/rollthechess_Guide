@@ -1,0 +1,65 @@
+name: 서마터펀 공략 본문
+on:
+  schedule:
+    - cron: '37 19 * * *' # 한국 시각 04:37
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/reader.yml', 'tools/dc-*', 'catalog.js']
+
+permissions:
+  contents: write
+concurrency:
+  group: reader-data
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: 본문 구조와 이미지 검사
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --no-audit --ignore-scripts --no-fund --no-save cheerio@1.1.2 sharp@0.34.5
+          NODE_PATH="$RUNNER_TEMP/node_modules" node --test tools/dc-book.test.cjs
+      - name: 이전 그림 재사용 및 변경 내역 수집
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/reader-data"
+          mkdir -p "$out"
+          ref=refs/heads/reader-data
+          previous=$(git ls-remote --heads origin "$ref")
+          if [[ -n "$previous" ]]; then
+            git fetch --quiet --no-tags --depth=1 origin "$ref"
+            git archive FETCH_HEAD | tar -x -C "$out"
+          fi
+          status=0
+          NODE_PATH="$RUNNER_TEMP/node_modules" node tools/dc-book.cjs "$out" || status=$?
+          if [[ "$status" != 0 && "$status" != 2 ]]; then exit "$status"; fi
+          echo "RESULT=$status" >> "$GITHUB_ENV"
+      - name: 본문과 WebP를 같은 커밋으로 게시
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref=refs/heads/reader-data
+          export GIT_INDEX_FILE="$RUNNER_TEMP/reader-index"
+          out="$RUNNER_TEMP/reader-data"
+          parents=()
+          if git rev-parse -q --verify FETCH_HEAD > /dev/null && git cat-file -e FETCH_HEAD:book.json 2>/dev/null; then
+            parents=(-p FETCH_HEAD)
+          elif [[ "$RESULT" != 0 ]]; then
+            exit 1
+          fi
+          git --work-tree="$out" add --all -- .
+          tree=$(git write-tree)
+          if [[ ${#parents[@]} -eq 0 || "$tree" != "$(git rev-parse 'FETCH_HEAD^{tree}')" ]]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            commit=$(git commit-tree "$tree" "${parents[@]}" -m '공략 빠른 보기 갱신')
+            git -c credential.helper='!gh auth git-credential' push origin "$commit:$ref"
+          fi
+          exit "$RESULT"

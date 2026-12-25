@@ -1,0 +1,169 @@
+'use strict';
+// Build a data-only branch. Never run gallery scripts or store raw HTML.
+const fs=require('node:fs'),path=require('node:path');
+const {createHash}=require('node:crypto');
+const {setTimeout:sleep}=require('node:timers/promises');
+const {parse,linkKey}=require('./catalog.cjs');
+const digest=b=>createHash('sha256').update(b).digest('hex').slice(0,32);
+const article=no=>'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no='+no;
+const limit=24*1024*1024;
+const pic=/^[0-9a-f]{32}\.webp$/;
+const stamp=()=>new Date().toISOString().slice(0,10);
+function records(catalog,excluded){
+  const posts=new Map();
+  for(const g of [...catalog.guides,...catalog.chapters,...catalog.letters]){
+    const no=linkKey(g.url).match(/^dc\/rollthechess\/(\d+)$/)?.[1];
+    if(no&&!excluded.includes(no))posts.set(no,g.id);
+  }
+  return posts;
+}
+function safe(raw,base,media=false){
+  if(!raw||!raw.trim())return '';
+  try{
+    const u=new URL(raw,base);
+    if(u.username||u.password||!['http:','https:'].includes(u.protocol))return '';
+    if(media){
+      if(u.port||!/^dcimg\d*\.dcinside\.(com|co\.kr)$/.test(u.hostname)||u.pathname!=='/viewimage.php')return '';
+      u.protocol='https:';
+    }
+    return u.href;
+  }catch{return ''}
+}
+function extract(html,no){
+  const $=require('cheerio').load(html);
+  const body=$('.writing_view_box .write_div').first();
+  const head=$('.gallview_head').first();
+  const title=head.find('.title_subject').first().text().trim();
+  const author=head.find('.nickname').first().text().trim();
+  const date=head.find('.gall_date').first().text().trim().slice(0,10);
+  if(!body.length||!title||!author){
+    if(!body.length&&/삭제된 게시물|게시물이 존재하지 않|삭제되었거나 존재하지|삭제되었거나 없는 게시물|존재하지 않는 게시물/.test(html))return null;
+    throw Error('본문 또는 작성자 확인 실패');
+  }
+  const url=article(no);
+  const canonical=$('meta[property="og:url"]').attr('content');
+  if(canonical&&/\/rollthechess\/\d+|[?&]no=\d+/.test(canonical)&&linkKey(canonical)!=='dc/rollthechess/'+no)throw Error('게시물 번호 불일치');
+  body.find('script,style,noscript,button,.tip_box2,.imgnum,.num.img,.appending,.og-img,form,template').remove();
+  const blocks=[];
+  let line=[];
+  function flush(){
+    if(line.length&&line.some(span=>span.text.trim()))blocks.push({line});
+    line=[];
+  }
+  function walk(n,href='',bold=false){
+    if(n.type==='text'){
+      const text=n.data.replace(/[\r\n\t ]+/g,' ').replace(/\u200b/g,'');
+      if(text&&(line.length||text.trim()))line.push({text,...(href?{href}:{}),...(bold?{bold:true}:{})});
+      return;
+    }
+    if(n.type!=='tag')return;
+    const tag=n.name,a=n.attribs||{};
+    if(tag==='br'){flush();return}
+    if(tag==='a')href=safe(a.href,url);
+    if(tag==='img'){
+      flush();
+      const src=safe(a['data-original']||a['data-src']||a.src,url,true);
+      if(src)blocks.push({src,...(href?{href}:{})});
+      else if(href)blocks.push({line:[{text:'연결된 자료 열기',href}]});
+      else blocks.push({original:true});
+      return;
+    }
+    if(['iframe','video','audio','object','embed'].includes(tag)){
+      flush();blocks.push({original:true});return;
+    }
+    const row=['p','div','tr','blockquote','li','h1','h2','h3','h4','pre'].includes(tag);
+    if(row)flush();
+    if(tag==='td'&&line.length)line.push({text:' · '});
+    for(const child of n.children||[])walk(child,href,bold||['b','strong','h1','h2','h3','h4'].includes(tag));
+    if(row)flush();
+  }
+  walk(body[0]);flush();
+  if(!blocks.some(b=>b.line||b.src)||blocks.length>6000)throw Error('본문 분량 확인 필요');
+  return {no,title,author,date,blocks};
+}
+// No external link is followed. Only the constructed article URL and vetted
+// gallery image hosts are fetched. Bound both download and decoded size.
+async function get(url,referer){
+  const res=await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'manual',
+    headers:{'user-agent':'RollthechessGuide/1.0 (+https://stare3250-afk.github.io/rollthechess_Guide/)',
+      'accept-language':'ko-KR,ko;q=0.9',...(referer?{referer}:{})}});
+  if(!res.ok){await res.body?.cancel();throw Object.assign(Error('HTTP '+res.status),{status:res.status})}
+  const chunks=[];let size=0;
+  for await(const chunk of res.body){
+    if((size+=chunk.length)>(referer?limit:4*1024*1024))throw Error('파일 크기 초과');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+async function encode(input){
+  const sharp=require('sharp');
+  const image=sharp(input,{limitInputPixels:50000000,animated:true});
+  const info=await image.metadata();
+  if(!['webp','gif','png','jpeg','avif','heif'].includes(info.format)||info.width*info.height>50000000||info.width<2||info.height<2)throw Error('그림 형식 또는 크기 확인 필요');
+  if(!info.pages||info.pages===1)image.rotate();
+  const {data,info:out}=await image.resize({width:1440,withoutEnlargement:true}).webp({quality:86,effort:3}).toBuffer({resolveWithObject:true});
+  if(data.length>limit)throw Error('변환 크기 초과');
+  return {file:digest(data)+'.webp',w:out.width,h:out.pageHeight||out.height/(out.pages||1),data};
+}
+async function images(post,old,dir,read=get){
+  const reusable=new Map((old?.blocks||[]).filter(b=>pic.test(b.file)&&fs.existsSync(path.join(dir,b.file))).map(b=>[b.key,b]));
+  const missing=[];
+  for(const block of post.blocks){
+    if(!block.src)continue;
+    const src=block.src,key=digest(src);
+    delete block.src;
+    let saved=reusable.get(key);
+    if(!saved){
+      try{
+        await sleep(180);
+        const {data,...out}=await encode(await read(src,article(post.no)));
+        fs.writeFileSync(path.join(dir,out.file),data);
+        saved=out;reusable.set(key,out);
+      }catch(err){
+        if([403,429].includes(err.status))throw err;
+        missing.push(err.message);block.original=true;continue;
+      }
+    }
+    Object.assign(block,{key,file:saved.file,w:saved.w,h:saved.h});
+  }
+  // Do not replace a working version with an incomplete image set.
+  if(missing.length)throw Error('이미지 '+missing.length+'장 실패 ('+missing[0]+')');
+}
+async function run(dir){
+  if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
+  const media=path.join(dir,'media'),target=path.join(dir,'book.json');
+  fs.mkdirSync(media,{recursive:true});
+  const catalog=parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
+  const allowed=records(catalog,require('./dc-exclude.json'));
+  const previous=fs.existsSync(target)?JSON.parse(fs.readFileSync(target,'utf8')).posts:{};
+  const posts=Object.fromEntries(Object.entries(previous).filter(([no,p])=>allowed.has(no)&&p.no===no));
+  const priority=['board','tasks','manual','macro'];
+  const order=id=>priority.includes(id)?priority.indexOf(id):10;
+  let good=0,bad=0,blocked=0;
+  for(const [no,id] of [...allowed].sort((a,b)=>order(a[1])-order(b[1]))){
+    if(good||bad)await sleep(1050);
+    try{
+      const html=await get(article(no));
+      const post=extract(html.toString('utf8'),no);
+      if(!post){delete posts[no];console.log(no,'삭제');continue}
+      await images(post,posts[no],media);
+      posts[no]={...post,checked:stamp()};
+      console.log(no,id,post.blocks.filter(b=>b.file).length+'장');
+      good++;blocked=0;
+    }catch(err){
+      bad++;console.warn(no,id,err.message);
+      if([404,410].includes(err.status))delete posts[no];
+      if(err.status===429||([401,403].includes(err.status)&&++blocked>=2)||(!good&&bad>=5))break;
+    }
+  }
+  for(const [no,p] of Object.entries(posts))if(!(Date.parse(p.checked)>Date.now()-7*86400000))delete posts[no];
+  const used=new Set(Object.values(posts).flatMap(p=>p.blocks.map(b=>b.file).filter(Boolean)));
+  for(const name of fs.readdirSync(media))if(pic.test(name)&&!used.has(name))fs.unlinkSync(path.join(media,name));
+  fs.writeFileSync(target,JSON.stringify({version:1,posts})+'\n');
+  const report='빠른 보기 '+Object.keys(posts).length+'/'+allowed.size+'편 · 이미지 '+used.size+'장 · 이번 확인 '+good+'편 · 실패 '+bad+'편';
+  console.log(report);
+  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n');
+  if(bad&&!good)process.exitCode=2;
+}
+if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
+module.exports={extract,encode,images,safe,records};

@@ -1,0 +1,41 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+const {extract,encode,images,records,safe}=require('./dc-book.cjs');
+const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
+const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
+test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번호 적용',()=>{
+  const all=records(cat,[]);
+  assert.ok(all.size>=69);assert.equal(all.get('2628374'),'board');
+  assert.equal(records(cat,['2628374']).size,all.size-1);
+  assert.equal(records({...cat,guides:[...cat.guides,...cat.guides]},[]).size,all.size);
+});
+test('본문 밖 댓글, 로딩 GIF, 그림 안내와 실행 코드 제외',()=>{
+  const html='<div class="gallview_head"><span class="title_subject">공략</span><span class="nickname">작성자</span><span class="gall_date">2026.12.24</span></div>'+
+    '<div class="writing_view_box"><div class="write_div"><p>시작 <b>굵게</b></p><div><img data-original="'+source+'" src="loading.gif"><span class="num img">1</span><div class="tip_box2">안내</div></div>'+
+    '<p><a href="https://example.org/foo">링크</a><script>alert(1)</script></p><img src="'+source+'2"><div>끝</div><iframe></iframe></div></div><p>댓글</p>';
+  const post=extract(html,'17');
+  assert.equal(post.author,'작성자');assert.equal(post.date,'2026.12.24');
+  assert.deepEqual(post.blocks,[{line:[{text:'시작 '},{text:'굵게',bold:true}]},{src:source},{line:[{text:'링크',href:'https://example.org/foo'}]},{src:source+'2'},{line:[{text:'끝'}]},{original:true}]);
+  assert.equal(extract('삭제된 게시물입니다','17'),null);
+  assert.throws(()=>extract('접속이 원활하지 않습니다','17'));
+});
+test('외부 이미지나 스크립트 주소를 수집하지 않음',()=>{
+  for(const host of ['example.org','dcimg1.dcinside.com.example.com','localhost','dcimg1.dcinside.com:8080'])assert.equal(safe('https://'+host+'/viewimage.php',source,true),'');
+  assert.equal(safe('javascript:alert(1)',source),'');
+  assert.equal(safe('//dcimg8.dcinside.co.kr/viewimage.php?id=1',source,true),'https://dcimg8.dcinside.co.kr/viewimage.php?id=1');
+});
+test('실제 WebP로 크기 및 중복 재사용 확인',async t=>{
+  const buf=fs.readFileSync(path.join(__dirname,'../art/guides/board.webp'));
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'guide-cards-'));
+  t.after(()=>{for(const f of fs.readdirSync(dir))fs.unlinkSync(path.join(dir,f));fs.rmdirSync(dir)});
+  const fresh=()=>({no:'17',blocks:[{src:source},{src:source}]});
+  let calls=0;
+  const read=async()=>{calls++;return buf};
+  const one=fresh(),two=fresh();
+  await images(one,null,dir,read);await images(two,one,dir,read);
+  assert.equal(calls,1);assert.deepEqual(one,two);
+  assert.ok(one.blocks[0].w>0&&one.blocks[0].h>0);
+  assert.equal(fs.readdirSync(dir).length,1);
+  await assert.rejects(encode(Buffer.from('오류 페이지')));
+});

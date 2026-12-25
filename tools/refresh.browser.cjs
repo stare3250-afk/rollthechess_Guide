@@ -47,6 +47,11 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await first.evaluate(()=>window.guideAgenda.update([]));
   assert.equal(await first.locator('.ag-banners .ag-perf').count(),2);
   assert.equal(await first.locator('.ag-perf[data-mode=single] img').count(),1);
+  const checkEpithet=async label=>{
+    assert.equal(await label.textContent(),'(맛들림)');
+    assert.ok(await label.evaluate(el=>parseFloat(getComputedStyle(el).paddingInlineStart)>=3));
+  };
+  await checkEpithet(first.locator('.ag-perf[data-mode=single] .ag-epithet'));
   const groupTicket=first.locator('.ag-perf[data-mode=group]');
   assert.equal(await groupTicket.locator('img').count(),5);
   await groupTicket.click();
@@ -169,6 +174,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     await Promise.all(imgs.map(img=>img.decode()));
     return imgs.map(img=>img.dataset.portrait);
   });
+  await checkEpithet(returned.locator('.lobby-deadline .ag-epithet'));
   assert.deepEqual(await portraits(),['crepe']);
   assert.equal(await returned.locator('.lobby-options button').count(),2);
   await returned.locator('.lobby-art').tap();
@@ -187,7 +193,9 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await returned.locator('.lobby-options button').count(),3);
   await returned.locator('.lobby-options [data-pick="123"]').tap();
   assert.match(await returned.locator('.lobby-label').innerText(),/더블 픽업/);
-  assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에 · 바롱/);
+  const pair=returned.locator('.lobby-deadline .ag-pair');
+  assert.equal(await pair.textContent(),'클로에 · 바롱');
+  assert.ok(await pair.evaluate(el=>el.firstElementChild.offsetTop===el.lastElementChild.offsetTop));
   assert.deepEqual(await portraits(),['barong','chloe']);
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
@@ -195,6 +203,25 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.ok(left.x<right.x && right.x+right.width>=width-1);
     assert.ok(Math.abs(left.width-right.width)<right.width*.1);
   }
+  // Long variants must stay intact, above the notebook binding and clear of the artwork.
+  for(const members of [['크레페(맛들림)','에르핀(왕도)'],['크레페(맛들림)','바롱','미로','스패럿','로네(시장)']]){
+    await returned.evaluate(names=>window.guideAgenda.update([{
+      id:'123',pick:true,title:'픽업',members:names,start:'2026-12-25T10:00',end:'2026-12-31T10:59'
+    }]),members);
+    for(const [width,height] of [...mobileSizes,[360,740],[475,700]]){
+      await returned.setViewportSize({width,height});
+      const title=returned.locator('.lobby-deadline strong');
+      assert.equal(await title.textContent(),members.length===2?members.join(' · '):members[0]+' 외 4명');
+      assert.ok(await title.evaluate(el=>{
+        const line=el.querySelector('.ag-pair')||el;
+        const art=document.querySelector('.lobby-art').getBoundingClientRect();
+        return line.scrollWidth<=line.clientWidth && [...line.children].every(node=>node.getBoundingClientRect().right<art.left);
+      }));
+      const pick=await rect('.lobby-options [aria-pressed=true]');
+      assert.ok(pick.y+pick.height<=(await rect('.ag-home')).height-4);
+    }
+  }
+  await returned.setViewportSize({width:390,height:810});
   await returned.evaluate(()=>window.guideAgenda.update([]));
   assert.equal(await returned.locator('#agenda').isVisible(),false);
   await returned.locator('.lobby-options button').first().tap();

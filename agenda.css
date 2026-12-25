@@ -33,12 +33,21 @@
 .ag-flag{color:#34567c;gap:3px;font-size:clamp(13px,5.4cqw,16px)}
 .ag-perf[data-mode=group] .ag-flag{color:#99462a}
 .ag-flag .icon{color:#e39b28;width:13px;height:13px}
-.ag-perf strong{font-size:clamp(16px,7.2cqw,23px);letter-spacing:-.045em;max-width:54%;word-break:keep-all;overflow-wrap:anywhere}
+.ag-perf strong{font-size:clamp(16px,7.2cqw,23px);letter-spacing:-.045em;max-width:51%;word-break:keep-all;overflow-wrap:anywhere}
 .ag-perf strong small{font-size:.75em}
+.ag-home .ag-epithet{padding-inline-start:.36em}
+.ag-name,.ag-count,.ag-pair>span{white-space:nowrap}
+/* Keep each name with its epithet. The dot falls outside the line on wrap. */
+.ag-pair{display:flex;flex-wrap:wrap;column-gap:.9em;overflow:hidden}
+.ag-pair>span{position:relative}
+.ag-pair i{position:absolute;right:100%;width:.9em;text-align:center;font-style:normal;white-space:normal}
+.ag-perf[data-mode=double] strong{width:51%;font-size:clamp(15px,6.6cqw,21px)}
+.ag-perf[data-mode=group] strong:has(.ag-epithet){font-size:clamp(14px,6.1cqw,21px)}
 .ag-till{font:750 clamp(11px,4.7cqw,14px)/1.4 var(--body);color:#54526c;letter-spacing:-.03em}
 .ag-perf .ag-date{position:absolute;right:15%;top:calc(50% - 20px);transform:rotate(8deg) scale(1.4)}
 .ticket-art{position:absolute;right:0;bottom:0;width:min(47cqw,170px);z-index:-1;filter:drop-shadow(0 -2px #fff) drop-shadow(-1px 0 #fff)}
 .ticket-art img{width:100%;display:block}
+.ag-home img[data-portrait=guest]{border-radius:48% 48% 0 47%}
 .ticket-art img[data-portrait=chloe]{border-radius:50% 50% 0 0 / 34% 51% 0 0}
 .ticket-art img[data-portrait=miro],.ticket-art img[data-portrait=sparrow]{border-radius:50% 50% 20% 20%}
 .ag-perf[data-mode=single] .ticket-art{width:min(45cqw,116px);bottom:-8px}

@@ -167,7 +167,9 @@ html[data-view=home]{
   font:400 clamp(25px,7.15vw,29px)/1.15 var(--pop);letter-spacing:-.045em;color:#49312a;-webkit-text-stroke:5px #fffdf5;
   paint-order:stroke fill;filter:drop-shadow(0 2px #bd886e5e)
 }
-.lobby .lobby-deadline small{font-size:.61em;margin-left:-1px}
+.lobby .lobby-deadline small{font-size:.61em}
+.lobby .ag-epithet{padding-inline-start:.4em}
+.lobby .ag-count{padding-inline-start:.06em}
 .lobby-until{display:flex;align-items:center;gap:2px;min-height:24px;color:#355473;font-size:14px;text-shadow:0 1px #fff}
 .lobby-until .icon{width:14px}
 .lobby-options{display:flex;width:max-content;align-items:center;gap:8px;margin:3px 0 0;max-width:100%;overflow-x:auto;padding:3px 3px 5px;transform:translate(-3px,-3px);scrollbar-width:none}
@@ -191,17 +193,25 @@ html[data-view=home]{
 }
 /* A single announcement owns the entire illustration and acts as one tap target. */
 .lobby:is([data-mode=double],[data-mode=group]) .lobby-info{width:36%}
+.lobby:is([data-mode=double],[data-mode=group]) .lobby-deadline{width:100%}
 .lobby:is([data-mode=double],[data-mode=group]) .lobby-spark{top:11%;right:52%;font-size:18px}
 .lobby:is([data-mode=double],[data-mode=group]) .second{top:5%;right:46%;font-size:14px}
 .lobby[data-mode=double] .lobby-art{
-  right:-1vw;bottom:24px;width:min(62vw,calc((var(--lobby-height) - 43px) * 1.62));height:auto;aspect-ratio:1.62
+  right:-1vw;bottom:24px;width:min(57vw,calc((var(--lobby-height) - 43px) * 1.62));height:auto;aspect-ratio:1.62
 }
 .lobby[data-mode=double] .lobby-art img{position:absolute;bottom:0;right:0;width:61.73%}
 .lobby[data-mode=double] .lobby-art img:first-child{left:0;transform:rotate(-5deg);transform-origin:bottom}
-.lobby[data-mode=double] .lobby-deadline strong{font-size:clamp(15px,4.6vw,22px);line-height:1.5}
+.lobby[data-mode=double] .lobby-deadline strong{
+  font-size:clamp(15px,4.6vw,min(21px,var(--lobby-height) / 10));line-height:1.14;-webkit-text-stroke-width:3px;padding-block:0
+}
+.lobby .ag-pair{padding-inline:3px;margin-inline:-3px;min-height:1.5em;align-items:center}
+.lobby .ag-pair small{font-size:.73em}
+.lobby[data-mode=group] .lobby-deadline strong:has(.ag-epithet){
+  font-size:clamp(15px,4.95vw,24px);-webkit-text-stroke-width:3px
+}
 .lobby[data-mode=group] .lobby-art{
   --lead:min(38vw,calc(var(--lobby-height) - 21px));
-  --group:min(calc(100vw - var(--lead) * .77 - max(36vw,126px)),var(--lead) * 1.15,calc(var(--lobby-height) - 16px));
+  --group:min(calc(100vw - var(--lead) * .77 - max(42vw,133px)),var(--lead) * 1.15,calc(var(--lobby-height) - 16px));
   right:0;bottom:24px;width:calc(var(--group) + var(--lead) * .77);height:calc(var(--lobby-height) - 42px)
 }
 .lobby-lead{
@@ -467,6 +477,10 @@ html[data-view=home]{
   .lobby h1{font-size:22px;top:12px}
   .lobby .lobby-deadline strong{font-size:25px;margin-block:6px 0}
   .lobby-options button{width:30px;height:30px}
+  /* Keep two full pickup names and the portrait controls above the binding. */
+  .lobby[data-mode=double] .lobby-deadline strong{margin-top:4px}
+  .lobby[data-mode=double] .lobby-until{min-height:20px}
+  .lobby[data-mode=double] .lobby-options{margin-top:1px}
   .lobby-until{min-height:23px;font-size:13px}
   .lobby-art{height:86%;width:51%}
   .toc .quick-links{margin:6px -4px}

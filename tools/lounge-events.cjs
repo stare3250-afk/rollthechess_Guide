@@ -5,6 +5,26 @@ const time=/([01]?\d|2[0-3]):([0-5]\d)/;
 const period=new RegExp(date.source+'(?:'+time.source+'|(?:정기\\s*)?점검\\s*(?:종료\\s*)?(?:이후|후))\\s*[~～]\\s*'+date.source+time.source+'(?!\\d)');
 const asTime=(h,m)=>'T'+h.padStart(2,'0')+':'+m;
 const day=86400000;
+// Only use names attached to a pickup heading or roster, never mentions in the rules.
+function pickupNames(subject,lines){
+  const names=new Set();
+  const linked=/(?:더블|특별|선택|복각)\s*픽업|픽업\s*사도|사도.*픽업/;
+  for(const line of [subject,...lines]){
+    if(!linked.test(line)&&!/^(?:[^\w가-힣]*)(?:대상|모집|선택 가능)\s*사도\s*[:：]/.test(line))continue;
+    if(/제외|확률|보상|중복|예시|주의|티켓|교환/.test(line))continue;
+    const quoted=Array.from(line.matchAll(/["“‘'「『]([^"”’'」』\n]{1,100})["”’'」』]/g),m=>m[1]);
+    const list=line.match(/(?:픽업\s*(?:대상\s*)?|대상\s*|모집\s*|선택 가능\s*)사도\s*[:：]\s*(.+)$/);
+    const parts=quoted.length?quoted:list?[list[1]]:[];
+    for(const text of parts){
+      for(const raw of text.split(/\s*(?:[,·ㆍ/&+、]|(?:와|과)\s+|\s및\s)\s*/)){
+        const name=raw.trim();
+        if(/^[가-힣a-zA-Z0-9][가-힣a-zA-Z0-9 ()-]{0,23}$/.test(name)&&!/픽업|모집|선택|확률/.test(name))names.add(name);
+      }
+    }
+  }
+  if(names.size>12||(/더블\s*픽업/.test(subject)&&names.size!==2))return [];
+  return [...names];
+}
 function parseEvent(post,article,calendar){
   if(!/진행\s*이벤트/.test(article.board)||!article.title)return;
   const lines=article.text.replace(/[\u200B-\u200D\uFEFF]/g,'').split('\n').map(t=>t.trim()).filter(Boolean);
@@ -23,11 +43,12 @@ function parseEvent(post,article,calendar){
     .replace(/^\[(?:이벤트|업데이트|커뮤니티|공지(?:사항)?)\]\s*/,'')
     .replace(/\s*\([^()]*~[^)]*\).*$/,'')
     .replace(/\s*\(수정\)\s*$/,'').replace(/\s*(?:진행\s*)?(?:예정\s*)?안내\s*$/,'').trim();
-  const pick=/픽업\s*사도|사도\s*(?:모집\s*)?픽업/.test(subject);
-  const name=lines.join(' ').match(/(?:신규\s*)?(?:엘다인\s*)?사도\s*["“‘']([^"”’']{1,24})["”’']\s*픽업/);
-  const title=pick?(name?.[1]||(/특별/.test(subject)?'특별 픽업':subject)):subject;
+  const pick=/픽업\s*사도|사도\s*(?:(?:모집|더블|선택|특별)\s*)?픽업|(?:더블|선택)\s*픽업/.test(subject);
+  const members=pick?pickupNames(subject,lines):[];
+  const title=members.length?members.join(' · '):pick&&/특별/.test(subject)?'특별 픽업':subject;
   if(!title||title.length>90)return;
-  return {id:post.id,title,pick,start,end};
+  const choice=pick&&/선택\s*픽업|선택\s*가능\s*사도/.test(subject+' '+lines.join(' '));
+  return {id:post.id,title,pick,start,end,...(members.length?{members}:{}),...(choice?{choice:true}:{})};
 }
 async function collectEvents(page,{boardRows,readArticle,posted,calendar,tidy},ms=Date.now(),prior={}){
   const now=new Date(ms+9*3600000).toISOString().slice(0,16);

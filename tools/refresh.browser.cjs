@@ -10,7 +10,7 @@ const files=new Map(['index.html','app.js','agenda.js','agenda.css','styles.css'
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['art/cover.webp','art/shortcuts/crepe.webp','art/shortcuts/chloe.webp'].map(name=>[name,fs.readFileSync(path.join(root,name))]));
+  const art=new Map(['art/cover.webp',...['crepe','chloe','sparrow','barong','miro','rone-mayor','star'].map(n=>'art/shortcuts/'+n+'.webp')].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
@@ -111,15 +111,37 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.ok(await returned.locator('#mobile-search').isVisible());
   }
   assert.match(await returned.locator('.lobby-label').innerText(),/D-6/);
+  const portraits=()=>returned.locator('.lobby-art img').evaluateAll(async imgs=>{
+    await Promise.all(imgs.map(img=>img.decode()));
+    return imgs.map(img=>img.dataset.portrait);
+  });
+  assert.deepEqual(await portraits(),['crepe']);
+  assert.equal(await returned.locator('.lobby-options button').count(),2);
   await returned.locator('.lobby-art').tap();
-  assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에/);
-  await returned.locator('.lobby-art img').evaluate(img=>img.decode());
+  assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에\s*외 4명/);
+  assert.deepEqual(await portraits(),['sparrow','barong','miro','rone-mayor','chloe']);
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
-    const portrait=await rect('.lobby-art img'),search=await rect('#mobile-search'),lobby=await rect('.lobby');
-    assert.ok(portrait.y>lobby.y && portrait.x+portrait.width<=search.x);
-    assert.ok(Math.abs(portrait.width-portrait.height)<1);
+    const portrait=await rect('.lobby-lead'),search=await rect('#mobile-search'),group=await rect('.lobby-group');
+    assert.ok(portrait.y>=search.y+search.height && portrait.x+portrait.width>=width-1);
+    assert.ok(group.x>=120 && group.x<portrait.x && group.y>=0);
   }
+  // A separate two-character banner can end at exactly the same minute.
+  await returned.evaluate(()=>window.guideAgenda.update([{
+    id:'123',pick:true,title:'더블 픽업',members:['클로에','바롱'],start:'2026-12-25T10:00',end:'2026-12-31T10:59'
+  }]));
+  assert.equal(await returned.locator('.lobby-options button').count(),3);
+  await returned.locator('.lobby-options [data-pick="123"]').tap();
+  assert.match(await returned.locator('.lobby-label').innerText(),/더블 픽업/);
+  assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에 · 바롱/);
+  assert.deepEqual(await portraits(),['barong','chloe']);
+  for(const [width,height] of mobileSizes){
+    await returned.setViewportSize({width,height});
+    const left=await rect('.lobby-art img:first-child'),right=await rect('.lobby-art img:last-child');
+    assert.ok(left.x<right.x && right.x+right.width>=width-1);
+    assert.ok(Math.abs(left.width-right.width)<right.width*.1);
+  }
+  await returned.evaluate(()=>window.guideAgenda.update([]));
   assert.equal(await returned.locator('#agenda').isVisible(),false);
   await returned.locator('.lobby-options button').first().tap();
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/크레페/);

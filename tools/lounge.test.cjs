@@ -50,7 +50,17 @@ const articleFor=(title,text)=>({board:'🎁 진행 이벤트',title:'[이벤트
 test('픽업 공지의 사도명과 점검 이후 일정 추출',()=>{
   const article=articleFor('신규 픽업 사도 모집','◈ 신규 사도 "크레페(맛들림)" 픽업 모집 ◈\n1. 이벤트 기간\n- 12/17(목) 정기점검 이후 ~ 12/31(목) 10:59');
   assert.deepEqual(parseEvent(schedule,article,calendar),
-    {id:'43',pick:true,title:'크레페(맛들림)',start:'2026-12-18T00:00',end:'2026-12-31T10:59'});
+    {id:'43',pick:true,title:'크레페(맛들림)',members:['크레페(맛들림)'],start:'2026-12-18T00:00',end:'2026-12-31T10:59'});
+});
+test('더블과 선택 픽업은 같은 공지의 사도만 묶고, 중복과 제외 조건은 건너뛴다',()=>{
+  const parse=(title,body)=>parseEvent(schedule,articleFor(title,body+'\n기간\n12/17 11:00 ~ 12/31 10:59'),calendar);
+  const pair=parse('더블 픽업 사도 모집','사도 “스패럿” & “로네(시장)” 더블 픽업\n픽업 대상 사도 : 스패럿, 로네(시장)\n사도 "미로" 픽업 제외');
+  assert.deepEqual(pair.members,['스패럿','로네(시장)']);
+  assert.equal(pair.title,'스패럿 · 로네(시장)');
+  const group=parse('선택 픽업 사도 모집','선택 가능 사도: 클로에 · 바롱 · 미로');
+  assert.deepEqual(group.members,['클로에','바롱','미로']);
+  assert.equal(parse('더블 픽업 사도 모집','사도 "스패럿" 픽업').members,undefined);
+  assert.equal(parse('출석 이벤트','사도 "스패럿" 픽업').members,undefined);
 });
 test('해를 넘는 기간, 본문 시간 우선. 마감 시각이 없거나 수령 기간만 있으면 제외',()=>{
   const parse=text=>parseEvent(schedule,articleFor('겨울 출석 이벤트',text),calendar);

@@ -11,3 +11,9 @@
 | 사도 추천의 별 두 개 | `star.webp` | [mediate1082/trickcal-guide · star3.webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/common_icons/star3.webp) |
 | 픽업 일정 | `crepe.webp` | [mediate1082/trickcal-guide · 초상화_크레페(맛들림).webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_크레페(맛들림).webp) |
 | 픽업 일정 | `chloe.webp` | [mediate1082/trickcal-guide · 초상화_클로에.webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_클로에.webp) |
+| 선택 픽업 | `sparrow.webp` | [mediate1082/trickcal-guide · 초상화_스패럿.webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_스패럿.webp) |
+| 선택 픽업 | `barong.webp` | [mediate1082/trickcal-guide · 초상화_바롱.webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_바롱.webp) |
+| 선택 픽업 | `miro.webp` | [mediate1082/trickcal-guide · 초상화_미로.webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_미로.webp) |
+| 선택 픽업 | `rone-mayor.webp` | [mediate1082/trickcal-guide · 초상화_로네(시장).webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_로네(시장).webp) |
+
+새 픽업의 사도명이 확인되면 같은 저장소의 `assets/icons/chara_image/초상화_사도명.webp`를 사용합니다. 해당 초상화가 없을 때는 별 아이콘을 표시합니다.

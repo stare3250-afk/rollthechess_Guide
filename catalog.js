@@ -10,7 +10,8 @@ const catalog = {
     "base": "교단",
     "money": "재화 · 상점",
     "tools": "볼갤 유틸",
-    "pc": "PC 클라이언트"
+    "pc": "PC 클라이언트",
+    "cards": "카드 강화"
   },
 
   "sections": {
@@ -18,12 +19,13 @@ const catalog = {
     "basics": "필수 정보",
     "routine": "매일 할 일",
     "tips": "뉴비 팁",
-    "spells": "아티팩트 / 스펠",
+    "spells": "카드 · 아티팩트 · 스펠",
     "growth": "성장 콘텐츠",
     "battle": "전투 콘텐츠",
     "etc": "기타 공략"
   },
 
+  "statuses": {"pay":"season","currency":"caution","spell":"caution","card-level":"caution"},
   "suggestions": ["tasks", "macro", "board"],
   "shortcuts": [["food-web","음식 취향표"],["recommend","사도 추천"],["package","패키지 계산기"],["story-map","스토리맵"]],
   "indexGroups": [
@@ -126,7 +128,7 @@ const catalog = {
     {"id":"level","audience":"newbie","imageX":48,"title":"뉴비 성장 길라잡이","topics":["start","growth"],"summary":"첫날 목표부터 침략 40지 이후까지","tags":"초보 육성 입문 성장 연재 길라잡이 16편","url":"https://gall.dcinside.com/rollthechess/2859655","section":"basics","no":4},
     {"id":"board","audience":"newbie","imageX":86,"title":"보드 색칠 가이드","topics":["growth"],"summary":"보드 색칠과 성장","tags":"황크 색칠공부 황금크레용","url":"https://gall.dcinside.com/rollthechess/2628374","section":"basics","no":5},
     {"id":"rank","audience":"advanced","imageX":47,"title":"랭크작","topics":["growth","hero"],"summary":"사도 랭크 올리기","tags":"랭크 장비 랭크업","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=318164","section":"basics","no":6},
-    {"id":"currency","audience":"newbie","imageX":51,"title":"트릭컬 재화 공략","topics":["money"],"summary":"재화 종류와 사용처","tags":"돈 골드","url":"https://m.dcinside.com/board/rollthechess/2677441","section":"basics","no":7},
+    {"id":"currency","audience":"newbie","imageX":51,"title":"트릭컬 재화 공략","topics":["money"],"summary":"재화 종류와 사용처","tags":"돈 골드","url":"https://m.dcinside.com/board/rollthechess/2677441","section":"basics","no":7,"basis":"2025.11.09"},
     {"id":"lunch","audience":"advanced","imageX":87,"title":"도시락 싸기 공략","topics":["growth"],"summary":"도시락 준비 방법","tags":"장비","url":"https://gall.dcinside.com/rollthechess/2695387","section":"basics","no":8},
     {"id":"tasks","audience":"common","imageX":47,"title":"일일 숙제","topics":["daily"],"summary":"매일 챙길 일 정리","tags":"일퀘 루틴 숙제 일일퀘스트 데일리","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403","section":"routine","no":9},
     {"id":"food-web","parent":"tasks","audience":"common","title":"사도 선호 음식표 · 트릭컬 연회장","topics":["daily","hero","tools"],"summary":"사도별로 좋아하는 음식과 호감도 찾기","tags":"사도별 음식 취향표 사도 음식 선호도 음식선호표 연회장 요리 선물 식성","url":"https://lsbim.github.io/foods/"},
@@ -134,14 +136,15 @@ const catalog = {
     {"id":"daily-shop","audience":"common","imageX":51,"title":"일일 상점","topics":["daily","money"],"summary":"매일 확인하는 상점","tags":"구매 일상 루틴 상점 리셋","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2630189","section":"routine","no":10},
     {"id":"tips","audience":"newbie","imageX":53,"title":"뉴비 주의사항","topics":["start"],"summary":"시작 전 알아둘 점","tags":"실수 주의사항 초보","url":"https://gall.dcinside.com/rollthechess/2416083","section":"tips","no":11},
     {"id":"adventure","audience":"newbie","imageX":25,"title":"모험회 뉴비 가이드","topics":["daily","base"],"summary":"모험회 입문","tags":"뉴비 파견","url":"https://gall.dcinside.com/rollthechess/2340920","section":"tips","no":12},
-    {"id":"spell","audience":"newbie","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle"],"summary":"프론티어 스펠 입문","tags":"프티 아티팩트","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13},
-    {"id":"artifact","audience":"advanced","imageX":39,"title":"감투·단도 잘 뽑는 법","topics":["battle"],"summary":"아티팩트와 스펠 선택","tags":"프티 프론티어 감투 단도","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
+    {"id":"spell","audience":"newbie","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle","cards"],"summary":"프론티어 스펠 구매와 밴 설정","tags":"프티 아티팩트 카드 밴 카드관리","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13,"basis":"2025.10.12"},
+    {"id":"artifact","audience":"advanced","imageX":39,"title":"감투·단도 잘 뽑는 법","topics":["battle","cards"],"summary":"심해 탐사에서 감투·단도 모으기","tags":"프티 프론티어 감투 단도 카드 밴 카드관리","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
+    {"id":"card-level","audience":"newbie","title":"카드 강화 우선순위","topics":["cards","growth","battle"],"section":"spells","summary":"와일드카드 사용 예시 · 공속 추천은 덱에 따라 달라요","tags":"카드 뭐 업글 카드업글 카드강화 카드업그레이드 카드레벨업 카드렙작 카드작 카드추천 카드 우선순위 아티작 스펠작 와카 와일드카드 아티팩트 스펠 프티 프론티어 멋진선배님 사기진작 블랑셰의유리파랑새 카드 뭐부터 올려","basis":"2026.10.11","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3828929"},
     {"id":"garden","audience":"newbie","imageX":51,"title":"캬롯의 정원이란?","topics":["base"],"summary":"정원 콘텐츠 기초","tags":"당근 캐롯 캬롯","url":"https://gall.dcinside.com/rollthechess/4027973","section":"growth"},
     {"id":"upgrade","audience":"advanced","imageX":75,"title":"캬롯의 정원 업그레이드 순서","topics":["base","growth"],"summary":"정원에서 먼저 올릴 것","tags":"당근 캐롯 업글","url":"https://gall.dcinside.com/rollthechess/3632970","section":"growth"},
     {"id":"farm","audience":"common","imageX":0,"title":"평일농장 상점 구매 우선순위","topics":["base","money"],"summary":"평일농장에서 먼저 살 것","tags":"농장 구매 효율 평농","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3918604","section":"growth"},
     {"id":"frontier","audience":"advanced","imageX":41,"title":"프티 주요 픽 및 템 분배","topics":["battle","hero"],"summary":"프론티어 사도 선택과 아이템","tags":"프티 템분배 아이템 픽 프론티어","url":"https://gall.dcinside.com/rollthechess/3806227","section":"battle"},
     {"id":"abyss","audience":"advanced","imageX":45,"title":"심해 대격돌 올인원 공략집","topics":["battle"],"summary":"심해 대격돌 공략 모음","tags":"심해 대격돌 보스","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3801273","section":"battle"},
-    {"id":"pay","audience":"common","imageX":46,"title":"핵과금 가이드(참조)","topics":["money"],"summary":"3주년 기준 참고 자료","tags":"패키지 지출 현질","url":"https://gall.dcinside.com/rollthechess/3737942","section":"etc","basis":"3주년"},
+    {"id":"pay","audience":"common","imageX":46,"title":"핵과금 가이드(참조)","topics":["money"],"summary":"당시 패키지·재화 구성 참고용","tags":"패키지 지출 현질","url":"https://gall.dcinside.com/rollthechess/3737942","section":"etc","basis":"3주년"},
     {"id":"elief","audience":"common","imageX":41,"title":"무료 엘리프 취득 정보 정리","topics":["money"],"summary":"무료 엘리프를 얻는 곳","tags":"엘리프 수급 무과금","url":"https://gall.dcinside.com/rollthechess/4036911","section":"etc"},
     {"id":"beginner","audience":"newbie","imageX":10,"title":"뉴비 필독 가이드","topics":["start"],"summary":"갤러리의 뉴비 가이드 원문","tags":"뉴비 뉴비가이드 초보 리세 육성 일일 숙제 입문","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2350355"},
     {"id":"story","audience":"common","imageX":52,"title":"스토리 길라잡이","topics":["story"],"summary":"감상 순서와 가이드맵","tags":"세계관 스토리 순서","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2944666"},

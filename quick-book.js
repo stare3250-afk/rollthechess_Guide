@@ -81,7 +81,7 @@ const quickBook=(()=>{
       '<h3>'+esc(post.title)+'</h3><div class="quick-meta">'+meta+'</div>'+
       '<div class="quick-copy">'+blocks+'</div>'+
       '<div class="quick-cite"><strong>디시인사이드 · 트릭컬 갤러리 원문</strong><a '+ext(g.url)+'>'+esc(post.title)+' '+svg('out')+'</a>'+
-      '<div>'+meta+'</div><small>'+esc(post.checked.replaceAll('-','.'))+' 원문 확인</small></div></div>';
+      '<div>'+meta+'</div><small>'+esc(post.checked.replaceAll('-','.'))+' 원문 수집</small></div></div>';
   }
   function mount(g,screen,fail){
     const no=number(g.url);

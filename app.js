@@ -4,14 +4,30 @@ const appQuery=document.currentScript ? new URL(document.currentScript.src).sear
 const $ = sel => document.querySelector(sel);
 const content = $('#content'), query = $('#query'), tabs = $('#tabs');
 const mobile=window.matchMedia?.('(max-width:700px)');
-const {topics,sections,indexGroups,official}=catalog;
+const {sections,indexGroups,official}=catalog;
+const topics={...catalog.topics,external:'외부 자료'};
+const marks={current:'현행 확인',caution:'주의',season:'이전 시즌'};
+const statusOf=g=>catalog.statuses?.[g.id];
+const suspended=new Set(catalog.guides.filter(g=>statusOf(g)==='stop').map(g=>g.id));
+// Suppress linked material as well, while retaining all original bookmark IDs.
+for(const g of catalog.guides)if(suspended.has(g.parent))suspended.add(g.id);
+catalog.guides=catalog.guides.filter(g=>!suspended.has(g.id));
+catalog.shortcuts=catalog.shortcuts.filter(([id])=>!suspended.has(id));
+catalog.suggestions=catalog.suggestions.filter(id=>!suspended.has(id));
+function sourceKind(g){
+  if(/^https:\/\/(?:gall|m)\.dcinside\.com\//.test(g.url))return '';
+  if(/^https:\/\/docs\.google\.com\//.test(g.url))return '외부 문서';
+  if(/^https:\/\/(?:www\.)?youtube\.com\//.test(g.url))return '외부 영상';
+  if(/^https:\/\/arca\.live\//.test(g.url))return '외부 글';
+  return g.topics.includes('tools')?'외부 도구':'외부 사이트';
+}
 // The two tabs of one guide keep separate destinations but share one list entry.
 const guides=catalog.guides.filter(g=>!g.inline);
 const byId=new Map(catalog.guides.map(g=>[g.id,g]));
 const inlineLinks=new Map(catalog.guides.filter(g=>g.inline).map(g=>[g.parent,g]));
 const guideId=id=>byId.get(id)?.inline?byId.get(id).parent:id;
 const study=Object.entries(sections).map(([key,title])=>({
-  title, ids:guides.filter(g=>g.section===key).map(g=>g.id)
+  key,title, ids:guides.filter(g=>g.section===key).map(g=>g.id)
 })).filter(s=>s.ids.length);
 // Only guide entries belong to the category counts. A saved episode
 // or letter still has its own stable ID, history entry and destination.
@@ -26,6 +42,7 @@ function letterSource(url){
 }
 for(const [id,set] of collections){
   const parent=byId.get(id);
+  if(!parent){for(const row of set.rows)suspended.add(row.id);collections.delete(id);continue;}
   set.rows=set.rows.map(row=>{
     const letter=id==='treasure';
     const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
@@ -37,7 +54,7 @@ for(const [id,set] of collections){
 }
 const audiences=new Map(indexGroups.map(group=>[group.id,group]));
 const forAudience=(id,list=guides)=>id?list.filter(g=>g.audience===id):list;
-const hasTopic=(g,id)=>!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
+const hasTopic=(g,id)=>id==='external'?!!sourceKind(g):!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
 const listRoute=(topic,id)=> (topic?'#topic/'+topic:'#all')+(id?'/'+id:'');
 const svg = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -47,7 +64,7 @@ const key = 'rollthechess.bookmarks.1';
 const studyIds=study.flatMap(s=>s.ids);
 const saved = new Set();
 // Keep a temporarily hidden link in storage even when another bookmark changes.
-const heldIds = new Set((catalog.held||[]).map(g=>g.id));
+const heldIds = new Set([...suspended,...(catalog.held||[]).map(g=>g.id)]);
 const heldSaved = new Set();
 function readSaved(){
   try {
@@ -114,6 +131,14 @@ function recordVisit(e){
 content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
 const guideLink=g=>`data-guide="${g.id}" ${ext(g.url)}`;
+function stamps(g,compact=false,showSource=true){
+  const kind=sourceKind(g),status=statusOf(g),label=marks[status];
+  const basis=status==='current'?g.checked:g.basis;
+  if(!label&&(!kind||!showSource))return '';
+  const detail=basis?esc(basis.replaceAll('-','.')):'';
+  return `<span class="guide-stamps">${label?`<span class="stamp mark-${status}" title="${label} ${detail}">${label}${detail&&!compact?' · '+detail:''}</span>`:''}${kind&&showSource?`<span class="stamp offsite">${kind}</span>`:''}</span>`;
+}
+window.guideStamps=stamps;
 function ribbonTheme(g){
   if(g.topics.includes('tools'))return 'tools';
   if(g.topics.some(t=>t==='start'||t==='daily'||t==='story'))return 'start';
@@ -126,6 +151,7 @@ function illustration(g,eager=false){
 }
 function pinShelf(){
   const picks=saved.size?[...saved].reverse().slice(0,previewLimit):catalog.suggestions;
+  if(!picks.length)return '';
   return `<div class="shelf-head"><h2>${svg('mark')}${saved.size?'내 책갈피':'추천 공략'}</h2>
     <a href="${mobile?.matches&&!saved.size?'#all':'#saved'}">${saved.size?'모두 보기':mobile?.matches?'전체 보기':'내 책갈피'}${svg('next')}</a></div>
     <div class="pins count-${picks.length}">${picks.map(id=>{
@@ -133,7 +159,7 @@ function pinShelf(){
       return `<article class="pin ${ribbonTheme(g)}">
         <a ${guideLink(g)} title="${esc(g.title)}">
           <span class="pin-image">${illustration(g,true)||shortcutIcon(id)||supplement(g)||svg('home')}</span>
-          <strong>${esc(g.title)}</strong>
+          <strong>${esc(g.title)}</strong>${stamps(g,true)}
         </a>
         <button type="button" class="ribbon" data-id="${id}" title="${markLabel(g)}" aria-label="${markLabel(g)}" aria-pressed="${saved.has(id)}">${svg('mark')}</button>
       </article>`;
@@ -148,7 +174,7 @@ function recentList(){
       const g=byId.get(id),topic=g.topics[0];
       const color=['start','daily','story'].includes(topic)?0:['hero','growth','tools'].includes(topic)?1:2;
       return `<a class="recent-item shade-${color}" ${guideLink(g)}>
-        ${illustration(g)}<div><span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong></div>${svg('out')}</a>`;
+        ${illustration(g)}<div><span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong>${stamps(g,true)}</div>${svg('out')}</a>`;
     }).join('')}</section>`;
 }
 // Never let a failed feed request block the notebook or replace its local snapshot.
@@ -287,10 +313,11 @@ function shortcutIcon(id){
   return `<span class="quick-art" aria-hidden="true"><img src="./art/shortcuts/${art.file}" alt="">${stars}</span>`;
 }
 function quickLinks(){
+  if(!catalog.shortcuts.length)return '';
   return `<nav class="quick-links" aria-label="자주 쓰는 자료">${catalog.shortcuts.map(([id,label])=>{
     const g=byId.get(id),art=shortcutArt[id];
     return `<a ${guideLink(g)} title="${esc(g.title)}" aria-label="${esc(label)}">
-      ${shortcutIcon(id)}<span class="quick-label">${esc(label)}${art?`<small>${esc(art.hint)}</small>`:''}</span>${svg('out')}
+      ${stamps(g,true,false)}${shortcutIcon(id)}<span class="quick-label">${esc(label)}${art?`<small>${esc(art.hint)}</small>`:''}</span>${svg('out')}
     </a>`;
   }).join('')}</nav>`;
 }
@@ -369,15 +396,15 @@ function item(g,n=0,showAudience=false,includePanel=true){
   if(alternative)return `<div class="result paired-guide">
     ${thumb}<div class="paired-body">
       <strong>${badge}${esc(g.title)}</strong>
-      <div class="paired-actions">
-        <a ${guideLink(alternative)}>${esc(alternative.inline[0])}${svg('out')}</a>
+      ${stamps(g)}<div class="paired-actions">
+        <a ${guideLink(alternative)}>${esc(alternative.inline[0])}${stamps(alternative,true,false)}${svg('out')}</a>
         <a ${guideLink(g)}>${esc(alternative.inline[1])}${svg('out')}</a>
       </div>
     </div>${saveButton(g)}
   </div>`;
   return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
-      <small>${badge}${esc(g.summary)}</small></div>${svg('out')}</a>
+      <small>${badge}${esc(g.summary)}</small>${stamps(g)}</div>${svg('out')}</a>
     ${saveButton(g)}
     ${includePanel?collectionPanel(g.id):''}
   </div>`;
@@ -390,17 +417,17 @@ function mobileStudy(){
     const related=guides.filter(child=>child.parent===id);
     const links=related.map(child=>{
       const title=({'food-web':'연회장',food:'구글 시트'})[child.id]||child.title;
-      return `<span><a ${guideLink(child)}>${esc(title)}${svg('out')}</a>${saveButton(child)}</span>`;
+      return `<span><a ${guideLink(child)}>${esc(title)}${stamps(child,true)}${svg('out')}</a>${saveButton(child)}</span>`;
     }).join('');
     return `<div class="study-tile${links?' with-tools':''}">${item(g,g.no)}${links?'<div class="study-tools">'+links+'</div>':''}</div>`;
   };
   return `<nav class="jump study-jump" aria-label="뉴비 가이드 주제">${study.map((s,i)=>
-    `<button type="button" data-jump="part-${i}"${i?'':' aria-current="location"'}>${esc(s.title)}</button>`).join('')}</nav>`+
+    `<button type="button" data-jump="part-${i}"${i?'':' aria-current="location"'}>${esc(s.key==='spells'?'카드 강화':s.title)}</button>`).join('')}</nav>`+
     study.map((s,i)=>`<section class="study-part shade-${i%5}" id="part-${i}" tabindex="-1">
       <h3>${esc(s.title)} <small>${s.ids.length}개</small></h3>
       <div class="study-grid">${s.ids.map(tile).join('')}</div></section>`).join('')+
     `<div class="legacy-note"><a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
-    group('갤러리 원문',item(byId.get('beginner')),1);
+    (byId.has('beginner')?group('갤러리 원문',item(byId.get('beginner')),1):'');
 }
 function beginner(){
   if(mobile?.matches)return mobileStudy();
@@ -408,9 +435,9 @@ function beginner(){
     `<div class="legacy-note">관련 도구는 각 공략 아래에서 열 수 있어요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
     study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no,true)+guides.filter(g=>g.parent===id).map(g=>item(g,0,true)).join('')).join(''),i)}</div>`).join('')+
-    group('갤러리 원문',item(byId.get('beginner')),1);
+    (byId.has('beginner')?group('갤러리 원문',item(byId.get('beginner')),1):'');
 }
-const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
+const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],sourceKind(g),...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
   g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
 const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
 for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(link));
@@ -430,12 +457,15 @@ function matchParts(text){
 }
 function results(text){
   const q = clean(text);
+  const cardQuestion=/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
   const found = guides.filter(g=>tokens.length&&tokens.every(t=>terms.get(g.id).includes(t)));
+  const card=byId.get('card-level');
+  if(cardQuestion&&card&&!found.includes(card))found.push(card);
   const parts=matchParts(text);
   const shown=new Set(parts.map(g=>g.parent));
   found.push(...parts);
-  const score=g=>clean(g.title)===q?0:clean(g.title).startsWith(q)?1:clean(g.title).includes(q)?2:clean(g.tags).includes(q)?3:4;
+  const score=g=>cardQuestion&&g===card?-1:clean(g.title)===q?0:clean(g.title).startsWith(q)?1:clean(g.title).includes(q)?2:clean(g.tags).includes(q)?3:4;
   found.sort((a,b)=>score(a)-score(b));
   const channels=official.filter(c=>q&&clean(c.title+' '+c.icon).includes(q));
   const total=found.length+channels.length;
@@ -470,9 +500,14 @@ function all(topic,audience=''){
   if(!build&&!Object.hasOwn(topics,topic))topic='';
   if(!audiences.has(audience))audience='';
   const covers=guideCovers(topic,audience);
-  if(!topic&&!audience)return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers;
+  if(!topic&&!audience){
+    const jumps=[['cards','카드 강화','star'],['external','외부 자료','out']].filter(([id])=>guides.some(g=>hasTopic(g,id)));
+    return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers+
+      `<nav class="guide-jumps" aria-label="바로 찾기">${jumps.map(([id,name,icon])=>`<a href="#topic/${id}">${svg(icon)}${name}${svg('next')}</a>`).join('')}</nav>`;
+  }
   const pool=forAudience(audience);
   const list=pool.filter(g=>hasTopic(g,topic));
+  if(topic==='cards')list.sort((a,b)=>Number(b.id==='card-level')-Number(a.id==='card-level'));
   const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
@@ -481,9 +516,12 @@ function all(topic,audience=''){
   const topicNav=`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
     `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
   ).join('')}</nav>`;
-  const rows=list.length?list.map(g=>item(g,0,!audience)).join(''):
+  const rows=topic==='external'&&list.length?
+    [...new Set(list.map(sourceKind))].map((kind,i)=>group(kind,list.filter(g=>sourceKind(g)===kind).map(g=>item(g,0,!audience)).join(''),i)).join(''):
+    list.length?list.map(g=>item(g,0,!audience)).join(''):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
-  return covers+`<section class="guide-list">${top}${topicNav}${rows}</section>`;
+  const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 운영하는 자료예요. 이용 전에 해당 사이트의 갱신일을 확인하세요.</p>':'';
+  return covers+`<section class="guide-list">${top}${topicNav}${note}${rows}</section>`;
 }
 function bookmarkPage(){
   return heading('책갈피',saved.size,'mark')+

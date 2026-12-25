@@ -137,7 +137,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.starter').tap();
   await returned.locator('.study-jump').waitFor();
   assert.equal(await returned.locator('.study-jump button').count(),8);
-  assert.equal(await returned.locator('.study-tile').count(),21);
+  assert.equal(await returned.locator('.study-tile').count(),22);
   assert.equal(await returned.locator('.study-tile .number').count(),14);
   assert.equal(await returned.locator('.study-tile .paired-guide').count(),1);
   const firstCard=await rect('#part-0 .study-tile:first-child'),second=await rect('#part-0 .study-tile:nth-child(2)');
@@ -148,6 +148,10 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.home-feed').waitFor();
   assert.equal(returned.url(),home);
   await returned.locator('#mobile-search').tap();
+  await returned.locator('#query').fill('카드 뭐 업글하는지');
+  const card=returned.locator('#content .result a[data-guide]').first();
+  assert.equal(await card.getAttribute('data-guide'),'card-level');
+  assert.match(await card.locator('.mark-caution').innerText(),/주의.*2026\.10\.11/);
   await returned.locator('#query').fill('리세');
   await returned.locator('.result').first().waitFor();
   await returned.locator('#mobile-search').tap();

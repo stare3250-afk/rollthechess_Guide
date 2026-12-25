@@ -1,6 +1,7 @@
 'use strict';
 // All placements of the same shortcut use the anchor's native new-tab action.
 const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),...catalog.guides.filter(g=>g.inline).map(g=>g.parent),'pc-arca']);
+const phoneStamps=(g,small=false)=>window.guideStamps?.(g,small)||'';
 function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
   if(externalGuides.has(g.id))return '';
   const url=new URL(g.url);
@@ -177,7 +178,7 @@ function startPhone(){
     animate(false,()=>{dialog.close();release();});
   }
   function links(rows){
-    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
+    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}${phoneStamps(g,true)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
   }
   function homeScreen(){
     title.textContent='서마터펀';
@@ -198,7 +199,7 @@ function startPhone(){
     const rows=phoneRelated(g);
     const isVideo=g.url.startsWith('https://www.youtube.com/');
     return `<section class="phone-note">
-      ${picture}<h3>${esc(g.title)}</h3><p>${esc(g.summary)}</p>
+      ${picture}<h3>${esc(g.title)}</h3>${phoneStamps(g)}<p>${esc(g.summary)}</p>
       ${isVideo?`<a class="phone-video" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
       <h4>${set?set.label:g.id==='beginner'?'기존 목차':'함께 볼 공략'}</h4>
       ${set?`<input type="search" placeholder="${set.placeholder}" aria-label="${set.placeholder}" maxlength="50">`:''}

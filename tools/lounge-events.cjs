@@ -29,13 +29,15 @@ function parseEvent(post,article,calendar){
   if(!title||title.length>90)return;
   return {id:post.id,title,pick,start,end};
 }
-async function collectEvents(page,{boardRows,readArticle,posted,calendar,tidy},ms=Date.now()){
+async function collectEvents(page,{boardRows,readArticle,posted,calendar,tidy},ms=Date.now(),prior={}){
   const now=new Date(ms+9*3600000).toISOString().slice(0,16);
   const entries=new Map();
   try{
     const result=await page.request.get(previous,{timeout:6500});
     if(result.ok()){
-      for(const row of (await result.json()).events||[]){
+      const saved=await result.json();
+      if(Array.isArray(saved.links))prior.links=saved.links;
+      for(const row of saved.events||[]){
         if(/^\d{1,12}$/.test(row?.id)&&row.end>=now)entries.set(row.id,row);
       }
     }

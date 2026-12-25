@@ -154,7 +154,16 @@ async function main(file){
     // A missing event board must not block the patch and developer note feed.
     const {collectEvents}=require('./lounge-events.cjs');
     page.setDefaultTimeout(8500);
-    data.events=await collectEvents(page,{boardRows,readArticle,posted,calendar,tidy});
+    const prior={};
+    data.events=await collectEvents(page,{boardRows,readArticle,posted,calendar,tidy},Date.now(),prior);
+    try{
+      const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../catalog.js'),'utf8');
+      data.links=await require('./lounge-links.cjs').audit(require('./catalog.cjs').parse(source),prior.links);
+      console.log('외부 주소',data.links.length,'응답 확인',data.links.filter(r=>r.state==='ok').length);
+    }catch(e){
+      console.warn('링크 검사 보류',e.message);
+      if(prior.links)data.links=prior.links;
+    }
     console.log('일정',data.events.length+'개');
     writeFileSync(file,JSON.stringify(data,null,2)+'\n');
   }finally{await browser.close();}

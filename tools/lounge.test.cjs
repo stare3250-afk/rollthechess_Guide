@@ -75,3 +75,30 @@ test('라운지 상태와 분류는 떼고 제목 속 사도 이명과 테마는
   assert.equal(parse('진행 중[커뮤니티] [연말] 로네(시장)에게 연하장 보내기 (~12월 31일)'),'[연말] 로네(시장)에게 연하장 보내기');
   assert.equal(parse('[업데이트] 예술의 쩐당 「에피카의 인형극장」 오픈 안내'),'예술의 쩐당 「에피카의 인형극장」 오픈');
 });
+
+const {audit,targets,probe}=require('./lounge-links.cjs');
+test('외부 링크 일별 점검, 오류 누적·회복, 동영상 중복·숨김 제외',async()=>{
+  const catalog={guides:[{id:'a',url:'https://lsbim.github.io/foods/'},
+    {id:'b',url:'https://gall.dcinside.com/rollthechess/1'},{id:'c',url:'https://arca.live/a'}],
+    statuses:{c:'stop'},official:[],chapters:[],letters:[1,2].map(n=>({id:'letter-'+n,url:'https://www.youtube.com/watch?v=abc&t='+n+'s'}))};
+  assert.equal(targets(catalog).length,2);
+  catalog.statuses.treasure='stop';
+  let count=0,status=404;
+  const get=async()=>{count++;return {status}};
+  const first=await audit(catalog,[],now,get);
+  assert.equal(first[0].failures,1);
+  assert.deepEqual(await audit(catalog,first,now+3000,get),first);
+  assert.equal(count,1);
+  const second=await audit(catalog,first,now+86400000,get);
+  assert.equal(second[0].failures,2);
+  status=200;
+  const ok=await audit(catalog,second,now+2*86400000,get);
+  assert.equal(ok[0].failures,0);
+  assert.ok(ok[0].lastOk);
+  status=403;
+  assert.equal((await probe(ok[0].url,get)).state,'blocked');
+  assert.equal((await probe('https://localhost/',get)).state,'manual');
+  const jump=async()=>({status:302,headers:{get:()=>'https://example.org/'}});
+  assert.equal((await probe(ok[0].url,jump)).state,'manual');
+  assert.equal(count,4);
+});

@@ -740,6 +740,38 @@ function stopTurn(){
   // Cancelling a press (e.g. on resize) must still let the new hash render.
   coverPress?.animation.cancel();
 }
+// The phone has a fixed bottom bar and a different cover on each route.
+// Capture only the viewport instead of copying a long guide and its sticky UI.
+const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+function mobileLeaf(back){
+  tween(content,[
+    {transformOrigin:'left 30vh',transform:'perspective(500vw) rotateY('+(back?-60:34)+'deg)',opacity:.25},
+    {transformOrigin:'left 30vh',transform:'perspective(500vw) rotateY(0deg)',opacity:1}
+  ],315);
+}
+function mobileTurn(mode,paint){
+  const root=document.documentElement,target=page;
+  const fallback=()=>{paint();mobileLeaf(mode==='backward');};
+  if(typeof document.startViewTransition!=='function')return fallback();
+  root.dataset.pageTurn=mode;
+  let turn;
+  try{
+    // An intervening search or tap may already have rendered a newer route.
+    turn=document.startViewTransition(()=>{if(page===target)paint();});
+  }catch{
+    delete root.dataset.pageTurn;
+    return fallback();
+  }
+  const finish=()=>{
+    if(cancelTurn!==cancel)return;
+    cancelTurn=null;
+    delete root.dataset.pageTurn;
+  };
+  const cancel=()=>{turn.skipTransition();finish();};
+  cancelTurn=cancel;
+  turn.ready.catch(()=>{}); // An interrupted snapshot is expected on resize.
+  turn.finished.then(finish,finish);
+}
 function curlFrames(width,height,reverse){
   const fold=[],face=[],back=[],light=[],shadow=[];
   // Both sides share one tilted clipping frame. Counter-rotate the front
@@ -818,7 +850,10 @@ motionButton.addEventListener('click',()=>{
   const choice=motionEnabled?'off':'on';
   applyMotion(choice);
   const savedHere=saveMotion(choice);
-  if(canMove())turnPage(paperCopy(),false);
+  if(canMove()){
+    if(!mobile?.matches)turnPage(paperCopy(),false);
+    else if(!reducedMotion?.matches)mobileLeaf(false);
+  }
   notify((savedHere?'이 브라우저에서 ':'이 탭에서 ')+(motionEnabled?'애니메이션을 켰어요.':'애니메이션을 껐어요.'));
 });
 function pulse(el,frames,duration=275){
@@ -964,7 +999,7 @@ function directoryState(){
   const list=content.querySelector('.guide-list');
   const photos=new Map();
   const notes=new Map();
-  const boundary=tabs.getBoundingClientRect().bottom;
+  const boundary=mobile?.matches?0:tabs.getBoundingClientRect().bottom;
   for(const tile of shelf.querySelectorAll('[data-cover]')){
     const box=tile.querySelector('.cover-photo').getBoundingClientRect();
     if(box.width&&box.bottom>boundary&&box.top<window.innerHeight)photos.set(tile.dataset.cover,box);
@@ -1321,7 +1356,14 @@ function render(animate=true,resetScroll=false){
   coverPress=null;
   const text=query.value.trim();
   const initial=page===null;
-  const mode=motionFor(route,topic+'/'+audience,text,animate&&!mobile?.matches);
+  const mode=motionFor(route,topic+'/'+audience,text,animate&&!(mobile?.matches&&reducedMotion?.matches));
+  const view={route,topic,audience,text,initial,oldCards,resetScroll};
+  if(mobile?.matches&&(mode==='forward'||mode==='backward')){
+    return mobileTurn(mode,()=>drawView(view,null));
+  }
+  drawView(view,mode);
+}
+function drawView({route,topic,audience,text,initial,oldCards,resetScroll},mode){
   document.documentElement.dataset.view=page.name;
   if(mobile?.matches&&page.name==='begin')$('#mobile-title small').textContent=studyIds.length+'개';
   const origin=mode==='filter'?directoryState():null;

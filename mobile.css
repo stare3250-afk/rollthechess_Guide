@@ -62,6 +62,33 @@ footer{border-top:1px solid #eee9e0;padding:16px 0;font-size:.78rem}
   html[data-motion=on] #tabs a[aria-current] .icon{animation:tab-press .24s ease-out}
 }
 @keyframes tab-press{0%{transform:translateY(2px) scale(.88)}65%{transform:translateY(-1px) scale(1.04)}}
+/* Keep the tabs accessible while the page pivots at the notebook rings. */
+html[data-page-turn] #tabs{view-transition-name:guide-tabs}
+html[data-page-turn]::view-transition{pointer-events:none}
+html[data-page-turn]::view-transition-group(guide-tabs){z-index:2;animation:none}
+html[data-page-turn]::view-transition-old(guide-tabs){display:none}
+html[data-page-turn]::view-transition-new(guide-tabs){animation:none;mix-blend-mode:normal}
+html[data-page-turn]::view-transition-group(root){animation:none}
+html[data-page-turn]::view-transition-old(root),
+html[data-page-turn]::view-transition-new(root){
+  mix-blend-mode:normal;transform-origin:0 50%;backface-visibility:hidden;
+  animation:leaf-under 360ms ease-out both
+}
+html[data-page-turn=forward]::view-transition-old(root),
+html[data-page-turn=backward]::view-transition-new(root){
+  z-index:1;animation:leaf-turn 360ms cubic-bezier(.4,.02,.43,1) both
+}
+html[data-page-turn=backward]::view-transition-old(root),
+html[data-page-turn=backward]::view-transition-new(root){animation-direction:reverse}
+@keyframes leaf-turn{
+  0%{transform:perspective(600vw) rotateY(0deg);box-shadow:0 0 0 #60473200}
+  48%{transform:perspective(600vw) rotateY(-53deg) skewY(-1.5deg);box-shadow:14px 0 26px #54391666}
+  100%{transform:perspective(600vw) rotateY(-90deg);box-shadow:0 0 0 #60473200}
+}
+@keyframes leaf-under{
+  from{transform:translateX(2%);filter:brightness(.84)}
+  to{transform:none;filter:brightness(1)}
+}
 #tabs:has(#back-top:not([hidden])){grid-template-columns:.86fr 1fr 1fr 1.25fr 54px}
 #back-top:not([hidden]){
   display:grid;place-items:center;position:relative;place-self:center;width:44px;height:44px;
@@ -168,6 +195,27 @@ html[data-view=home]{
   background:linear-gradient(150deg,#a5e8f8,#8ad7f9 41%,#d0effb 93%)
 }
 .lobby[data-art=chloe]{background:linear-gradient(150deg,#ffefd2,#ffc1ab 52%,#fbaeaf)}
+/* Only the incoming announcement moves. Keep the logo and controls in place. */
+@media(prefers-reduced-motion:no-preference){
+  html[data-motion=on] .lobby[data-slide]{--slide:1}
+  html[data-motion=on] .lobby[data-slide=prev]{--slide:-1}
+  .lobby[data-slide=prev]:is([data-mode=group],[data-mode=double]) .lobby-art{--distance:16px}
+  html[data-motion=on] .lobby[data-slide]::after{
+    content:"";position:absolute;inset:0 0 24px;pointer-events:none;z-index:-1;
+    background:var(--past-scene,transparent);animation:pickup-scene .29s ease-out forwards
+  }
+  html[data-motion=on] .lobby[data-slide] .lobby-art{
+    animation:pickup-enter .34s cubic-bezier(.18,.78,.25,1) backwards
+  }
+  html[data-motion=on] .lobby[data-slide] .lobby-deadline{
+    --distance:13px;animation:pickup-enter .26s .03s ease-out backwards
+  }
+}
+@keyframes pickup-enter{
+  from{translate:calc(var(--slide) * var(--distance,40px)) 0;opacity:0}
+  to{translate:0 0;opacity:1}
+}
+@keyframes pickup-scene{to{opacity:0}}
 .lobby-sky{position:absolute;inset:0;z-index:-2;background:radial-gradient(circle at 5% 63%,#fff5c9b3 0%,transparent 52%),radial-gradient(circle at 79% 37%,#fffdfca3 1%,transparent 35%)}
 .lobby-sky:before,.lobby-sky:after{position:absolute;content:'';bottom:20px;background:#fffef1;left:-4%;height:23%;width:118%;border-radius:50% 50% 0 0}
 .lobby-sky:before{background:#c4e17b;transform:rotate(-6deg);bottom:4px;box-shadow:0 -6px #ffffe8}

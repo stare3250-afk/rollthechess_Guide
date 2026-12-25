@@ -147,6 +147,11 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
 
   // Test the same pickup art, date cutoff and source links that the mobile home uses.
   await returned.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
+  await returned.emulateMedia({reducedMotion:'no-preference'});
+  await returned.evaluate(()=>{
+    window.motionLog=[];
+    document.addEventListener('animationstart',e=>window.motionLog.push(e.animationName));
+  });
   await returned.evaluate(()=>window.guideAgenda.update([]));
   // Recently saved links take precedence. Keep three unique cards at every step.
   const ids=()=>returned.locator('.pin .ribbon').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
@@ -163,6 +168,11 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   }
   await returned.locator('#tabs a[href="#saved"]').tap();
   await returned.locator('.history-settings').waitFor();
+  if(await returned.evaluate(()=>!!document.startViewTransition)){
+    await returned.waitForFunction(()=>window.motionLog.includes('leaf-turn'));
+    await returned.waitForFunction(()=>!document.documentElement.dataset.pageTurn);
+  }
+  assert.ok(await returned.locator('#tabs').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
   assert.deepEqual(await returned.locator('#content .save').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),savedFirst);
   assert.ok(await returned.locator('.history-settings').evaluate(el=>el.previousElementSibling.matches('.result')));
   await returned.locator('#tabs a[href="#home"]').tap();
@@ -218,6 +228,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await returned.locator('.lobby-options button').count(),2);
   assert.match(await returned.locator('.lobby-page').innerText(),/1\s*\/\s*2/);
   await returned.locator('.lobby-art').tap();
+  await returned.waitForFunction(()=>window.motionLog.includes('pickup-enter')&&window.motionLog.includes('pickup-scene'));
+  assert.equal(await returned.locator('.butter-stage canvas').count(),0);
   await scene(returned.locator('.lobby'),'요정','fairy.jpg');
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에\s*외 4명/);
   assert.deepEqual(await portraits(),['sparrow','barong','miro','rone-mayor','chloe']);
@@ -283,6 +295,15 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   for(const pressed of ['true','false']){
     assert.equal(await returned.locator('#motion').getAttribute('aria-pressed'),pressed);
     await returned.locator('#motion').tap();
+    if(pressed==='true'){
+      await returned.evaluate(()=>window.motionLog.length=0);
+      await returned.locator('#tabs a[href="#home"]').tap();
+      await returned.locator('.lobby-page').tap();
+      assert.equal(await returned.locator('.lobby[data-slide]').count(),0);
+      await returned.locator('#tabs a[href="#all"]').tap();
+      await returned.locator('.guide-covers').waitFor();
+      assert.deepEqual(await returned.evaluate(()=>window.motionLog),[]);
+    }
   }
   await returned.locator('#tabs a[href="#home"]').tap();
 

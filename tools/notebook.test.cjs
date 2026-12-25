@@ -79,6 +79,22 @@ assert.deepEqual(artIds(front),['beginner',...run('catalog.suggestions')]);
 assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>/);
 assert.equal(run('illustration({id:"no-image"})'),'');
 const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
+const cardIds=html=>Array.from(html.matchAll(/class="save" type="button" data-id="([a-z0-9-]+)"/g),m=>m[1]);
+for(const view of ['beginner()','all("start","newbie")','all("hero")','all("tools")','results("사도 추천")','results("스킬표")','results("손리세 추천표")']){
+  const html=run(view);
+  assert.deepEqual(cardIds(html).filter(id=>['pick','recommend'].includes(id)),['pick']);
+  assert.deepEqual(linked(html).filter(id=>['pick','recommend'].includes(id)),['recommend','pick']);
+  assert.equal((html.match(/class="result paired-guide"/g)||[]).length,1);
+}
+assert.match(run('beginner()'),/pick\.webp[^>]*><span class="number">03<\/span>/);
+db.set(run('key'),'["pick","tasks","recommend"]');
+db.set(run('historyKey'),'["recommend","pick","tasks"]');
+run('readSaved();readHistory()');
+assert.deepEqual(cardIds(run('bookmarkPage()')),['pick','tasks']);
+assert.deepEqual(list(),['recommend','tasks']);
+click('pick');assert.deepEqual(list(),['pick','tasks']);
+click('recommend');assert.deepEqual(list(),['recommend','tasks']);
+db.clear();run('readSaved();readHistory()');
 const shortcuts=run('quickLinks()');
 assert.deepEqual(linked(shortcuts),Array.from(run('catalog.shortcuts.map(([id])=>id)')));
 for(const [,id,body] of shortcuts.matchAll(/<a data-guide="([a-z-]+)"([^>]*>[\s\S]*?)<\/a>/g)){
@@ -123,23 +139,23 @@ assert.ok(linked(run('pinShelf()')).includes(partId));
 run('saved.clear()');
 const everyone=Array.from(run('guides.map(g=>g.id)'));
 const groups=['newbie','advanced','common'];
-const partitions=groups.map(k=>linked(run('all("","'+k+'")')));
+const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
 assert.deepEqual(groups.flatMap(k=>artIds(run('all("","'+k+'")'))).sort(),artGuides.sort());
 assert.ok(partitions[0].includes('spell')&&!partitions[0].includes('frontier'));
 assert.ok(partitions[1].includes('frontier')&&partitions[1].includes('abyss'));
 assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));
 for(const id of groups){
-  const pool=linked(run('all("","'+id+'")'));
+  const pool=cardIds(run('all("","'+id+'")'));
   const selected=run('all("","'+id+'")');
   assert.ok(selected.includes('data-cover="'+id+'" href="#all"'));
   assert.ok(selected.includes('class="guide-covers compact"'));
   assert.equal((selected.match(/aria-current="page"/g)||[]).length,2);
   assert.ok(!front.includes('href="#all/'+id+'"'));
   for(const topic of run('Object.keys(topics).concat("build")')){
-    const topicIds=linked(run('all("'+topic+'")'));
+    const topicIds=cardIds(run('all("'+topic+'")'));
     const view=run('all("'+topic+'","'+id+'")');
-    assert.deepEqual(linked(view),topicIds.filter(t=>pool.includes(t)));
+    assert.deepEqual(cardIds(view),topicIds.filter(t=>pool.includes(t)));
     assert.ok(view.includes('href="#all/'+id+'"'));
   }
 }

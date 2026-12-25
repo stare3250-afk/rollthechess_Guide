@@ -3,11 +3,15 @@
 const appQuery=document.currentScript ? new URL(document.currentScript.src).search : '';
 const $ = sel => document.querySelector(sel);
 const content = $('#content'), query = $('#query'), tabs = $('#tabs');
-const {topics,sections,indexGroups,guides,official}=catalog;
+const {topics,sections,indexGroups,official}=catalog;
+// The two tabs of one guide keep separate destinations but share one list entry.
+const guides=catalog.guides.filter(g=>!g.inline);
+const byId=new Map(catalog.guides.map(g=>[g.id,g]));
+const inlineLinks=new Map(catalog.guides.filter(g=>g.inline).map(g=>[g.parent,g]));
+const guideId=id=>byId.get(id)?.inline?byId.get(id).parent:id;
 const study=Object.entries(sections).map(([key,title])=>({
   title, ids:guides.filter(g=>g.section===key).map(g=>g.id)
 })).filter(s=>s.ids.length);
-const byId = new Map(guides.map(g => [g.id,g]));
 // Only guide entries belong to the category counts. A saved episode
 // or letter still has its own stable ID, history entry and destination.
 const collections=new Map([
@@ -50,8 +54,8 @@ function readSaved(){
     if (Array.isArray(values)) {
       saved.clear();
       heldSaved.clear();
-      for(const id of values){
-        if(byId.has(id))saved.add(id);
+      for(const id of values.map(guideId)){
+        if(byId.has(id)){saved.delete(id);saved.add(id);}
         else if(heldIds.has(id))heldSaved.add(id);
       }
     }
@@ -82,7 +86,11 @@ function readHistory(){
   try{
     recording=localStorage.getItem(preferenceKey)!=='off';
     const ids=JSON.parse(localStorage.getItem(historyKey)||'[]');
-    recent=Array.isArray(ids)?[...new Set(ids)].filter(id=>byId.has(id)).slice(0,previewLimit):[];
+    recent=[];
+    if(Array.isArray(ids))for(const id of ids){
+      if(byId.has(id)&&!recent.some(other=>guideId(other)===guideId(id)))recent.push(id);
+      if(recent.length===previewLimit)break;
+    }
   }catch{ /* Storage can be disabled. Keep using this tab's copy. */ }
 }
 readHistory();
@@ -97,7 +105,7 @@ function recordVisit(e){
   if(!recording||e.defaultPrevented||(e.type==='auxclick'&&e.button!==1))return;
   const id=e.target.closest('a[data-guide]')?.dataset.guide;
   if(!byId.has(id)||recent[0]===id)return;
-  recent=[id,...recent.filter(other=>other!==id)].slice(0,previewLimit);
+  recent=[id,...recent.filter(other=>guideId(other)!==guideId(id))].slice(0,previewLimit);
   try{localStorage.setItem(historyKey,JSON.stringify(recent));}catch{}
   // Let the link finish its native click before reordering any visible rows.
   setTimeout(refreshHistory,0);
@@ -354,6 +362,16 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
   const art=illustration(g);
   const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplement(g);
+  const alternative=inlineLinks.get(g.id);
+  if(alternative)return `<div class="result paired-guide">
+    ${thumb}<div class="paired-body">
+      <strong>${badge}${esc(g.title)}</strong>
+      <div class="paired-actions">
+        <a ${guideLink(alternative)}>${esc(alternative.inline[0])}${svg('out')}</a>
+        <a ${guideLink(g)}>${esc(alternative.inline[1])}${svg('out')}</a>
+      </div>
+    </div>${saveButton(g)}
+  </div>`;
   return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
       <small>${badge}${esc(g.summary)}</small></div>${svg('out')}</a>
@@ -373,6 +391,7 @@ function beginner(){
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
   g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
 const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
+for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(link));
 // Broad topic searches return the index. Only specific names/goals also
 // return individual letters or chapters, without duplicating the panel.
 function matchParts(text){

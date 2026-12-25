@@ -72,7 +72,14 @@ function validate(data){
     }
     if('checked' in g)requireThat(/^\d{4}-\d{2}-\d{2}$/.test(g.checked)&&
       new Date(g.checked).toISOString().slice(0,10)===g.checked,'확인일 오류 '+g.id);
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX','audience','parent','reviewNote'].includes(k),'알 수 없는 항목 '+k);
+    if('inline' in g){
+      const parent=guides.find(p=>p.id===g.parent);
+      requireThat(Array.isArray(g.inline)&&g.inline.length===2&&g.inline.every(validText)&&
+        parent&&!parent.parent&&parent.audience===g.audience&&parent.topics.join()===g.topics.join()&&
+        guides.filter(x=>x.inline&&x.parent===g.parent).length===1&&
+        data.shortcuts.some(([id])=>id===g.id),'통합 바로가기 확인 '+g.id);
+    }
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX','audience','parent','reviewNote','inline'].includes(k),'알 수 없는 항목 '+k);
   }
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);
@@ -153,10 +160,11 @@ function main([cmd='check',arg]){
     compare(parse(prev),data);
     console.log('기준본 대비 누락·주소·번호 변경 없음');
   }
-  console.log('공략 '+data.guides.length+'개 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
+  const cards=data.guides.filter(g=>!g.inline);
+  console.log('공략 '+cards.length+'개 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
   console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건');
-  console.log(data.indexGroups.map(a=>a.label+' '+data.guides.filter(g=>g.audience===a.id).length).join(' | '));
-  console.log(Object.entries(data.topics).map(([k,v])=>v+' '+data.guides.filter(g=>g.topics.includes(k)).length).join(' | '));
+  console.log(data.indexGroups.map(a=>a.label+' '+cards.filter(g=>g.audience===a.id).length).join(' | '));
+  console.log(Object.entries(data.topics).map(([k,v])=>v+' '+cards.filter(g=>g.topics.includes(k)).length).join(' | '));
   if(cmd==='check'||cmd==='add')return;
   requireThat(!arg||data.indexGroups.some(a=>a.id===arg),'대상은 newbie, advanced, common 중 하나로 지정하세요.');
   if(cmd==='held'){

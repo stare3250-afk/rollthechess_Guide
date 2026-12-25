@@ -1,6 +1,6 @@
 'use strict';
 // All placements of the same shortcut use the anchor's native new-tab action.
-const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),'pc-arca']);
+const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),...catalog.guides.filter(g=>g.inline).map(g=>g.parent),'pc-arca']);
 function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
   if(externalGuides.has(g.id))return '';
   const url=new URL(g.url);
@@ -13,7 +13,6 @@ function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.u
       :'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no='+no+'#container';
   }
   if(g.id==='food')return g.url.replace('/edit?','/preview?');
-  if(g.id==='pick')return g.url;
   // Video links retain the author's timestamp and open only on explicit request.
   return '';
 }
@@ -185,8 +184,8 @@ function startPhone(){
     actions.hidden=true;
     source.removeAttribute('href');
     fit(false);
-    const pinned=catalog.shortcuts.map(([id])=>id);
-    const history=recording?recent.filter(id=>!pinned.includes(id)):[];
+    const pinned=catalog.shortcuts.map(([id])=>guideId(id));
+    const history=recording?recent.filter(id=>!pinned.includes(guideId(id))):[];
     screen.innerHTML=`<section class="dialer"><time>${phoneClock()}</time><h3>바로가기</h3>
       ${links(catalog.shortcuts.map(([id,label])=>({...byId.get(id),title:label})))}
       <button class="phone-pref" data-phone="auto" type="button" role="switch" aria-checked="${auto}">공략을 폰에서 열기<span></span></button>

@@ -25,7 +25,8 @@ const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{.
   localStorage:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)},setInterval(){},pulse(){},canMove:()=>false,
   svg:()=>'',illustration:()=>'',shortcutIcon:()=>'',guideLink:g=>'data-guide="'+g.id+'"',ext:()=>'',esc:s=>s,clean:s=>s.trim(),recordVisit(){},
   unmodified:e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey,studyIds:[],recording:true,recent:[],
-  catalog:data,guides:data.guides,byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
+  catalog:data,guides:data.guides.filter(g=>!g.inline),guideId:id=>id==='recommend'?'pick':id,
+  byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
 const mobile=ctx.window,stack=[{guideRelease:'known'}];
 let pos=0;
@@ -66,7 +67,7 @@ assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(scree
 button('mode');assert.match(screen.child.src,/2859655$/);
 button('close');assert.ok(click('food'));assert.match(screen.child.src,/\/preview\?gid=1717213993/);
 button('close');
-for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca']){
+for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca','pick']){
   assert.equal(ctx.phoneFrame(ctx.byId.get(id)),'');
   assert.equal(click(id),false);
   assert.equal(click(id,{directory:true}),false);

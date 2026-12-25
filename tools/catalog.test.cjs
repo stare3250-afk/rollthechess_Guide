@@ -49,6 +49,8 @@ for(const mutate of [
   a=>a.indexGroups[0].cover='missing',a=>a.indexGroups[0].cover=a.indexGroups[1].cover,
   a=>a.indexGroups[2].rows[0][2]='#topic/money/common',a=>a.indexGroups[0].rows[0][2]='abyss',
   a=>a.shortcuts[0][0]='missing',a=>a.letters[0].id=a.guides[0].id,
+  a=>a.guides.find(g=>g.inline).inline=['리세 추천'],
+  a=>a.guides.find(g=>g.inline).parent='macro',
   a=>a.chapters[0].url=a.letters[0].url,a=>a.guides.find(g=>g.parent).parent='missing',
   a=>a.guides.reverse(),a=>a.guides[0].no=13,
   a=>a.suggestions[0]='missing',a=>a.suggestions[0]=a.suggestions[1],a=>a.indexGroups[0].caption=''

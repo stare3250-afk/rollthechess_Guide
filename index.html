@@ -10,9 +10,9 @@
   <meta property="og:description" content="뉴비 가이드부터 볼갤 유틸까지, 필요한 공략을 찾아 책갈피에 담아 보세요.">
   <meta property="og:image" content="https://stare3250-afk.github.io/rollthechess_Guide/art/cover.webp">
   <link rel="icon" href="./book.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=32">
+  <link rel="stylesheet" href="./styles.css?v=33">
   <link rel="stylesheet" href="./reader.css?v=9">
-  <link rel="stylesheet" href="./mobile.css?v=9" media="(max-width:700px)">
+  <link rel="stylesheet" href="./mobile.css?v=10" media="(max-width:700px)">
   <script type="application/json" id="lounge-seed">
 {
   "patch": {
@@ -41,9 +41,9 @@
   <link rel="stylesheet" href="./agenda.css?v=5">
   <script defer src="./catalog.js?v=18"></script>
   <script defer src="./pickup-races.js?v=1"></script>
-  <script defer src="./agenda.js?v=6"></script>
-  <script defer src="./app.js?v=33"></script>
-  <script defer src="./quick-book.js?v=3"></script>
+  <script defer src="./agenda.js?v=7"></script>
+  <script defer src="./app.js?v=34"></script>
+  <script defer src="./quick-book.js?v=4"></script>
   <script defer src="./reader.js?v=10"></script>
   <script defer src="./butter.js?v=4"></script>
 </head>
@@ -112,6 +112,10 @@
           <a href="#all"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>전체 공략</a>
           <a href="#saved"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg>책갈피<span id="count" class="tab-count" hidden></span></a>
           <a href="#official"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>공식 사이트</a>
+          <button id="back-top" type="button" aria-label="맨 위로" hidden>
+            <img src="./art/shortcuts/recommend.webp" alt="" width="34" height="34">
+            <svg class="icon" aria-hidden="true"><use href="#i-next"/></svg>
+          </button>
           <i class="tab-ink" aria-hidden="true"></i>
         </nav>
         <section id="content" aria-label="공략 탐색" tabindex="-1">

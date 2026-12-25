@@ -1,9 +1,20 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
-const {extract,encode,images,records,safe}=require('./dc-book.cjs');
+const {extract,encode,images,records,safe,revisionDay}=require('./dc-book.cjs');
 const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
 const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
+test('갱신일은 원문 제목·본문·그림이 달라진 한국 날짜만 기록',()=>{
+  const now=Date.parse('2026-12-24T15:01:00Z');
+  const old={title:'기초',blocks:[{line:'공략'},{file:'a.webp',key:'1'}],revised:'2026-12-21'};
+  assert.equal(revisionDay(null,old,now),undefined);
+  const check={...old,checked:'2026-12-25',blocks:[{line:'공략'},{file:'a.webp',key:'2',width:240}]};
+  assert.equal(revisionDay(old,check,now),'2026-12-21');
+  for(const edit of [{title:'심화'},{blocks:[{line:'변경'},{file:'a.webp'}]},
+    {blocks:[{line:'공략'},{file:'b.webp'}]}]){
+    assert.equal(revisionDay(old,{...check,...edit},now),'2026-12-25');
+  }
+});
 test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번호 적용',()=>{
   const all=records(cat,[]);
   const list=[...cat.guides,...cat.chapters,...cat.letters];

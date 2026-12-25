@@ -131,12 +131,61 @@ function recordVisit(e){
 content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
 const guideLink=g=>`data-guide="${g.id}" ${ext(g.url)}`;
+// Show the publisher, including the account for independently run GitHub Pages.
+const publishers={
+  'mediate1082.github.io':['mediate1082','recommend.webp'],
+  'lsbim.github.io':['트릭컬 연회장','food.webp'],
+  'ember5521.github.io':['ember5521','story-map.png'],
+  'hn01182-hue.github.io':['hn01182-hue','package.webp'],
+  'docs.google.com':['구글 시트','note'],
+  'arca.live':['아카라이브','globe'],
+  'www.youtube.com':['YouTube','youtube'],
+  'youtube.com':['YouTube','youtube']
+};
+function publisherInfo(g){
+  const host=g.url.split('/')[2];
+  const [publisher,icon]=publishers[host]||[host,'globe'];
+  const art=icon.includes('.')?`<img src="./art/shortcuts/${icon}" width="16" height="16" alt="">`:svg(icon);
+  return {host,publisher,art};
+}
+function sourceStamp(g,kind,compact){
+  const {host,publisher,art}=publisherInfo(g);
+  return `<span class="stamp offsite" title="${esc(host)}">${art}${compact?'':kind+' · '}${esc(publisher)}</span>`;
+}
+// A refresh of the reader cache alone does not mean an article changed.
+const revisions=new Map();
+function recentRevision(date,now=Date.now()){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
+  const start=Date.parse(date);
+  const today=Math.floor((now+9*3600000)/86400000)*86400000;
+  return start<=today&&today-start<7*86400000&&new Date(start).toISOString().slice(0,10)===date?date:'';
+}
+function revisionText(date){return '갱신 · '+date.slice(5).replace('-','.');}
+function refreshRevisions(){
+  for(const tag of document.querySelectorAll('time[data-revision]')){
+    const date=recentRevision(revisions.get(tag.dataset.revision));
+    tag.hidden=!date;
+    tag.dateTime=date;
+    tag.textContent=date?revisionText(date):'';
+  }
+}
+window.applyGuideRevisions=(known,posts)=>{
+  revisions.clear();
+  for(const [no,g] of known){
+    const date=recentRevision(posts[no]?.revised);
+    if(date&&posts[no].no===no)revisions.set(g.id,date);
+  }
+  refreshRevisions();
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&revisions.size)refreshRevisions();});
 function stamps(g,compact=false,showSource=true){
   const kind=sourceKind(g),status=statusOf(g),label=marks[status];
   const basis=status==='current'?g.checked:g.basis;
-  if(!label&&(!kind||!showSource))return '';
+  const date=recentRevision(revisions.get(g.id));
+  const revision=kind?'':`<time data-revision="${g.id}" title="원문 변경 확인일"${date?' datetime="'+date+'"':' hidden'}>${date?revisionText(date):''}</time>`;
+  if(!label&&(!kind||!showSource))return revision;
   const detail=basis?esc(basis.replaceAll('-','.')):'';
-  return `<span class="guide-stamps">${label?`<span class="stamp mark-${status}" title="${label} ${detail}">${label}${detail&&!compact?' · '+detail:''}</span>`:''}${kind&&showSource?`<span class="stamp offsite">${kind}</span>`:''}</span>`;
+  return `<span class="guide-stamps">${label?`<span class="stamp mark-${status}" title="${label} ${detail}">${label}${detail&&!compact?' · '+detail:''}</span>`:''}${kind&&showSource?sourceStamp(g,kind,compact):''}</span>${revision}`;
 }
 window.guideStamps=stamps;
 function ribbonTheme(g){
@@ -370,7 +419,7 @@ function filterReading(panel){
   panel.querySelector('output').textContent=rows.length+set.unit;
   const list=panel.querySelector('.reading-list');
   list.innerHTML=rows.map(g=>`<div class="reading-row">
-    <a ${guideLink(g)}><strong>${esc(g.short)}</strong>${g.parent==='treasure'?`<small>${esc(g.summary)}</small>`:''}${svg('out')}</a>
+    <a ${guideLink(g)}><strong>${esc(g.short)}</strong><span class="reading-meta">${stamps(g,true)}${g.parent==='treasure'?`<small>${esc(g.summary)}</small>`:''}</span>${svg('out')}</a>
     ${saveButton(g)}</div>`).join('')||'<p>일치하는 항목이 없어요. 검색어를 줄여 보세요.</p>';
   list.scrollTop=0;
 }
@@ -423,7 +472,9 @@ function mobileStudy(){
     const related=guides.filter(child=>child.parent===id);
     const links=related.map(child=>{
       const title=({'food-web':'연회장',food:'구글 시트'})[child.id]||child.title;
-      return `<span><a ${guideLink(child)}>${esc(title)}${stamps(child,true)}${svg('out')}</a>${saveButton(child)}</span>`;
+      const source=sourceKind(child)?publisherInfo(child):null;
+      const icon=source?`<span class="source-art" title="${esc(source.publisher)}">${source.art}</span>`:'';
+      return `<span><a ${guideLink(child)}>${icon}${esc(title)}${stamps(child,true,false)}${svg('out')}</a>${saveButton(child)}</span>`;
     }).join('');
     return `<div class="study-tile${links?' with-tools':''}">${item(g,g.no)}${links?'<div class="study-tools">'+links+'</div>':''}</div>`;
   };
@@ -582,8 +633,7 @@ function all(topic,audience=''){
   return covers+`<section class="guide-list">${top}${topicNav}${note}${rows}</section>`;
 }
 function bookmarkPage(){
-  return heading('책갈피',saved.size,'mark')+
-    `<div class="history-settings">
+  const settings=`<div class="history-settings">
       <div><strong>최근 본 공략 기록</strong>
         <p>이 브라우저에만 최근 3개를 저장해요. 끄면 새 기록을 남기지 않아요.</p>
       </div>
@@ -591,9 +641,11 @@ function bookmarkPage(){
         <span></span>
       </button>
       ${recent.length?'<button type="button" data-clear-recent>기록 지우기</button>':''}
-    </div>`+(saved.size?
+    </div>`;
+  const entries=saved.size?
     Array.from(saved).reverse().map(id=>item(byId.get(id),0,true,false)).join(''):
-    empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기'));
+    empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기');
+  return heading('책갈피',saved.size,'mark')+(mobile?.matches?entries+settings:settings+entries);
 }
 
 // The cover stays behind the stack. Tabs, text and footer turn as one sheet.
@@ -1232,8 +1284,32 @@ function followStudy(){
     current.setAttribute('aria-current','location');
   }
 }
-window.addEventListener('scroll',followStudy,{passive:true});
-mobile && window.addEventListener('resize',followStudy);
+const backTop=$('#back-top');
+function updateBackTop(){
+  const show=mobile?.matches&&window.scrollY>=Math.min(520,window.innerHeight*.7)&&
+    ['begin','all','topic','search','saved'].includes(page?.name)&&!!content.querySelector('.result');
+  const hide=!show;
+  if(backTop.hidden!==hide)backTop.hidden=hide;
+}
+backTop.addEventListener('click',()=>{
+  content.focus({preventScroll:true});
+  const smooth=canMove()&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({top:0,behavior:smooth?'smooth':'instant'});
+});
+function onScroll(){followStudy();updateBackTop();}
+window.addEventListener('scroll',onScroll,{passive:true});
+mobile && window.addEventListener('resize',onScroll);
+
+// Reserve the image's final size. On a failed request keep the notebook
+// illustration in place, even when the browser supplies a broken-image glyph.
+const paperImages='.cover-photo img, .guide-art, .starter-art img';
+content.addEventListener('error',e=>{
+  const img=e.target;
+  if(img.matches?.(paperImages)&&!img.hasAttribute('data-fallback')){
+    img.setAttribute('data-fallback','');
+    img.src='./book.svg';
+  }
+},true);
 function render(animate=true,resetScroll=false){
   // Keep previously shared links pointing to the original study section.
   const oldCards=location.hash==='#topic/cards'||location.hash.startsWith('#topic/cards/');
@@ -1252,9 +1328,9 @@ function render(animate=true,resetScroll=false){
   const activeCover=resetScroll?content.querySelector('.cover-choice:focus-visible')?.dataset.cover:null;
   const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
   const targetY=resetScroll?(mobile?.matches?0:anchorSheet()):null;
-  const idx=text||route==='topic'||route==='all'?1:route==='saved'?2:route==='official'?3:0;
+  const idx=text||route==='topic'||route==='all'||(mobile?.matches&&route==='begin')?1:route==='saved'?2:route==='official'?3:0;
   const nav=Array.from(tabs.querySelectorAll('a'));
-  nav.forEach((a,i)=>i===idx&&!(mobile?.matches&&page.name==='begin')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  nav.forEach((a,i)=>i===idx?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   tabs.style.setProperty('--active',idx);
   $('#reset').hidden=!query.value;
   $('#search kbd').hidden=!!query.value;
@@ -1268,6 +1344,7 @@ function render(animate=true,resetScroll=false){
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
+  updateBackTop();
   if(content.querySelector('.toc')){
     const view=pendingRecord;
     pendingRecord='';

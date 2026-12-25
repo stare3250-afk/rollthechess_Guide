@@ -161,8 +161,18 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.deepEqual(await ids(),expected);
     assert.equal(await returned.locator('.pin .ribbon[aria-pressed=true]').count(),i+1);
   }
+  await returned.locator('#tabs a[href="#saved"]').tap();
+  await returned.locator('.history-settings').waitFor();
+  assert.deepEqual(await returned.locator('#content .save').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),savedFirst);
+  assert.ok(await returned.locator('.history-settings').evaluate(el=>el.previousElementSibling.matches('.result')));
+  await returned.locator('#tabs a[href="#home"]').tap();
   for(let i=0;i<3;i++)await returned.locator('.pin .ribbon[aria-pressed=true]').first().tap();
   assert.deepEqual(await ids(),suggestions);
+  for(const [revised,visible] of [['2026-12-19',true],['2026-12-18',false],['2026-12-26',false]]){
+    await returned.evaluate(revised=>window.applyGuideRevisions(
+      new Map([['2628374',{id:'board'}]]),{2628374:{no:'2628374',revised}}),revised);
+    assert.equal(await returned.locator('.pin time[data-revision=board]').isVisible(),visible);
+  }
 
   // Search a pickup by member, open its row, and jump to both record views.
   await returned.locator('#mobile-search').tap();
@@ -206,6 +216,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.deepEqual(await portraits(),['crepe']);
   await scene(returned.locator('.lobby'),'미스틱','moon.jpg');
   assert.equal(await returned.locator('.lobby-options button').count(),2);
+  assert.match(await returned.locator('.lobby-page').innerText(),/1\s*\/\s*2/);
   await returned.locator('.lobby-art').tap();
   await scene(returned.locator('.lobby'),'요정','fairy.jpg');
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에\s*외 4명/);
@@ -215,7 +226,14 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     const portrait=await rect('.lobby-lead'),search=await rect('#mobile-search'),group=await rect('.lobby-group');
     assert.ok(portrait.y>=search.y+search.height && portrait.x+portrait.width>=width-1);
     assert.ok(group.x>=120 && group.x<portrait.x && group.y>=0);
+    assert.ok(group.x+group.width<=portrait.x+1);
+    assert.ok(await returned.locator('.lobby-options').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const step=await rect('.lobby-page');
+    assert.ok(step.x+step.width<=group.x);
   }
+  await returned.locator('.lobby-page').tap();
+  assert.deepEqual(await portraits(),['crepe']);
+  await returned.locator('.lobby-art').tap();
   // A separate two-character banner can end at exactly the same minute.
   await returned.evaluate(()=>window.guideAgenda.update([{
     id:'123',pick:true,title:'더블 픽업',members:['클로에','바롱'],start:'2026-12-25T10:00',end:'2026-12-31T10:59'
@@ -230,6 +248,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
     const left=await rect('.lobby-art img:first-child'),right=await rect('.lobby-art img:last-child');
+    assert.ok(await returned.locator('.lobby-options').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     assert.ok(left.x<right.x && right.x+right.width>=width-1);
     assert.ok(Math.abs(left.width-right.width)<right.width*.1);
   }
@@ -248,7 +267,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
         return line.scrollWidth<=line.clientWidth && [...line.children].every(node=>node.getBoundingClientRect().right<art.left);
       }));
       const pick=await rect('.lobby-options [aria-pressed=true]');
-      assert.ok(pick.y+pick.height<=(await rect('.ag-home')).height-4);
+      assert.ok(pick.y+pick.height<=(await rect('.ag-home')).height-4,`${width}×${height} ${members[0]} 버튼 하단 ${pick.y+pick.height}px`);
     }
   }
   await returned.setViewportSize({width:390,height:810});

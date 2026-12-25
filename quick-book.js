@@ -27,6 +27,7 @@ const quickBook=(()=>{
         if(!r.ok)throw Error();
         const book=await r.json();
         if(book?.version!==1||!book.posts)throw Error();
+        window.applyGuideRevisions?.(known,book.posts);
         return book.posts;
       }).catch(()=>{until=Date.now()+60000;return {}}).finally(()=>clearTimeout(timer));
     return pending;

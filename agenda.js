@@ -139,7 +139,12 @@ window.guideAgenda=(()=>{
           <strong aria-live="polite">${name}</strong>
           <span class="lobby-until">${when} ${ico('next')}</span>
         </button>
-        ${multiple?`<div class="lobby-options" role="group" aria-label="픽업 선택">${choices}</div>`:''}
+        ${multiple?`<div class="lobby-switch${items.length>=3?' many':''}">
+          <div class="lobby-options" role="group" aria-label="픽업 선택">${choices}</div>
+          <button type="button" class="lobby-page" data-step="1" aria-label="픽업 ${items.indexOf(entry)+1} / ${items.length}, 다음 픽업">
+            <span>${items.indexOf(entry)+1} / ${items.length} ${ico('next')}</span>
+          </button>
+        </div>`:''}
       </div>
       <button type="button" class="lobby-art" ${multiple?'data-step="1" aria-label="다음 픽업 보기"':agenda+' aria-label="전체 일정 보기"'}>
         ${lobbyArt(entry)}
@@ -153,14 +158,22 @@ window.guideAgenda=(()=>{
     const current=items.findIndex(e=>e.id===featuredId);
     featuredId=id||items[(current+step+items.length)%items.length].id;
     const focus=el.contains(document.activeElement);
+    const fromPage=document.activeElement?.classList?.contains('lobby-page');
     el.innerHTML=lobby();
-    if(focus)el.querySelector(id?'[aria-pressed="true"]':'[data-step]').focus({preventScroll:true});
+    const selected=el.querySelector('.lobby-options [aria-pressed="true"]');
+    if(selected){
+      const strip=selected.parentElement;
+      strip.scrollLeft=selected.offsetLeft+(selected.offsetWidth-strip.clientWidth)/2;
+    }
+    if(focus)(id?selected:el.querySelector(fromPage?'.lobby-page':'.lobby-art'))?.focus({preventScroll:true});
   }
   let swipe=null;
   document.addEventListener('touchstart',e=>{
     const el=e.target.closest('.ag-home');
     const finger=e.touches[0];
-    swipe=el?.querySelector('.lobby-options')&&e.touches.length===1?{el,x:finger.clientX,y:finger.clientY}:null;
+    const strip=e.target.closest('.lobby-options');
+    const scrolling=strip&&strip.scrollWidth>strip.clientWidth;
+    swipe=!scrolling&&el?.querySelector('.lobby-options')&&e.touches.length===1?{el,x:finger.clientX,y:finger.clientY}:null;
   },{passive:true});
   document.addEventListener('touchcancel',()=>{swipe=null;},{passive:true});
   document.addEventListener('touchend',e=>{

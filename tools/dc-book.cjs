@@ -165,6 +165,15 @@ async function images(post,old,dir,read=get){
   // Do not replace a working version with an incomplete image set.
   if(missing.length)throw Error('이미지 '+missing.length+'장 실패 ('+missing[0]+')');
 }
+// Compare only what the reader sees. Daily checks, remote tokens and image
+// dimensions can change without any edit to the original guide.
+function revisionDay(previous,post,now=Date.now()){
+  if(!previous)return;
+  const visible=p=>JSON.stringify([p.title,p.blocks.map(b=>
+    b.line?b.line:[b.file||'',b.href||'',!!b.movie])]);
+  if(visible(previous)===visible(post))return previous.revised;
+  return new Date(now+9*3600000).toISOString().slice(0,10);
+}
 async function run(dir){
   if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
   const media=path.join(dir,'media'),target=path.join(dir,'book.json');
@@ -205,7 +214,7 @@ async function run(dir){
     try{
       await images(post,posts[no],media);
       if(post.blocks.some(b=>b.large)&&!post.blocks.some(b=>b.file||b.line))throw Error('원문에서만 열리는 그림');
-      posts[no]={...post,checked:stamp()};
+      posts[no]={...post,checked:stamp(),revised:revisionDay(posts[no],post)};
       console.log(no,id,post.blocks.filter(b=>b.file).length+'장');
       good++;blocked=0;
     }catch(err){
@@ -223,4 +232,4 @@ async function run(dir){
   if(bad&&!good)process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records};
+module.exports={extract,encode,images,safe,records,revisionDay};

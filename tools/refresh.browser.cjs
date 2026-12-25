@@ -158,13 +158,15 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     await returned.locator('.record-trigger[aria-expanded="'+(view==='team')+'"]').waitFor();
   }
   await returned.evaluate(()=>scrollTo(0,0));
-  const mobileSizes=[[320,675],[360,640],[370,675],[390,810]];
+  const mobileSizes=[[320,675],[360,640],[370,675],[390,810],[360,740],[390,844],[430,932]];
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
     await returned.locator('.lobby-art img').evaluate(img=>img.decode());
     const title=await rect('.lobby h1'),options=await rect('.lobby-options'),buttons=await rect('.quick-links');
     assert.ok(title.y>0 && options.y+options.height<=buttons.y);
     assert.ok((await rect('.home-feed')).y>=(await rect('.starter')).y);
+    const news=await rect('#home-news'),stats=await rect('#home-stats');
+    assert.equal(Math.round(stats.y-news.y-news.height),14);
     assert.ok((await rect('.record-review')).y+(await rect('.record-review')).height<=(await rect('#tabs')).y);
     assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.ok(await returned.locator('#mobile-search').isVisible());
@@ -208,7 +210,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     await returned.evaluate(names=>window.guideAgenda.update([{
       id:'123',pick:true,title:'픽업',members:names,start:'2026-12-25T10:00',end:'2026-12-31T10:59'
     }]),members);
-    for(const [width,height] of [...mobileSizes,[360,740],[475,700]]){
+    for(const [width,height] of [...mobileSizes,[475,700]]){
       await returned.setViewportSize({width,height});
       const title=returned.locator('.lobby-deadline strong');
       assert.equal(await title.textContent(),members.length===2?members.join(' · '):members[0]+' 외 4명');
@@ -277,8 +279,14 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await returned.locator('.study-tile .paired-guide').count(),1);
   const firstCard=await rect('#part-0 .study-tile:first-child'),second=await rect('#part-0 .study-tile:nth-child(2)');
   assert.ok(firstCard.y===second.y&&firstCard.x<second.x);
+  assert.equal(Math.round(second.x-firstCard.x-firstCard.width),16);
+  assert.equal(Math.round((await rect('#part-0 .study-tile:nth-child(3)')).y-firstCard.y-firstCard.height),16);
   await returned.locator('[data-jump="part-7"]').tap();
   await returned.locator('[data-jump="part-7"][aria-current]').waitFor();
+  await returned.waitForFunction(()=>{
+    const menu=document.querySelector('.study-jump').getBoundingClientRect();
+    return Math.abs(document.querySelector('#part-7 h3').getBoundingClientRect().top-menu.bottom-30)<1;
+  });
   await returned.locator('.mobile-back').tap();
   await returned.locator('.home-feed').waitFor();
   assert.equal(returned.url(),home);

@@ -74,6 +74,24 @@ a:focus-visible,button:focus-visible{outline:3px solid #3978ba;outline-offset:2p
 #motion i{margin:0;display:grid;place-items:center;padding-bottom:9px}
 #motion svg{width:50%;height:auto;filter:drop-shadow(0 1px 0 #922f2266)}
 #motion[aria-pressed="true"] .play,#motion[aria-pressed="false"] .pause{display:none}
+#motion span{display:none}
+html[data-motion="off"] #motion{
+  width:auto;align-self:center;align-items:center;gap:4px;min-height:44px;
+  margin:-7px 0 -7px -3px;padding:0 11px 0 6px;
+  background:linear-gradient(#bd4234,#ad3629) center/100% 30px no-repeat;
+  clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%)
+}
+html[data-motion="off"] #motion i{align-self:center;width:16px;height:22px;padding:0;background:none;clip-path:none}
+html[data-motion="off"] #motion svg{width:14px}
+html[data-motion="off"] #motion span{display:block;font:400 .91rem/1.2 var(--pop);white-space:nowrap}
+html[data-motion="off"] #motion:is(:hover,:focus-visible){background-image:linear-gradient(#a73223,#842315)}
+@media(max-width:700px){
+  html[data-motion="off"] #motion{margin:-11px 0 -11px -2px;gap:2px;padding:0 9px 0 5px;background-size:100% 24px}
+  html[data-motion="off"] #motion span{font-size:.78rem}
+  html[data-motion="off"] #motion i{width:12px}
+  html[data-motion="off"] #motion svg{width:11px}
+  html[data-motion="off"] .byline a{font-size:.84rem;background:#ffedced9;border-radius:4px;padding:1px 3px}
+}
 #motion:hover i,#motion:focus-visible i{transform:scaleY(1.09)}
 #motion:active i{transform:scaleY(1.17)}
 h1{font:400 clamp(3.15rem,7.6vw,5.08rem)/1.12 var(--pop);letter-spacing:-.035em;margin:.14em 0 .3em -.035em;white-space:nowrap}

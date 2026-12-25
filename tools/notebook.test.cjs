@@ -15,15 +15,15 @@ const element=()=>({
   classList:{add(){},remove(){}},focus(){},setAttribute(){},removeAttribute(){},
   querySelector:()=>null,querySelectorAll:()=>[],addEventListener(k,f){this.handlers[k]=f}
 });
-function setup(storage){
+function setup(storage,tabStorage=store,reduce=true){
   const document={...element(),documentElement:{dataset:{}},querySelector(k){
     if(!elements.has(k))elements.set(k,element());
     return elements.get(k);
   }};
   const window=element();
   document.querySelector('#tabs').querySelectorAll=()=>Array.from({length:4},element);
-  const env={document,window,location:{hash:'#home'},localStorage:storage,sessionStorage:store,
-    matchMedia:()=>({matches:true}),setTimeout:()=>0,clearTimeout(){}};
+  const env={document,window,location:{hash:'#home'},localStorage:storage,sessionStorage:tabStorage,
+    matchMedia:()=>({matches:reduce}),setTimeout:()=>0,clearTimeout(){}};
   vm.createContext(env);
   vm.runInContext(read('catalog.js')+'\n'+read('app.js'),env);
   return code=>vm.runInContext(code,env);
@@ -113,6 +113,41 @@ run('readHistory()');assert.deepEqual(list(),['board','tasks']);
 const blocked=()=>{throw Error('storage disabled')};
 const fallback=setup({getItem:blocked,setItem:blocked,removeItem:blocked});
 click('tasks');assert.deepEqual(Array.from(fallback('recent')),['tasks']);
+// A new tab does not inherit sessionStorage. A choice on the ribbon should
+// still win over the PC's default, and turning it off must also be remembered.
+function motionPreferences(){
+  const memory=()=>{
+    const data=new Map();
+    return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  };
+  const shared=memory(),old=memory(),key=run('motionKey');
+  assert.equal(setup(shared,memory(),false)('motionEnabled'),true);
+  assert.equal(setup(shared,memory(),true)('motionEnabled'),false);
+  assert.equal(shared.getItem(key),null);
+  old.setItem(key,'on');
+  assert.equal(setup(shared,old)('motionEnabled'),true);
+  assert.equal(old.getItem(key),null);
+  const fresh=setup(shared,memory());
+  assert.equal(fresh('motionEnabled'),true);
+  fresh('motionButton.handlers.click()');
+  assert.equal(shared.getItem(key),'off');
+  const normal=setup(shared,memory(),false);
+  assert.equal(normal('motionEnabled'),false);
+  normal('motionButton.handlers.click()');
+  assert.equal(shared.getItem(key),'on');
+  fresh('window.handlers.storage({key:motionKey,newValue:"on"})');
+  assert.equal(fresh('motionEnabled'),true);
+  fresh('window.handlers.storage({key:motionKey,newValue:null})');
+  assert.equal(fresh('motionEnabled'),false);
+  const blockedStorage={getItem:blocked,setItem:blocked,removeItem:blocked},session=memory();
+  const tab=setup(blockedStorage,session);
+  tab('motionButton.handlers.click()');
+  assert.equal(setup(blockedStorage,session)('motionEnabled'),true);
+  const limited=setup(blockedStorage,blockedStorage);
+  limited('motionButton.handlers.click()');
+  assert.equal(limited('motionEnabled'),true);
+}
+motionPreferences();
 async function feedback(){
   const ui=setup(store);
   const win=ui('window'),content=elements.get('#content');
@@ -202,5 +237,5 @@ async function feedback(){
   ui('stopTurn()');await last.done;
   assert.deepEqual(Array.from(ui('renders')),['#all/advanced']);
 }
-feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))
+feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 새 탭 및 저장 차단 시 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))
   .catch(error=>{console.error(error);process.exitCode=1;});

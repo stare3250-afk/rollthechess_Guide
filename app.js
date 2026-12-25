@@ -265,14 +265,35 @@ function bookmarkPage(){
 // The cover stays behind the stack. Tabs, text and footer turn as one sheet.
 // The inert copies are purely visual. The new view stays interactive.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-// A reader may opt in on this tab without changing their device preferences.
+// Follow the device until the reader chooses a setting for this guide.
 const motionButton=$('#motion');
 const motionKey='rollthechess.motion.1';
-let motionEnabled=!reducedMotion.matches;
-try{
-  const choice=sessionStorage.getItem(motionKey);
-  if(choice==='on'||choice==='off')motionEnabled=choice==='on';
-}catch{}
+const validMotion=value=>value==='on'||value==='off';
+function saveMotion(choice){
+  try{
+    localStorage.setItem(motionKey,choice);
+  }catch{
+    try{sessionStorage.setItem(motionKey,choice);}catch{}
+    return false;
+  }
+  try{sessionStorage.removeItem(motionKey);}catch{}
+  return true;
+}
+function readMotion(){
+  try{
+    const value=localStorage.getItem(motionKey);
+    if(validMotion(value))return value;
+  }catch{}
+  // Carry over the previous tab-only ribbon setting on the first update.
+  try{
+    const prior=sessionStorage.getItem(motionKey);
+    if(validMotion(prior)){saveMotion(prior);return prior;}
+  }catch{}
+  return null;
+}
+let motionChoice=readMotion();
+const wantsMotion=choice=>validMotion(choice)?choice==='on':!reducedMotion.matches;
+let motionEnabled=wantsMotion(motionChoice);
 const canMove=()=>motionEnabled && typeof content.animate==='function';
 function showMotionSetting(){
   document.documentElement.dataset.motion=motionEnabled?'on':'off';
@@ -402,21 +423,21 @@ function turnPage(outgoing,reverse){
 }
 window.addEventListener('resize',stopTurn);
 window.addEventListener('pagehide',stopTurn);
-reducedMotion.addEventListener?.('change',()=>{
+function applyMotion(choice){
+  motionChoice=validMotion(choice)?choice:null;
+  const next=wantsMotion(motionChoice);
+  if(next===motionEnabled)return;
   clearTouch();
   stopTurn();
-  motionEnabled=!reducedMotion.matches;
-  try{sessionStorage.removeItem(motionKey);}catch{}
+  motionEnabled=next;
   showMotionSetting();
-});
+}
+reducedMotion.addEventListener?.('change',()=>applyMotion(motionChoice));
 motionButton.addEventListener('click',()=>{
-  clearTouch();
-  stopTurn();
-  motionEnabled=!motionEnabled;
-  showMotionSetting();
-  try{sessionStorage.setItem(motionKey,motionEnabled?'on':'off');}catch{}
+  applyMotion(motionEnabled?'off':'on');
+  const savedHere=saveMotion(motionChoice);
   if(canMove())turnPage(paperCopy(),false);
-  notify(motionEnabled?'애니메이션을 켰어요.':'애니메이션을 껐어요.');
+  notify((savedHere?'이 브라우저에서 ':'이 탭에서 ')+(motionEnabled?'애니메이션을 켰어요.':'애니메이션을 껐어요.'));
 });
 function pulse(el,frames,duration=275){
   if(!el||!canMove())return;
@@ -983,6 +1004,7 @@ window.addEventListener('hashchange',async()=>{
   render(true,true);
 });
 window.addEventListener('storage',e=>{
+  if(e.key===motionKey||e.key===null)applyMotion(e.newValue);
   if(e.key===historyKey||e.key===preferenceKey||e.key===null)readHistory();
   if(e.key===key||e.key===null){readSaved();render(false);}
   else if(e.key===historyKey||e.key===preferenceKey){

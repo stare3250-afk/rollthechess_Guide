@@ -212,14 +212,19 @@ footer span{color:#cc9951}footer a:hover{text-decoration:underline}
 .list-head a .icon{width:1em;height:1em;transform:rotate(-90deg)}
 @media(hover:hover){
   .cover-choice:hover{border-color:var(--color);box-shadow:0 3px 0 var(--tint),0 7px 14px #5744231c}
-  html[data-motion="on"] .compact .cover-choice:hover:not(.moving,.pressed){transform:translateY(-3px) scale(1.015)}
+  html[data-motion="on"] .compact .cover-choice:hover:not(.moving,.pressed) .cover-photo{transform:translateY(-2px) scale(1.015)}
   .compact .cover-choice:hover strong{color:var(--color)}
   .list-head a:hover{color:var(--red)}
 }
 .cover-choice:active{border-color:var(--color)}
-/* A press dips toward the contact point. The light stays inside the paper. */
+/* Keep the clickable box stationary between pointerdown and pointerup.
+   Only the artwork and label move until the native click is delivered. */
+.guide-covers .cover-choice:not(.moving) :is(.cover-photo,.cover-copy){transition:transform .18s ease-out}
+html[data-motion="on"] .guide-covers .cover-choice.pressed :is(.cover-photo,.cover-copy){
+  transform:var(--push);transition-duration:86ms
+}
 html[data-motion="on"] .cover-choice.pressed{
-  transform:var(--push);border-color:var(--color);box-shadow:0 1px 0 #d2c5ae,0 1px 3px #49352010;
+  border-color:var(--color);box-shadow:0 1px 0 #d2c5ae,0 1px 3px #49352010;
   transition:transform 86ms ease-out,box-shadow 75ms,border-color 75ms
 }
 .cover-choice::after{
@@ -237,9 +242,12 @@ html[data-motion="on"] .cover-choice.pressed{
 /* A glossy print above the page. The photo moves inside its clipped frame.
    Only a real mouse drives the light. Keyboard focus gets the same lift. */
 html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(.pressed,.moving){
-  z-index:1;transform:perspective(920px) translateY(-6px) var(--lean,rotateX(0) rotateY(0)) scale(1.022);
+  z-index:1;
   transition:transform .18s ease-out,box-shadow .23s,border-color .18s;
   box-shadow:0 4px 0 var(--tint),0 13px 24px -6px #3e2e1742;border-color:var(--color)
+}
+html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(.pressed,.moving) .cover-photo{
+  transform:perspective(920px) translateY(-3px) var(--lean,rotateX(0) rotateY(0)) scale(1.012)
 }
 .expanded .cover-choice:not(.moving) .cover-photo img{
   transition:scale .47s cubic-bezier(.18,.77,.19,1),translate .23s ease-out
@@ -264,7 +272,9 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
 @keyframes point-right{32%{transform:translateX(5px)}62%{transform:translateX(-2px)}}
 .expanded .cover-choice.tracking .cover-count{animation:badge-lift .45s ease}
 @keyframes badge-lift{40%{transform:translateY(-3px) rotate(5deg)}70%{transform:rotate(-2deg)}}
-.pressed:is(.subject,.pin a,.entry,.result a,.audience-link,.channels a,.recent-item,.list-head a){
+.result a>:is(.thumb,.extra-tag,div,strong){transition:scale .2s}
+.result a.pressed>:is(.thumb,.extra-tag,div,strong),
+.pressed:is(.subject,.pin a,.entry,.audience-link,.channels a,.recent-item,.list-head a){
   scale:.977;transition:scale 85ms ease-out
 }
 .pin a,.entry,.result a,.audience-link,.recent-item,.channels a,.list-head a{
@@ -363,7 +373,8 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
 .jump a,.jump button,.empty a{background:#f9f5e9;border:1px solid #d5cfc1;border-radius:8px;min-height:39px;padding:8px 14px;font:400 1rem/1.35 var(--pop);display:inline-flex;align-items:center;transition:background .18s,transform .16s}
 .jump :is(a,button):hover{background:#ffebbb}
 .jump [aria-current],.jump [aria-current]:hover,.empty a{background:var(--ink);border-color:var(--ink);color:white}
-.jump :active,.empty a:active{transform:scale(.95)}
+.jump button:active,.empty a:active{transform:scale(.95)}
+.guide-list .jump a:active{box-shadow:inset 0 0 0 2px #77532455}
 .subgroup{margin:22px 0 36px}
 .subgroup h3{display:table;padding:2px 12px;color:var(--color);font:400 1.33rem/1.34 var(--pop);background:linear-gradient(transparent 35%,var(--tint) 35%,var(--tint) 93%,transparent 93%);margin:0 0 7px}
 [id^=part-]{scroll-margin-top:91px}
@@ -862,7 +873,7 @@ h1 path{stroke-dasharray:205;animation:underline .57s .14s cubic-bezier(.33,.64,
   :is(.shelf-head a,.audience-link,.subject[aria-expanded=false]):hover .icon{transform:translateX(4px)}
   .list-head a:hover .icon{transform:translateY(-3px) rotate(-90deg)}
   .channels a:hover .icon:first-child,.save:hover .icon{transform:rotate(-9deg) scale(1.13)}
-  .jump :is(a,button):hover:not([aria-current],:active),.empty a:hover:not(:active){transform:translateY(-3px)}
+  .jump button:hover:not([aria-current],:active),.empty a:hover:not(:active){transform:translateY(-3px)}
 }
 @media(max-width:700px){#tabs a::before{bottom:14%;height:9px}}
 /* Related links stay beside their guide. Collections open in the same sheet. */

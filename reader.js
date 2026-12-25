@@ -146,9 +146,24 @@ function startPhone(){
     fit(false);
     closing=false;
   }
-  function close(){
+  // One same-URL history entry covers the whole phone session. Keep the
+  // notebook's hash, selection, scroll position and release marker intact.
+  const nav=window.history;
+  function savePhoneEntry(fresh,g,direct){
+    if(!nav)return;
+    const mobile=window.innerWidth<=700||window.matchMedia?.('(pointer: coarse)').matches||
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    if(fresh ? !mobile : !nav.state?.guidePhone)return;
+    try{
+      const state={...nav.state,guidePhone:{id:g?.id??null,direct}};
+      if(fresh)nav.pushState(state,'');
+      else nav.replaceState(state,'');
+    }catch{ /* The phone still works in a restricted webview. */ }
+  }
+  function close(fromHistory=false){
     if(!dialog.open||closing)return;
     closing=true;
+    if(!fromHistory&&nav?.state?.guidePhone)nav.back();
     animate(false,()=>{dialog.close();release();});
   }
   function links(rows){
@@ -195,7 +210,7 @@ function startPhone(){
       }
     }
   }
-  function article(g){
+  function article(g,direct){
     const url=phoneFrame(g);
     fit(false);
     title.textContent=g.title;
@@ -210,14 +225,17 @@ function startPhone(){
       frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
       screen.append(frame);
     }
-    showText(!url||collections.has(g.id)||g.id==='beginner');
+    // The full directory already has separate expandable chapter lists.
+    // Its title links open the article immediately, with 목차 still available.
+    showText(!url||(!direct&&(collections.has(g.id)||g.id==='beginner')));
   }
-  function open(g=null){
+  function open(g=null,direct=false,restore=false){
     if(closing)return;
     const fresh=!dialog.open;
+    if(!restore)savePhoneEntry(fresh,g,direct);
     current=g;
     frame=null;
-    if(g)article(g);else homeScreen();
+    if(g)article(g,direct);else homeScreen();
     if(fresh){
       clock();
       dialog.showModal();
@@ -232,7 +250,7 @@ function startPhone(){
     if(e.defaultPrevented||e.button!==0||!unmodified(e)||(!auto&&!dialog.open))return;
     const link=e.target.closest('a[data-guide]');
     const g=byId.get(link?.dataset.guide);
-    if(g){e.preventDefault();open(g);}
+    if(g){e.preventDefault();open(g,Boolean(link.closest('.guide-list')));}
   }
   content.addEventListener('click',follow);
   screen.addEventListener('click',recordVisit);
@@ -272,6 +290,12 @@ function startPhone(){
       dialog.querySelector('[data-phone="auto"]')?.setAttribute('aria-checked',String(auto));
     }
   });
-  window.addEventListener('hashchange',close);
+  function restorePhone(entry){
+    if(!entry){close(true);return;}
+    if(!dialog.open)open(byId.get(entry.id)??null,entry.direct,true);
+  }
+  window.addEventListener('popstate',e=>restorePhone(e.state?.guidePhone));
+  window.addEventListener('hashchange',()=>close(true));
+  if(nav?.state?.guidePhone)restorePhone(nav.state.guidePhone);
 }
 startPhone();

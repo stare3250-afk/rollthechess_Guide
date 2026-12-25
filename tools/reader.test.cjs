@@ -27,11 +27,22 @@ const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{.
   unmodified:e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey,studyIds:[],recording:true,recent:[],
   catalog:data,guides:data.guides,byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
+const mobile=ctx.window,stack=[{guideRelease:'known'}];
+let pos=0;
+const nav={
+  get state(){return stack[pos]},
+  pushState(v){stack.splice(++pos,Infinity,v)},
+  replaceState(v){stack[pos]=v},
+  back(){assert.ok(pos>0);mobile.emit('popstate',{state:stack[--pos]})},
+  forward(){mobile.emit('popstate',{state:stack[++pos]})}
+};
+mobile.history=nav;
 vm.createContext(ctx);vm.runInContext(read('reader.js'),ctx);
 assert.equal(ctx.phoneFrame(ctx.byId.get('tasks'),false),'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403#container');
 const button=phone=>dialog.emit('click',{target:{closest:()=>({...element(),dataset:{phone}})}});
 function click(id,options={}){
-  const event={button:0,target:{closest:()=>({dataset:{guide:id}})},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...options};
+  const link={dataset:{guide:id},closest:selector=>selector==='.guide-list'&&options.directory};
+  const event={button:0,target:{closest:()=>link},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...options};
   content.emit('click',event);
   return event.defaultPrevented;
 }
@@ -128,4 +139,29 @@ ctx.canMove=()=>false;
 button('close');
 flush();
 assert.equal(dialog.open,false);
-console.log('폰 한 번에 다시 열기·닫기, 목차와 원문, 도구, 영상 시작 시간, 새 탭 설정 검사 통과');
+// Mobile Back must consume just the phone entry. A close button or native
+// cancel must not leave an extra Back step on the next trip through the list.
+mobile.innerWidth=390;
+for(const id of ['level','treasure','beginner']){
+  assert.ok(click(id,{directory:true}));
+  assert.equal(dialog.open,true);
+  assert.equal(screen.child.hidden,false);
+  assert.ok(screen.child.src);
+  assert.equal(nav.state.guidePhone.id,id);
+  assert.equal(nav.state.guideRelease,'known');
+  button('mode');assert.equal(screen.child.hidden,true);
+  button('home');assert.equal(nav.state.guidePhone.id,null);
+  assert.equal(pos,1);
+  nav.back();assert.equal(dialog.open,false);
+  assert.deepEqual(nav.state,{guideRelease:'known'});
+  nav.forward();assert.equal(dialog.open,true);
+  button('close');assert.equal(pos,0);
+}
+assert.ok(click('board'));
+button('close');assert.equal(pos,0);
+dock.emit('click',{});
+dialog.emit('cancel',{preventDefault(){}});assert.equal(pos,0);
+mobile.innerWidth=1280;
+assert.ok(click('board'));assert.equal(pos,0);
+button('close');
+console.log('폰 한 번에 열기, 모바일 뒤로가기·복귀, 목차와 원문, 영상 및 새 탭 검사 통과');

@@ -47,7 +47,7 @@
 .ag-perf .ag-date{position:absolute;right:15%;top:calc(50% - 20px);transform:rotate(8deg) scale(1.4)}
 .ticket-art{position:absolute;right:0;bottom:0;width:min(47cqw,170px);z-index:-1;filter:drop-shadow(0 -2px #fff) drop-shadow(-1px 0 #fff)}
 .ticket-art img{width:100%;display:block}
-.ag-home img[data-portrait=guest]{border-radius:48% 48% 0 47%}
+:is(.lobby-art,.ticket-art) img:is([data-portrait=guest],[data-portrait=vivi-divine],[data-portrait=yomi]){border-radius:48% 48% 0 47%}
 .ticket-art img[data-portrait=chloe]{border-radius:50% 50% 0 0 / 34% 51% 0 0}
 .ticket-art img[data-portrait=miro],.ticket-art img[data-portrait=sparrow]{border-radius:50% 50% 20% 20%}
 .ag-perf[data-mode=single] .ticket-art{width:min(45cqw,116px);bottom:-8px}
@@ -60,6 +60,44 @@
 .ticket-art .lobby-group:has(img:nth-child(10)){grid-template-columns:repeat(4,minmax(0,1fr))}
 .ticket-art .lobby-lead{display:block;position:relative;width:58%;margin-left:auto}
 .ag-perf:hover strong,.ag-perf:focus-visible strong{color:#ab432d;text-decoration:underline;text-underline-offset:4px}
+/* The same race artwork is framed for the landscape PC ticket and the taller mobile lobby. */
+[data-race="용족"]{--scene:url("./art/pickups/dragon.jpg");--focus:50% 18%}
+[data-race="요정"]{--scene:url("./art/pickups/fairy.jpg");--focus:right 55%;--zoom:148% auto}
+[data-race="수인"]{--scene:url("./art/pickups/beast.jpg");--focus:right 52%;--zoom:121% auto}
+[data-race="유령"]{--scene:url("./art/pickups/ghost.jpg");--focus:left 15%;--zoom:129% auto}
+[data-race="엘프"]{--scene:url("./art/pickups/elf.jpg");--focus:50% top}
+[data-race="마녀"]{--scene:url("./art/pickups/witch.jpg");--focus:50% 26%}
+[data-race="정령"]{--scene:url("./art/pickups/spirit.png");--focus:50% 7%}
+[data-race="미스틱"]{--scene:url("./art/pickups/moon.jpg");--focus:50% top}
+.ag-home [data-race]::before{
+  content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background:var(--veil),var(--scene) var(--focus)/var(--zoom,cover) no-repeat
+}
+.ag-perf{--veil:linear-gradient(90deg,#fff7e8f2,#fff9ebca 30%,#fff8ea12 68%,transparent)}
+.ag-perf[data-race="요정"]{--zoom:139% auto}
+.ag-perf[data-race="미스틱"]{
+  --veil:linear-gradient(94deg,#0a114f61,#16205133 34%,transparent 54%);
+  --focus:center 17%;background:#151f52
+}
+.ag-home .ag-perf[data-race="미스틱"]::before{
+  inset-inline:14% 6%;mask-image:linear-gradient(90deg,transparent,#000 29% 84%,transparent)
+}
+.ag-perf[data-race="미스틱"] :is(.ag-flag,strong,.ag-till){
+  color:white;text-shadow:0 1px 4px #071347,0 0 2px #08122f;
+  -webkit-text-stroke:1.8px #17205499;paint-order:stroke fill
+}
+.ag-perf[data-race="미스틱"] .ag-flag .icon{color:#ffe5a5}
+.lobby{--veil:linear-gradient(93deg,#fff7e2c2,#fff6de94 21%,#fffae826 43%,transparent 58%)}
+.lobby:is([data-race="유령"],[data-race="마녀"]){--veil:linear-gradient(90deg,#36295488,#3029533a 37%,transparent 60%)}
+.lobby[data-race="미스틱"]{--veil:linear-gradient(100deg,#10205561,#21336224 26%,transparent 48%)}
+.lobby[data-mode=single][data-art=crepe] .lobby-art{max-height:calc(100% - 44px)}
+/* The notebook overlaps the bottom of the lobby. Keep the flowers above the binding. */
+.ag-home .lobby[data-race]::before{bottom:24px}
+.lobby[data-race] :is(.lobby-sky,.lobby-spark){display:none}
+.lobby[data-race] .lobby-until{
+  color:#2d4059;-webkit-text-stroke:3px #fff8e7;paint-order:stroke fill;text-shadow:0 2px #826e6855
+}
+.lobby[data-race] .lobby-until .icon{filter:drop-shadow(0 1px 0 #fff)}
 .ag-home .ag-perf:focus-visible{outline-offset:-3px}
 .ag-item[data-agenda-item]:focus{background:#fff2cf;box-shadow:inset 3px 0 #e5a345}
 .ag-foot{width:100%;display:flex;align-items:center;gap:5px;padding:7px 11px 6px;color:#a74132;font-size:13px;border-top:1px dashed #cfb6de;position:relative}

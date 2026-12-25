@@ -5,16 +5,21 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
-const files=new Map(['index.html','crayon.svg','app.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
+const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
   'butter.js','mobile.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['art/cover.webp',...['crepe','chloe','sparrow','barong','miro','rone-mayor','star'].map(n=>'art/shortcuts/'+n+'.webp')].map(name=>[name,fs.readFileSync(path.join(root,name))]));
+  const art=new Map(['art/cover.webp',...['shortcuts','pickups'].flatMap(dir=>
+    fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png)$/.test(n)).map(n=>'art/'+dir+'/'+n)
+  )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
-    if(art.has(name)){res.writeHead(200,{'Content-Type':'image/webp'}).end(art.get(name));return;}
+    if(art.has(name)){
+      const type={'.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'}[path.extname(name)];
+      res.writeHead(200,{'Content-Type':type}).end(art.get(name));return;
+    }
     if(!files.has(name)){res.writeHead(404).end();return;}
     if(name==='index.html')documentChecks++;
     let body=files.get(name);
@@ -47,6 +52,16 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await first.evaluate(()=>window.guideAgenda.update([]));
   assert.equal(await first.locator('.ag-banners .ag-perf').count(),2);
   assert.equal(await first.locator('.ag-perf[data-mode=single] img').count(),1);
+  const scene=async (banner,race,file)=>{
+    assert.equal(await banner.getAttribute('data-race'),race);
+    const src=await banner.evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
+    assert.ok(src.includes('/art/pickups/'+file),src);
+    await banner.evaluate(async (el,file)=>{
+      const img=new Image();img.src='./art/pickups/'+file;await img.decode();
+    },file);
+  };
+  await scene(first.locator('.ag-perf[data-mode=single]'),'미스틱','moon.jpg');
+  await scene(first.locator('.ag-perf[data-mode=group]'),'요정','fairy.jpg');
   const checkEpithet=async label=>{
     assert.equal(await label.textContent(),'(맛들림)');
     assert.ok(await label.evaluate(el=>parseFloat(getComputedStyle(el).paddingInlineStart)>=3));
@@ -62,10 +77,21 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   }]));
   assert.equal(await first.locator('.ag-banners .ag-perf').count(),3);
   assert.equal(await first.locator('.ag-perf[data-mode=double] img').count(),2);
+  await scene(first.locator('.ag-perf[data-mode=double]'),'요정','fairy.jpg');
   await first.locator('.ag-foot').click();
   assert.equal(await first.locator('#agenda .ag-item[data-agenda-item^="123-"]').count(),1);
   await first.locator('#agenda [data-close]').click();
   await first.clock.setFixedTime(new Date('2030-12-31T10:59:59+09:00'));
+  // The featured apostle can differ from the first name. Keep variants distinct.
+  await first.evaluate(()=>window.guideAgenda.update(['요미','비비 (신성)','비비','미등록'].map((name,i)=>({
+    id:String(i+1),pick:true,title:name,members:['클로에',name],featured:name,
+    start:'2030-12-24T13:00',end:'2030-12-31T10:59'
+  }))));
+  const tickets=first.locator('.ag-banners .ag-perf');
+  await scene(tickets.nth(0),'미스틱','moon.jpg');
+  await scene(tickets.nth(1),'미스틱','moon.jpg');
+  await scene(tickets.nth(2),'용족','dragon.jpg');
+  assert.equal(await tickets.nth(3).evaluate(el=>getComputedStyle(el,'::before').backgroundImage),'none');
   await first.evaluate(()=>window.guideAgenda.update([
     {id:'1',pick:true,title:'모집',start:'2030-12-24T13:00',end:'2030-12-31T10:59'}
   ]));
@@ -178,8 +204,10 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   });
   await checkEpithet(returned.locator('.lobby-deadline .ag-epithet'));
   assert.deepEqual(await portraits(),['crepe']);
+  await scene(returned.locator('.lobby'),'미스틱','moon.jpg');
   assert.equal(await returned.locator('.lobby-options button').count(),2);
   await returned.locator('.lobby-art').tap();
+  await scene(returned.locator('.lobby'),'요정','fairy.jpg');
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에\s*외 4명/);
   assert.deepEqual(await portraits(),['sparrow','barong','miro','rone-mayor','chloe']);
   for(const [width,height] of mobileSizes){

@@ -5,15 +5,22 @@ window.guideAgenda=(()=>{
   // The initial list also covers coupon notices, update posts and image-only selections.
   const maintenance='2026-12-31T10:59';
   const artByName=new Map([
+    ['요미','yomi'],['비비(신성)','vivi-divine'],
     ['크레페(맛들림)','crepe'],['클로에','chloe'],['스패럿','sparrow'],
     ['바롱','barong'],['미로','miro'],['로네(시장)','rone-mayor']
   ]);
-  // One announcement is one slide. Never group independent pickups by deadline.
+  const raceByName=new Map(Object.entries(window.guidePickupRaces||{}).flatMap(
+    ([race,names])=>names.map(name=>[name,race])
+  ));
+  const pickupName=name=>name.trim().replace(/\s+\(/g,'(');
+  const sceneAttr=entry=>entry?.race?' data-race="'+entry.race+'"':'';
+  // One announcement is one slide. The rightmost (featured) apostle sets its scene.
   function pickup(event,names,main){
-    const members=[...new Set(names)];
-    const featured=members.includes(main)?main:members[0];
+    const members=[...new Set(names.map(pickupName))];
+    const primary=typeof main==='string'?pickupName(main):'';
+    const featured=members.includes(primary)?primary:members[0];
     return {...event,pick:true,title:members.join(' · '),featured,members,
-      art:artByName.get(featured)||'guest'};
+      art:artByName.get(featured)||'guest',race:raceByName.get(featured)||''};
   }
   const seed=[
     {id:'8616987',title:'엘리아스 프론티어 12월 정규 시즌',short:'프론티어',label:'엘리아스 프론티어',end:maintenance},
@@ -48,7 +55,9 @@ window.guideAgenda=(()=>{
       const existing=byId.get(row.id);
       const event={id:row.id,title:row.title,start:row.start,end:row.end,pick:row.pick===true,choice:row.choice===true};
       if(existing){byId.set(row.id,{...existing,end:row.end});continue;}
-      const members=Array.isArray(row.members)?row.members:artByName.has(row.title)?[row.title]:[];
+      const title=pickupName(row.title);
+      const single=raceByName.has(title)||artByName.has(title);
+      const members=Array.isArray(row.members)?row.members:single?[title]:[];
       const known=event.pick&&members.length>0&&members.length<=12&&members.every(n=>
         typeof n==='string'&&/^[가-힣a-zA-Z0-9][가-힣a-zA-Z0-9 ()·.-]{0,23}$/.test(n));
       byId.set(row.id,known?pickup(event,members,row.featured):event);
@@ -121,7 +130,7 @@ window.guideAgenda=(()=>{
       `<button type="button" data-pick="${e.id}" aria-label="${escape(e.title)} 보기" aria-pressed="${e===entry}">${icon(e)}</button>`
     ).join(''):'';
     const agenda='aria-haspopup="dialog" aria-controls="agenda"';
-    return `<div class="lobby" data-mode="${mode}" data-art="${entry?.art||'cover'}">
+    return `<div class="lobby" data-mode="${mode}" data-art="${entry?.art||'cover'}"${sceneAttr(entry)}>
       <div class="lobby-sky" aria-hidden="true"><i></i><b></b><em></em></div>
       <h1>트릭컬 <span>공략집</span></h1>
       <div class="lobby-info">
@@ -166,7 +175,7 @@ window.guideAgenda=(()=>{
   function ticket(e){
     const mode=modeOf(e);
     const art=e.members?'<span class="ticket-art" aria-hidden="true">'+lobbyArt(e)+'</span>':calendar(e);
-    return `<button type="button" class="ag-perf" data-mode="${mode}" data-event="${eventKey(e)}"
+    return `<button type="button" class="ag-perf" data-mode="${mode}" data-event="${eventKey(e)}"${sceneAttr(e)}
         aria-label="${labelOf(e)} · ${escape(e.title)} · ${until(e.end)}까지" aria-haspopup="dialog" aria-controls="agenda">
       <span class="ag-banner"><span class="ag-flag">${ico('star')} ${labelOf(e)}</span>${tag(e)}</span>
       <strong>${headline(e)}</strong><span class="ag-till">${until(e.end)}까지</span>${art}

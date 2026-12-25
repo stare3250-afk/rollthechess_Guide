@@ -40,7 +40,7 @@ window.guideAgenda=(()=>{
   const validTime=t=>typeof t==='string'&&/^\d{4}-\d\d-\d\dT[012]\d:[0-5]\d$/.test(t)&&
     Number.isFinite(Date.parse(t+'Z'))&&new Date(t+'Z').toISOString().slice(0,16)===t;
   let now,today,events,feed,filter='all',selected='',week=0;
-  function schedules(data){
+  function schedules(data,at=now){
     const byId=new Map(seed.filter(e=>!e.reward).map(e=>[e.id,e]));
     for(const row of Array.isArray(data)?data.slice(0,60):[]){
       if(typeof row?.id!=='string'||!/^\d{1,12}$/.test(row.id)||typeof row.title!=='string'||
@@ -54,7 +54,7 @@ window.guideAgenda=(()=>{
       byId.set(row.id,known?pickup(event,members,row.featured):event);
     }
     return [...byId.values(),...seed.filter(e=>e.reward)]
-      .filter(e=>e.end>=now&&(!e.start||e.start<=now))
+      .filter(e=>e.end>=at&&(!e.start||e.start<=at))
       .sort((a,b)=>a.end.localeCompare(b.end));
   }
   function tag(e){
@@ -94,16 +94,19 @@ window.guideAgenda=(()=>{
     const picks=events.filter(e=>e.pick);
     return picks.length?picks:events.slice(0,1);
   }
+  const modeOf=e=>!e?.members?'cover':e.members.length===1?'single':e.members.length===2?'double':'group';
+  const labelOf=e=>modeOf(e)==='double'?'더블 픽업':e?.choice?'선택 픽업':e?.pick?'사도 픽업':e?'진행 이벤트':'트릭컬 갤러리';
+  function headline(entry){
+    const mode=modeOf(entry);
+    const title=mode==='double'?entry.title:entry?.featured||entry?.short||entry?.title||'교주 수첩';
+    const subject=escape(title).replace(/(\([^()]*\))/g,'<small>$1</small>');
+    return mode==='group'?subject+' <small>외 '+(entry.members.length-1)+'명</small>':subject;
+  }
   function lobby(){
     const items=highlights();
     const entry=items.find(e=>e.id===featuredId)||items[0];
     featuredId=entry?.id||'';
-    const count=entry?.members?.length||0;
-    const mode=count===2?'double':count>2?'group':count?'single':'cover';
-    const title=count===2?entry.title:entry?.featured||entry?.short||entry?.title||'교주 수첩';
-    const caption=mode==='double'?'더블 픽업':entry?.choice?'선택 픽업':entry?.pick?'사도 픽업':entry?'진행 이벤트':'트릭컬 갤러리';
-    const subject=escape(title).replace(/(\([^()]*\))/g,'<small>$1</small>');
-    const name=mode==='group'?subject+' <small>외 '+(count-1)+'명</small>':subject;
+    const mode=modeOf(entry),caption=labelOf(entry),name=headline(entry);
     const when=entry?format(entry.end)+' '+entry.end.slice(11)+'까지':'전체 일정 보기';
     const icon=e=>e.featured?face(e.featured):'<img src="./art/cover.webp" alt="">';
     const multiple=items.length>1;
@@ -115,7 +118,7 @@ window.guideAgenda=(()=>{
       <div class="lobby-sky" aria-hidden="true"><i></i><b></b><em></em></div>
       <h1>트릭컬 <span>공략집</span></h1>
       <div class="lobby-info">
-        <button type="button" class="lobby-deadline" ${agenda} aria-label="${escape(entry?.title||title)} · ${when} · 이벤트와 픽업 일정 열기">
+        <button type="button" class="lobby-deadline" ${agenda} aria-label="${escape(entry?.title||'교주 수첩')} · ${when} · 이벤트와 픽업 일정 열기">
           <span class="lobby-label">${caption} ${entry?tag(entry):''}</span>
           <strong aria-live="polite">${name}</strong>
           <span class="lobby-until">${when} ${ico('next')}</span>
@@ -152,23 +155,27 @@ window.guideAgenda=(()=>{
     if(el.isConnected&&Math.abs(dx)>48&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-y)*1.5)
       switchPickup(el,null,dx<0?1:-1);
   },{passive:true});
+  const eventKey=e=>e.id+'-'+e.end;
+  function ticket(e){
+    const mode=modeOf(e);
+    const art=e.members?'<span class="ticket-art" aria-hidden="true">'+lobbyArt(e)+'</span>':calendar(e);
+    return `<button type="button" class="ag-perf" data-mode="${mode}" data-event="${eventKey(e)}"
+        aria-label="${labelOf(e)} · ${escape(e.title)} · ${until(e.end)}까지" aria-haspopup="dialog" aria-controls="agenda">
+      <span class="ag-banner"><span class="ag-flag">${ico('star')} ${labelOf(e)}</span>${tag(e)}</span>
+      <strong>${headline(e)}</strong><span class="ag-till">${until(e.end)}까지</span>${art}
+    </button>`;
+  }
   function summary(){
     if(compact)return lobby();
     if(!events.length)return '';
-    const event=events.find(e=>!e.pick);
-    const pick=events.find(e=>e.pick);
-    const picks=events.filter(e=>e.pick&&e.end===pick.end);
-    const other=picks.slice(1).reduce((n,e)=>n+(e.members?.length||1),0);
-    const label=pick?(pick.members?.length>2?pick.featured+' 외 '+(pick.members.length-1)+'명':pick.title):event.label||event.title;
-    const portraits=people(picks);
-    const attrs='type="button" aria-haspopup="dialog" aria-controls="agenda"';
-    const headline=escape(label)+(other?' · '+(picks[1].choice?'선택 '+other+'종':'외 '+other+'명'):'');
-    return `<button ${attrs} class="ag-ticket">
-        <span class="ag-perf"><span class="ag-banner"><span class="ag-flag">${ico('star')} ${pick?'사도 픽업':'이벤트'} ${ico('star')}</span>${tag(pick||event)}</span>
-          <strong>${headline}</strong><span class="ag-till">${until((pick||event).end)}까지</span>
-          ${pick?portraits:calendar(event)}<i aria-hidden="true">✦</i></span>
-        <span class="ag-foot">${ico('date')}${event&&pick?'<span>'+escape(event.label||event.short||event.title)+'</span>'+tag(event):'이벤트 · 픽업 일정'}${more}</span>
-      </button>`;
+    const picks=highlights();
+    const event=picks[0].pick&&events.find(e=>!e.pick);
+    return `<div class="ag-ticket">
+      <div class="ag-banners">${picks.map(ticket).join('')}</div>
+      <button type="button" class="ag-foot" aria-haspopup="dialog" aria-controls="agenda">
+        ${ico('date')}${event?'<span>'+escape(event.label||event.short||event.title)+'</span>'+tag(event):'이벤트 · 픽업 일정'}${more}
+      </button>
+    </div>`;
   }
   const sheet=document.createElement('dialog');
   sheet.id='agenda';
@@ -185,7 +192,7 @@ window.guideAgenda=(()=>{
       <small>${days[d]}</small><b>${+date.slice(8)}</b>${mark}</button>`;
   }
   function item(e){
-    return `<a class="ag-item ag-type-${e.pick?2:0}" href="${board}detail/${e.id}" target="_blank" rel="noopener noreferrer">
+    return `<a class="ag-item ag-type-${e.pick?2:0}" data-agenda-item="${eventKey(e)}" href="${board}detail/${e.id}" target="_blank" rel="noopener noreferrer">
       ${e.pick?people([e]):calendar(e)}
       <div><small>${e.members?.length===2?'더블 픽업':e.choice?'선택 픽업':e.pick?'사도 픽업':'이벤트'} ${ico('out')}</small>
         <strong>${escape(e.title)}</strong><p>${until(e.end)} 종료</p></div>${tag(e)}</a>`;
@@ -235,14 +242,25 @@ window.guideAgenda=(()=>{
     if(el)el.innerHTML=summary();
     if(sheet.open)draw();
   }
+  function openEvent(key,data=feed){
+    setData(data);
+    const target=events.find(e=>eventKey(e)===key);
+    filter=target?.pick?'pick':target?'event':'all';
+    selected=target?.end.slice(0,10)||'';
+    week=selected?Math.floor((Date.parse(selected)-Date.parse(today))/(7*day)):0;
+    draw(target?'[data-agenda-item="'+eventKey(target)+'"]':'[data-close]');
+    if(target)sheet.querySelector('.ag-item:focus')?.scrollIntoView({block:'nearest'});
+  }
+  function searchEntries(data){
+    return schedules(data,clock()).map(e=>({key:eventKey(e),title:e.title,label:labelOf(e),end:e.end,
+      source:e.members?face(e.featured):ico('date'),pick:e.pick,members:e.members||[]}));
+  }
   document.addEventListener('click',e=>{
     const button=e.target.closest('.ag-home button');
     if(!button)return;
     const {pick,step}=button.dataset;
     if(pick||step)return switchPickup(button.closest('.ag-home'),pick,Number(step));
-    filter='all';selected='';week=0;
-    update(feed);
-    draw('[data-close]');
+    openEvent(button.dataset.event);
   });
   sheet.addEventListener('click',e=>{
     if(e.target===sheet||e.target.closest('[data-close]'))return sheet.close();
@@ -271,5 +289,5 @@ window.guideAgenda=(()=>{
     setTimeout(()=>{if(!document.hidden)refresh();tick();},60010-Date.now()%60000);
   }
   tick();
-  return {home,update};
+  return {home,update,searchEntries,openEvent};
 })();

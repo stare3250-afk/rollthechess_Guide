@@ -114,7 +114,8 @@ async function refresh(){
     if(!current){current=first;if(active?.isConnected)draw(active,current);}
   }
 }
-export async function mount(content){
+export function snapshot(){return current||first;}
+export async function mount(content,view){
   if(!await ready)return;
   const home=content.querySelector('.toc');
   const slot=home?.querySelector('#home-stats');
@@ -124,7 +125,12 @@ export async function mount(content){
   card.setAttribute('aria-label','최근 집계');
   slot.replaceChildren(card);
   active=card;
-  if(current)draw(card,current);
+  if(view){
+    expanded=view==='team';
+    draw(card,snapshot());
+    card.querySelector('.record-trigger').focus({preventScroll:true});
+    card.scrollIntoView({block:'center',behavior:'instant'});
+  }else if(current)draw(card,current);
   else card.textContent='최근 집계를 불러오는 중…';
   refresh();
 }

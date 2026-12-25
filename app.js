@@ -150,10 +150,12 @@ function illustration(g,eager=false){
   return `<img class="guide-art" src="./art/guides/${g.id}.webp" alt="" style="--focus:${g.imageX}%" loading="${eager?'eager':'lazy'}" decoding="async">`;
 }
 function pinShelf(){
-  const picks=saved.size?[...saved].reverse().slice(0,previewLimit):catalog.suggestions;
+  const pinned=[...saved].reverse().slice(0,previewLimit);
+  const picks=[...pinned,...catalog.suggestions.filter(id=>!saved.has(id))].slice(0,previewLimit);
+  const mixed=pinned.length>0&&pinned.length<picks.length;
   if(!picks.length)return '';
-  return `<div class="shelf-head"><h2>${svg('mark')}${saved.size?'내 책갈피':'추천 공략'}</h2>
-    <a href="${mobile?.matches&&!saved.size?'#all':'#saved'}">${saved.size?'모두 보기':mobile?.matches?'전체 보기':'내 책갈피'}${svg('next')}</a></div>
+  return `<div class="shelf-head"><h2>${svg('mark')}${mixed?'책갈피 · 추천 공략':saved.size?'내 책갈피':'추천 공략'}</h2>
+    <a href="${mobile?.matches&&!saved.size?'#all':'#saved'}">${mixed?'내 책갈피':saved.size?'모두 보기':mobile?.matches?'전체 보기':'내 책갈피'}${svg('next')}</a></div>
     <div class="pins count-${picks.length}">${picks.map(id=>{
       const g=byId.get(id);
       return `<article class="pin ${ribbonTheme(g)}">
@@ -246,7 +248,11 @@ function setupLounge(){
       }
     }catch{ /* A cached or bundled copy remains readable offline. */ }
     const slot=content.querySelector('.lounge-slot');
-    if(!slot||!changed)return;
+    if(!changed)return;
+    if(!slot){
+      if(query.value.trim()&&!$('#agenda')?.open)render(false);
+      return;
+    }
     const focused=slot.querySelector(':focus')?.dataset.lounge;
     window.guideAgenda?.update(lounge.events);
     slot.innerHTML=loungeMarkup(lounge);
@@ -455,9 +461,61 @@ function matchParts(text){
   }
   return found;
 }
+// Use the same current announcements, news and battle season as the notebook.
+let recordModule,pendingRecord='';
+function loadRecords(){
+  return import('./record/card.js'+appQuery).then(m=>recordModule=m);
+}
+function homeMatches(q,tokens){
+  if(!q||!tokens.length)return [];
+  const matches=(...parts)=>{
+    const haystack=parts.map(clean).join(' ');
+    return tokens.every(t=>haystack.includes(t));
+  };
+  const hits=[];
+  const events=window.guideAgenda?.searchEntries(lounge?.events)||[];
+  if(q==='일정'||q==='전체일정'||q==='캘린더'){
+    hits.push({type:'schedule',label:'일정',title:'이벤트 · 픽업 일정',info:'진행 중인 일정 '+events.length+'건',art:svg('date'),event:'all'});
+  }else{
+    for(const e of events){
+      const subjects=e.members.flatMap(name=>[name.replace(/\([^)]*\)/g,'')+' 픽업','픽업 '+name]);
+      if(!matches(e.label,e.title,e.pick?'사도 픽업 일정':'이벤트 일정',e.title+e.label,e.end.slice(0,10),...subjects))continue;
+      hits.push({type:'schedule',label:e.label,title:e.title,info:e.end.slice(5).replace('-','.').replace('T',' ')+'까지',art:e.source,event:e.key});
+    }
+  }
+  if(lounge)for(const kind of loungeKinds){
+    const post=lounge[kind],patch=kind==='patch',label=patch?'패치노트':'개발자 노트';
+    const alias=patch?'금주 패치 업데이트':'개발자 노트 개발 노트';
+    if(matches(label,alias,post.title,post.date,...post.points)){
+      hits.push({type:'news',label,title:post.title.replace(/^\[[^\]]+\]\s*/,''),info:post.date.replaceAll('-','.')+' · 공식 라운지',art:svg('note'),url:loungeLink(post.id)});
+    }
+  }
+  const season=recordModule?.snapshot();
+  const about=season?[season.title,season.boss,season.title+' '+season.boss]:[];
+  const context=season?season.title+' · '+season.boss:'트릭컬 레코드';
+  const top=season?.top.map(p=>p.name)||[];
+  if(matches('픽률 TOP 3','픽률 순위','사용률','트릭컬 레코드',...about,...top,...top.map(n=>n+' 픽률'))){
+    hits.push({type:'battle',label:'1~300위',title:'픽률 TOP 3',info:context,art:svg('star'),record:'rates'});
+  }
+  const team=season?.rows.flat()||[];
+  if(matches('인기 조합','트릭컬 레코드','추천 덱','전열 중열 후열',...about,...team,...team.map(n=>n+' 조합'))){
+    hits.push({type:'battle',label:'1~100위',title:'인기 조합',info:context,art:svg('list'),record:'team'});
+  }
+  return hits;
+}
+function featureRow(hit){
+  const tag=hit.url?'a':'button';
+  const attrs=hit.url?ext(hit.url):hit.event?'type="button" aria-haspopup="dialog" aria-controls="agenda" data-schedule="'+esc(hit.event)+'"':
+    'type="button" data-home-record="'+hit.record+'"';
+  return `<${tag} class="feature-row feature-${hit.type}" ${attrs}>
+    <span class="feature-icon" aria-hidden="true">${hit.art}</span>
+    <span class="feature-copy"><strong>${esc(hit.title)}</strong><span><b>${hit.label}</b>${esc(hit.info)}</span></span>
+    ${svg(hit.url?'out':'next')}
+  </${tag}>`;
+}
 function results(text){
   const q = clean(text);
-  const cardQuestion=/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
+  const cardQuestion=q==='카강'||/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
   const found = guides.filter(g=>tokens.length&&tokens.every(t=>terms.get(g.id).includes(t)));
   const card=byId.get('card-level');
@@ -468,10 +526,11 @@ function results(text){
   const score=g=>cardQuestion&&g===card?-1:clean(g.title)===q?0:clean(g.title).startsWith(q)?1:clean(g.title).includes(q)?2:clean(g.tags).includes(q)?3:4;
   found.sort((a,b)=>score(a)-score(b));
   const channels=official.filter(c=>q&&clean(c.title+' '+c.icon).includes(q));
-  const total=found.length+channels.length;
+  const features=homeMatches(q,tokens);
+  const total=features.length+found.length+channels.length;
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
 function empty(title,msg,label,to='#all'){
@@ -1209,7 +1268,11 @@ function render(animate=true,resetScroll=false){
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
-  if(content.querySelector('.toc'))import('./record/card.js'+appQuery).then(m=>m.mount(content)).catch(err=>console.warn('최근 집계',err));
+  if(content.querySelector('.toc')){
+    const view=pendingRecord;
+    pendingRecord='';
+    loadRecords().then(m=>m.mount(content,view)).catch(err=>console.warn('최근 집계',err));
+  }
   if(initial&&canMove()){
     content.querySelector('.toc')?.classList.add('intro');
     revealRows('.expanded .cover-choice,.guide-list .result,.channels a',35);
@@ -1238,6 +1301,20 @@ function render(animate=true,resetScroll=false){
 }
 document.addEventListener('click',e=>{
   respondToClick(e);
+  const schedule=e.target.closest('[data-schedule]');
+  if(schedule){
+    window.guideAgenda.openEvent(schedule.dataset.schedule,lounge?.events);
+    return;
+  }
+  const record=e.target.closest('[data-home-record]');
+  if(record){
+    pendingRecord=record.dataset.homeRecord;
+    if(mobile?.matches)setMobileSearch(false);
+    query.value='';
+    if(location.hash==='#home'||!location.hash)render(false,true);
+    else location.hash='#home';
+    return;
+  }
   const topicButton=e.target.closest('[data-lounge]');
   if(topicButton){
     loungeTab=topicButton.dataset.lounge;
@@ -1317,7 +1394,10 @@ document.addEventListener('click',e=>{
 });
 // The hash changes immediately. Only the matching tap waits for its short
 // release animation. A newer navigation always supersedes this one.
+let queryHash='';
 window.addEventListener('hashchange',async()=>{
+  // A new search can already have rendered between the URL change and this event.
+  if(queryHash===location.hash&&query.value.trim()&&document.activeElement===query)return;
   if(mobile?.matches)setMobileSearch(false);
   const press=coverPress;
   if(press&&press.hash===location.hash){
@@ -1337,7 +1417,14 @@ window.addEventListener('storage',e=>{
     else refreshHistory();
   }
 });
-query.addEventListener('input',()=>{render(false);if(mobile?.matches)window.scrollTo(0,0);});
+query.addEventListener('focus',()=>{
+  if(!recordModule)loadRecords().then(()=>{if(query.value.trim())render(false);}).catch(()=>{});
+});
+query.addEventListener('input',()=>{
+  queryHash=location.hash;
+  render(false);
+  if(mobile?.matches)window.scrollTo(0,0);
+});
 $('#search').addEventListener('submit',e=>{e.preventDefault();query.blur();render(true,true);});
 function clearInput(){query.value='';render(false);query.focus();}
 $('#reset').addEventListener('click',clearInput);

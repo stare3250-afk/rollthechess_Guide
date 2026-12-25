@@ -5,7 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
-const files=new Map(['index.html','app.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
+const files=new Map(['index.html','crayon.svg','app.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
   'butter.js','mobile.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
@@ -27,7 +27,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
       if(name==='catalog.js')validated=true;
       res.writeHead(304).end();return;
     }
-    const type=name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html';
+    const type=name.endsWith('.svg')?'image/svg+xml':name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html';
     res.writeHead(200,{'Content-Type':type+'; charset=utf-8'}).end(body);
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -42,6 +42,24 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await first.goto(home);
   await first.waitForFunction(()=>navigator.serviceWorker.controller||
     navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'));
+  // PC displays each announcement once, including simultaneous pickups.
+  await first.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
+  await first.evaluate(()=>window.guideAgenda.update([]));
+  assert.equal(await first.locator('.ag-banners .ag-perf').count(),2);
+  assert.equal(await first.locator('.ag-perf[data-mode=single] img').count(),1);
+  const groupTicket=first.locator('.ag-perf[data-mode=group]');
+  assert.equal(await groupTicket.locator('img').count(),5);
+  await groupTicket.click();
+  assert.match(await first.locator('#agenda .ag-item:focus').innerText(),/클로에/);
+  await first.locator('#agenda [data-close]').click();
+  await first.evaluate(()=>window.guideAgenda.update([{
+    id:'123',pick:true,title:'더블 픽업',members:['클로에','바롱'],start:'2026-12-25T10:00',end:'2026-12-31T10:59'
+  }]));
+  assert.equal(await first.locator('.ag-banners .ag-perf').count(),3);
+  assert.equal(await first.locator('.ag-perf[data-mode=double] img').count(),2);
+  await first.locator('.ag-foot').click();
+  assert.equal(await first.locator('#agenda .ag-item[data-agenda-item^="123-"]').count(),1);
+  await first.locator('#agenda [data-close]').click();
   await first.clock.setFixedTime(new Date('2030-12-31T10:59:59+09:00'));
   await first.evaluate(()=>window.guideAgenda.update([
     {id:'1',pick:true,title:'모집',start:'2030-12-24T13:00',end:'2030-12-31T10:59'}
@@ -99,6 +117,42 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   // Test the same pickup art, date cutoff and source links that the mobile home uses.
   await returned.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
   await returned.evaluate(()=>window.guideAgenda.update([]));
+  // Recently saved links take precedence. Keep three unique cards at every step.
+  const ids=()=>returned.locator('.pin .ribbon').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
+  const suggestions=await ids();
+  assert.equal(new Set(suggestions).size,3);
+  const savedFirst=[];
+  for(let i=0;i<3;i++){
+    const next=returned.locator('.pin .ribbon[aria-pressed=false]').last();
+    savedFirst.unshift(await next.getAttribute('data-id'));
+    await next.tap();
+    const expected=[...savedFirst,...suggestions.filter(id=>!savedFirst.includes(id))];
+    assert.deepEqual(await ids(),expected);
+    assert.equal(await returned.locator('.pin .ribbon[aria-pressed=true]').count(),i+1);
+  }
+  for(let i=0;i<3;i++)await returned.locator('.pin .ribbon[aria-pressed=true]').first().tap();
+  assert.deepEqual(await ids(),suggestions);
+
+  // Search a pickup by member, open its row, and jump to both record views.
+  await returned.locator('#mobile-search').tap();
+  const query=returned.locator('#query');
+  await query.fill('픽업');
+  assert.equal(await returned.locator('[data-schedule]').count(),2);
+  await query.fill('크레페픽업');
+  assert.equal(await returned.locator('[data-schedule]').count(),1);
+  await query.fill('클로에픽업');
+  await returned.locator('[data-schedule]').tap();
+  assert.match(await returned.locator('#agenda .ag-item:focus').innerText(),/클로에/);
+  await returned.locator('#agenda [data-close]').tap();
+  await query.fill('패치노트');
+  assert.equal(await returned.locator('a.feature-news').getAttribute('target'),'_blank');
+  for(const [term,view] of [['인기 조합','team'],['픽률','rates']]){
+    if(view==='rates')await returned.locator('#mobile-search').tap();
+    await query.fill(term);
+    await returned.locator('[data-home-record="'+view+'"]').tap();
+    await returned.locator('.record-trigger[aria-expanded="'+(view==='team')+'"]').waitFor();
+  }
+  await returned.evaluate(()=>scrollTo(0,0));
   const mobileSizes=[[320,675],[360,640],[370,675],[390,810]];
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});

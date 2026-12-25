@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 14" preserveAspectRatio="none">
+  <!-- Two passes of wax over the same patch of paper. Recolour as a CSS mask. -->
+  <filter id="wax" x="-5%" y="-25%" width="110%" height="150%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".44 .62" numOctaves="3" seed="8" result="grain"/>
+    <feDisplacementMap in="SourceGraphic" in2="grain" scale="3.9" xChannelSelector="G" yChannelSelector="B" result="edge"/>
+    <feColorMatrix in="grain" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  5.4 0 0 0 -1.53"/>
+    <feComposite in="edge" operator="in"/>
+  </filter>
+  <g filter="url(#wax)" fill="#ffda78">
+    <path d="M2 7L10 5 7 4.6Q30 2 54 2.8L48 2Q78 .5 111 2L105 2.6 134 2 141 3.5 138 5 143 6 138 7 140 9Q103 8 72 10L84 9 41 11 48 10 5 12 8 10 1 10Z"/>
+    <path opacity=".66" d="M4 8L31 5 17 5 57 2 81 1 21 2 15 4 8 4ZM6 13L52 9 103 7 124 8 141 7 136 10 92 10 113 11 64 11 29 13 35 12Z"/>
+    <path opacity=".5" d="M3 5L25 1 12 4ZM49 13L66 12 101 12ZM111 11L143 10 134 11ZM92 1L138 .5 128 1.8Z"/>
+  </g>
+</svg>

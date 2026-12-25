@@ -138,18 +138,33 @@ function changeSubject(button){
   stopTurn();
   const open=button.getAttribute('aria-expanded')==='false';
   const wrap=button.closest('.subjects');
+  const panel=button.nextElementSibling;
+  const last=wrap.querySelector('.entries:not([hidden])');
+  const sameRow=last&&getComputedStyle(wrap).display==='grid';
+  const previous=sameRow?last.getBoundingClientRect().height:0;
   for(const other of wrap.querySelectorAll('[data-subject]')){
     const active=other===button&&open;
     other.setAttribute('aria-expanded',String(active));
-    other.nextElementSibling.hidden=!active;
+    other.nextElementSibling.hidden=other!==button;
   }
-  const panel=button.nextElementSibling;
-  if(open){
-    pulse(panel,[{opacity:.45,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],195);
-    if(button.getBoundingClientRect().top<tabs.getBoundingClientRect().bottom||
-      panel.getBoundingClientRect().bottom>window.innerHeight)
-      button.scrollIntoView({block:'start',behavior:canMove()?'smooth':'instant'});
+  const box=panel.getBoundingClientRect();
+  const scroll=open&&(button.getBoundingClientRect().top<tabs.getBoundingClientRect().bottom||
+      box.bottom>window.innerHeight);
+  if(canMove()){
+    panel.inert=!open;
+    panel.style.overflow='clip';
+    const folded={height:previous+'px',opacity:0};
+    const full={height:box.height+'px',opacity:1};
+    tween(panel,open?[folded,full]:[full,{height:'0px',opacity:0}],open?300:205,0,()=>{
+      panel.hidden=!open;
+      panel.inert=false;
+      panel.style.removeProperty('overflow');
+    });
+    if(open)revealRows('.entries:not([hidden]) .entry',45);
+  }else{
+    panel.hidden=!open;
   }
+  if(scroll)button.scrollIntoView({block:'start',behavior:canMove()?'smooth':'instant'});
 }
 function markLabel(g){
   return esc(g.title + (saved.has(g.id)?' 책갈피 해제':' 책갈피 추가'));
@@ -226,7 +241,7 @@ function all(topic,audience=''){
   const top=`<div class="list-head">${heading(name,list.length,'list')}
     <a href="#all">분류 선택${svg('next')}</a></div>`;
   const topicNav=`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
-    `<a href="${listRoute(id,audience)}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
+    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
   ).join('')}</nav>`;
   const rows=list.length?list.map(g=>item(g,0,!audience)).join(''):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
@@ -299,10 +314,25 @@ function paperCopy(){
   sheet.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
   return sheet;
 }
-let cancelCover=null;
+// Keep visual layers disposable. Navigation, resize and the ribbon can
+// interrupt a transition without waiting for any timers or changing the route.
+const transitions=new Set();
+const glide='cubic-bezier(.2,.78,.23,1)';
+function tween(node,frames,duration,delay=0,cleanup,easing=glide){
+  if(!node||!canMove()){cleanup?.();return;}
+  const effect=node.animate(frames,{duration,delay,easing,fill:'backwards'});
+  const finish=()=>{
+    if(!transitions.delete(finish))return;
+    effect.onfinish=effect.oncancel=null;
+    effect.cancel();
+    cleanup?.();
+  };
+  transitions.add(finish);
+  effect.onfinish=effect.oncancel=finish;
+}
 function stopTurn(){
   if(cancelTurn)cancelTurn();
-  if(cancelCover)cancelCover();
+  for(const finish of transitions)finish();
   // Cancelling a press (e.g. on resize) must still let the new hash render.
   coverPress?.animation.cancel();
 }
@@ -352,7 +382,7 @@ function turnPage(outgoing,reverse){
   const back=layer('turn-back',fold);
   const light=layer('fold-light',back);
   const frames=curlFrames(box.width,height,reverse);
-  const options={duration:box.width<650?485:550,easing:'linear',fill:'both'};
+  const options={duration:turnDuration(box.width),easing:'linear',fill:'both'};
   const effects=[];
   const finish=()=>{
     if(cancelTurn!==finish)return;
@@ -405,10 +435,43 @@ function releaseTouch(e){
   held=null;
 }
 function clearTouch(){
+  clearHover();
   releaseTouch();
   tapEffect?.remove();
   tapEffect=null;
 }
+// Move a single reflection with the mouse. Read the card only once per
+// frame, even on high polling rate mice. A touch drag never drives parallax.
+let hoverCard=null,hoverFrame=0,hoverX=0,hoverY=0;
+function clearHover(){
+  if(hoverFrame)cancelAnimationFrame(hoverFrame);
+  hoverFrame=0;
+  hoverCard?.classList.remove('tracking');
+  hoverCard=null;
+}
+function paintHover(){
+  hoverFrame=0;
+  const card=hoverCard;
+  if(!card||!card.isConnected||!canMove()||held||coverPress)return;
+  const {x,y}=pressure(card.getBoundingClientRect(),hoverX,hoverY);
+  const dx=x/50-1,dy=y/50-1;
+  const depth=card.classList.contains('tools')?1.2:2.5;
+  card.style.setProperty('--lean','rotateX('+(dy*depth).toFixed(2)+'deg) rotateY('+(-dx*depth).toFixed(2)+'deg)');
+  card.style.setProperty('--pan',(-dx*5).toFixed(1)+'px '+(-dy*3).toFixed(1)+'px');
+  card.style.setProperty('--glow',x.toFixed(1)+'% '+y.toFixed(1)+'%');
+  card.classList.add('tracking');
+}
+content.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'||e.buttons||!canMove()||held||coverPress||cancelTurn)return;
+  const card=e.target.closest('.expanded .cover-choice:not(.moving)');
+  if(card!==hoverCard){clearHover();hoverCard=card;}
+  if(!card)return;
+  hoverX=e.clientX;hoverY=e.clientY;
+  if(!hoverFrame)hoverFrame=requestAnimationFrame(paintHover);
+},{passive:true});
+content.addEventListener('pointerout',e=>{
+  if(hoverCard&&!hoverCard.contains(e.relatedTarget))clearHover();
+},{passive:true});
 function pressure(rect,x,y){
   const axis=(p,start,size)=>Math.max(-1,Math.min(1,(p-start)/Math.max(1,size)*2-1));
   const dx=axis(x,rect.left,rect.width),dy=axis(y,rect.top,rect.height);
@@ -419,6 +482,7 @@ content.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||!unmodified(e)||!canMove())return;
   const el=e.target.closest(touchTargets);
   if(!el)return;
+  clearHover();
   releaseTouch();
   const rect=el.getBoundingClientRect();
   const hit=pressure(rect,e.clientX,e.clientY);
@@ -480,66 +544,140 @@ function respondToClick(e){
   coverPress?.animation.cancel();
   coverPress={hash:el.hash,animation};
 }
-// Measure the old photo before the hash route replaces the directory.
-function coverOrigin(next){
+// Preserve the on-screen position of each illustration across the two layouts.
+// Only the three photos move. The real links are immediately usable.
+function directoryState(){
   const shelf=content.querySelector('.guide-covers');
   if(!shelf)return null;
-  const prior=shelf.querySelector('[aria-current]')?.dataset.cover;
-  if(prior===next)return null;
-  const id=next||prior;
-  if(!id)return null;
-  const img=shelf.querySelector('[data-cover="'+id+'"] img');
-  if(!img)return null;
-  const rect=img.getBoundingClientRect();
-  if(!rect.width||rect.bottom<=tabs.getBoundingClientRect().bottom||rect.top>=window.innerHeight)return null;
-  return {id,rect,opening:shelf.classList.contains('expanded'),closing:!next};
+  const list=content.querySelector('.guide-list');
+  const photos=new Map();
+  const boundary=tabs.getBoundingClientRect().bottom;
+  for(const tile of shelf.querySelectorAll('[data-cover]')){
+    const box=tile.querySelector('.cover-photo').getBoundingClientRect();
+    if(box.width&&box.bottom>boundary&&box.top<window.innerHeight)photos.set(tile.dataset.cover,box);
+  }
+  return {photos,list,box:list?.getBoundingClientRect(),boundary,
+    audience:shelf.querySelector('[aria-current]')?.dataset.cover,
+    topic:list?.querySelector('.jump [aria-current]')?.dataset.topic};
 }
-function settleCover(origin){
-  const card=content.querySelector('[data-cover="'+origin.id+'"]');
-  if(!card)return;
-  const photo=card.querySelector('img');
-  const from=origin.rect;
-  card.classList.add('moving');
-  const to=photo.getBoundingClientRect();
-  // Animate the frame so object-fit can recrop the picture without distorting it.
-  const at=(r,k=1)=>({
-    width:r.width*k+'px',height:r.height*k+'px',
-    transform:'translate('+(r.left-to.left-r.width*(k-1)/2)+'px,'+(r.top-to.top-r.height*(k-1)/2)+'px)'
+function direction(before,after,order){
+  return Math.sign(order.indexOf(after)-order.indexOf(before));
+}
+function foldCovers(origin,opening,selected){
+  const tiles=Array.from(content.querySelectorAll('.cover-choice'));
+  for(const tile of tiles)tile.classList.add('moving');
+  const targets=tiles.map(tile=>tile.querySelector('.cover-photo').getBoundingClientRect());
+  tiles.forEach((tile,i)=>{
+    const photo=tile.querySelector('img'),to=targets[i];
+    const from=origin.photos.get(tile.dataset.cover);
+    const primary=tile.dataset.cover===selected;
+    const delay=primary?0:24+i*18;
+    const duration=opening?360:405;
+    const done=()=>tile.classList.remove('moving');
+    if(!from||!to.width){
+      tween(tile,[{opacity:0,transform:'translateY(16px) scale(.96)'},{opacity:1,transform:'none'}],270,delay,done);
+      return;
+    }
+    // Animate the crop box so even a wide strip folding to a square keeps
+    // the actual aspect ratio of its artwork throughout the flight.
+    const frame=r=>({width:r.width+'px',height:r.height+'px',
+      transform:'translate3d('+(r.left-to.left)+'px,'+(r.top-to.top)+'px,0)'});
+    tween(photo,[{...frame(from),boxShadow:'0 5px 16px #38261030,0 0 0 5px #fff'},
+      {...frame(to),boxShadow:'0 0 0 transparent,0 0 0 0 #fff'}],
+      duration,delay,done,'cubic-bezier(.25,.72,.19,1)');
+    tween(tile.querySelector('.cover-copy'),[
+      {opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],215,delay+125);
+    if(!opening)tween(tile.querySelector('.cover-arrow'),[
+      {opacity:0,scale:'.55'},{opacity:1,scale:'1.12',offset:.64},{opacity:1,scale:'1'}],215,delay+185);
   });
-  const keys=[{...at(from),easing:'ease-out'},
-    {...at(from,origin.opening?1.01:1.025),offset:origin.opening ? .055 : .2,easing:'cubic-bezier(.19,.78,.21,1)'},at(to)];
-  const flight=photo.animate(keys,{duration:origin.opening?295:origin.closing?365:245});
-  const finish=()=>{
-    if(cancelCover!==finish)return;
-    cancelCover=null;
-    card.classList.remove('moving');
-    flight.cancel();
-  };
-  cancelCover=finish;
-  flight.onfinish=flight.oncancel=finish;
-  for(const other of content.querySelectorAll('.cover-choice:not(.moving)')){
-    other.animate([{opacity:.16,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
-      {duration:220,delay:70,easing:'ease-out',fill:'backwards'});
+}
+// Move only the previous, visible list into a clipped, noninteractive layer.
+// Use its pre-scroll coordinates so switching from deep in a list is stable.
+function leaveList(origin,dir){
+  const {list,box,boundary}=origin;
+  if(!list||box.bottom<=boundary||box.top>=window.innerHeight)return;
+  const paper=leaves.getBoundingClientRect();
+  const y=Math.max(boundary,box.top,paper.top);
+  const end=Math.min(box.bottom,paper.bottom,window.innerHeight);
+  if(end<=y)return;
+  const layer=document.createElement('div');
+  layer.className='leaving-list';
+  layer.inert=true;
+  layer.setAttribute('aria-hidden','true');
+  Object.assign(layer.style,{top:y-paper.top+'px',height:end-y+'px',
+    left:box.left-paper.left+'px',width:box.width+'px'});
+  list.style.marginTop=box.top-y+'px';
+  layer.append(list);
+  leaves.append(layer);
+  const shift=dir?'translateX('+(-dir*42)+'px)':'translateY(30px)';
+  tween(list,[{opacity:1,transform:'none'},{opacity:0,transform:shift}],160,0,()=>layer.remove(),'ease-out');
+}
+function revealRows(selector,delay,dir=0){
+  const nodes=Array.from(content.querySelectorAll(selector)).slice(0,8);
+  const start=dir?'translateX('+(dir*32)+'px)':'translateY(19px)';
+  for(const [i,node] of nodes.entries()){
+    tween(node,[{opacity:0,transform:start},{opacity:1,transform:'none'}],255,delay+i*26);
+  }
+}
+function changeDirectory(origin){
+  const shelf=content.querySelector('.guide-covers');
+  const list=content.querySelector('.guide-list');
+  const active=shelf.querySelector('[aria-current]');
+  const id=active?.dataset.cover;
+  if(!origin||Boolean(list)!==Boolean(origin.list)){
+    const opening=Boolean(list);
+    if(origin){
+      if(!opening)leaveList(origin,0);
+      foldCovers(origin,opening,id||origin.audience);
+    }else revealRows('.cover-choice',0);
+    if(opening){
+      tween(list,[{opacity:0,transform:'translateY(27px)'},{opacity:1,transform:'none'}],300,105);
+      revealRows('.result,.empty',155);
+    }
+    return;
+  }
+  if(!list)return;
+  const topic=list.querySelector('.jump [aria-current]')?.dataset.topic;
+  const side=direction(origin.audience,id,[...audiences.keys()]);
+  const dir=side||direction(origin.topic,topic,[...Object.keys(topics),'build'])||1;
+  leaveList(origin,dir);
+  if(side&&active)tween(active,[
+    {transform:'translateY(4px) scale(.94)'},{transform:'translateY(-3px) scale(1.02)',offset:.62},
+    {transform:'none'}],315);
+  tween(list,[{opacity:0,transform:'translateX('+(dir*24)+'px)'},{opacity:1,transform:'none'}],240,80);
+  revealRows('.result,.empty',105,dir);
+}
+const turnDuration=width=>width<650?485:550;
+function landPage(back){
+  // The new sheet is revealed from the outer edge on the way forward.
+  // On the way back its inert face stays visible until the fold has landed.
+  const parts=Array.from(content.querySelectorAll(
+    '.expanded .cover-choice,.pin,.subject,.history-settings,.empty,.channels a,.result'
+  )).slice(0,7);
+  if(!back)parts.reverse();
+  const turn=turnDuration(leaves.getBoundingClientRect().width);
+  for(const [i,part] of parts.entries()){
+    if(back){
+      tween(part,[{translate:'0 0'},{translate:'0 -4px',offset:.34},{translate:'0 0'}],245,turn+i*20);
+    }else{
+      tween(part,[{opacity:.12,translate:'0 24px',scale:'.97'},{opacity:1,translate:'0 0',scale:'1'}],
+        355,Math.round(turn*.35)+i*35);
+    }
   }
 }
 function animateView(mode,outgoing,active,origin){
   if(mode==='forward'||mode==='backward'){
-    turnPage(outgoing,mode==='backward');
-    pulse(active.querySelector('.icon'),[
+    const back=mode==='backward';
+    turnPage(outgoing,back);
+    landPage(back);
+    tween(active.querySelector('.icon'),[
       {transform:'translateY(1px) scale(.82)'},
-      {transform:'translateY(-3px) rotate(-9deg) scale(1.15)',offset:.45},
-      {transform:'none'}],360);
-  }else if(mode==='results'||mode==='filter'){
-    if(origin)settleCover(origin);
-    const lead=origin?.opening?75:0;
-    const section=content.querySelector('.guide-list');
-    if(lead&&section)section.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],
-      {duration:245,delay:lead,fill:'backwards',easing:'ease-out'});
-    const rows=content.querySelectorAll('.result,.channels,.empty,.pin,.simple');
-    for(const [i,row] of Array.from(rows).slice(0,7).entries()){
-      row.animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
-        {duration:180,delay:lead+i*18,fill:'backwards',easing:'ease-out'});
-    }
+      {transform:'translateY(-4px) rotate(-10deg) scale(1.2)',offset:.45},
+      {transform:'none'}],340,back?450:245);
+  }else if(mode==='filter'){
+    changeDirectory(origin);
+  }else if(mode==='results'){
+    revealRows('.result,.channels,.empty,.pin,.simple,.cover-choice',0);
   }else if(mode==='typing'){
     pulse(content.querySelector('.heading>span'),[{transform:'translateY(3px)',opacity:.55},{transform:'none',opacity:1}],145);
   }
@@ -600,14 +738,14 @@ function anchorSheet(){
 }
 function render(animate=true,resetScroll=false){
   const [route,topic='',audience='']=location.hash.slice(1).split('/');
+  clearHover();
   releaseTouch();
   stopTurn();
   coverPress=null;
   const text=query.value.trim();
   const initial=page===null;
   const mode=motionFor(route,topic+'/'+audience,text,animate);
-  const selection=route==='all'?topic:audience;
-  const origin=mode==='filter'?coverOrigin(audiences.has(selection)?selection:undefined):null;
+  const origin=mode==='filter'?directoryState():null;
   const activeCover=resetScroll?content.querySelector('.cover-choice:focus-visible')?.dataset.cover:null;
   const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
   const targetY=resetScroll?anchorSheet():null;
@@ -627,7 +765,10 @@ function render(animate=true,resetScroll=false){
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
-  if(initial&&canMove())content.querySelector('.toc')?.classList.add('intro');
+  if(initial&&canMove()){
+    content.querySelector('.toc')?.classList.add('intro');
+    revealRows('.expanded .cover-choice,.guide-list .result,.channels a',35);
+  }
   const headingText=content.querySelector('.heading h2')?.textContent;
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';
   if(!text)$('#status').textContent=headingText||'공략 목차';

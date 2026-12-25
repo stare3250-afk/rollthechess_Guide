@@ -124,8 +124,38 @@ async function feedback(){
   content.animate=()=>{};
   ui('motionEnabled=false');
   content.handlers.pointerdown(tap);
+  const mouse={...tap,pointerType:'mouse',buttons:0};
+  content.handlers.pointermove(mouse);
+  assert.equal(ui('hoverCard'),null);
   assert.equal(classes.size,0);
   ui('motionEnabled=true');
+  ui('let frames=0;const requestAnimationFrame=f=>{window.next=f;return ++frames};const cancelAnimationFrame=()=>{window.next=null}');
+  tile.isConnected=true;
+  tile.classList.contains=k=>classes.has(k);
+  tile.contains=el=>el===tile;
+  content.handlers.pointermove(tap);
+  assert.equal(ui('frames'),0);
+  content.handlers.pointermove(mouse);
+  content.handlers.pointermove({...mouse,clientX:60});
+  assert.equal(ui('frames'),1);
+  win.next();
+  assert.ok(classes.has('tracking'));
+  assert.equal(styles.get('--glow'),'20.0% 80.0%');
+  const lean=styles.get('--lean');
+  content.handlers.pointermove(mouse);win.next();
+  assert.notEqual(styles.get('--lean'),lean);
+  content.handlers.pointerout({relatedTarget:tile});
+  assert.ok(classes.has('tracking'));
+  content.handlers.pointerout({relatedTarget:null});
+  assert.equal(classes.size,0);
+  assert.equal(ui('direction("newbie","advanced",[...audiences.keys()])'),1);
+  assert.equal(ui('direction("common","newbie",[...audiences.keys()])'),-1);
+  assert.equal(ui('direction("battle","battle",Object.keys(topics))'),0);
+  ui('let ended=0;const fake={animate(){return {cancel(){}}}}; const add=()=>tween(fake,[],200,0,()=>ended++); add();add()');
+  assert.equal(ui('transitions.size'),2);
+  ui('stopTurn();stopTurn()');
+  assert.equal(ui('ended'),2);
+  assert.equal(ui('transitions.size'),0);
   for(const extra of [{button:2},{ctrlKey:true},{isPrimary:false}]){
     content.handlers.pointerdown({...tap,...extra});
     assert.equal(classes.size,0);
@@ -156,5 +186,5 @@ async function feedback(){
   ui('stopTurn()');await last.done;
   assert.deepEqual(Array.from(ui('renders')),['#all/advanced']);
 }
-feedback().then(()=>console.log('목차·검색·책갈피, 터치 위치, 스크롤 취소, 모션 설정, 빠른 분류 전환 검사 통과'))
+feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 모션 설정, 전환 방향과 중단, 빠른 분류 전환 검사 통과'))
   .catch(error=>{console.error(error);process.exitCode=1;});

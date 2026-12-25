@@ -53,7 +53,15 @@ assert.equal(run('validLounge({...lounge,patch:{...lounge.patch,id:"../other"}})
 assert.doesNotMatch(run('loungeMarkup({...lounge,note:{...lounge.note,points:["<img> → <script>"]}})'),/<img>|<script>/);
 assert.doesNotMatch(run('all("")'),/lounge-board/);
 assert.doesNotMatch(run('home()'),/최근 본 공략/);
-assert.equal((run('home()').match(/class="entry"/g)||[]).length,10);
+const front=run('home()');
+assert.doesNotMatch(front,/대상별 목차|data-subject|class="entry"/);
+assert.match(front,/class="starter" href="#begin"[\s\S]*?art\/guides\/beginner\.webp/);
+assert.ok(front.indexOf('quick-links')<front.indexOf('class="starter"'));
+assert.ok(front.indexOf('class="starter"')<front.indexOf('class="home-feed"'));
+assert.ok(front.indexOf('home-stats')<front.indexOf('pin-shelf'));
+assert.equal((front.match(/href="#begin"/g)||[]).length,1);
+assert.doesNotMatch(front,/feed-switch|aria-controls="home-(news|stats)"/);
+assert.match(front,/id="home-news"[\s\S]*?lounge-board[\s\S]*?id="home-stats"/);
 const covers=run('all("")');
 assert.doesNotMatch(covers,/data-guide=|class="result"|class="jump"/);
 assert.equal((covers.match(/data-cover=/g)||[]).length,3);
@@ -67,7 +75,7 @@ const artGuides=Array.from(run('guides.filter(g=>g.imageX!=null).map(g=>g.id)'))
 assert.deepEqual(artIds(covers),[]);
 assert.deepEqual(artIds(run('pinShelf()')),Array.from(run('catalog.suggestions')));
 assert.deepEqual(artIds(run('results("평농")')),['farm']);
-assert.equal(artIds(run('subjectIndex()')).length,10);
+assert.deepEqual(artIds(front),['beginner',...run('catalog.suggestions')]);
 assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>/);
 assert.equal(run('illustration({id:"no-image"})'),'');
 const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
@@ -127,7 +135,7 @@ for(const id of groups){
   assert.ok(selected.includes('data-cover="'+id+'" href="#all"'));
   assert.ok(selected.includes('class="guide-covers compact"'));
   assert.equal((selected.match(/aria-current="page"/g)||[]).length,2);
-  assert.ok(run('home()').includes('href="#all/'+id+'"'));
+  assert.ok(!front.includes('href="#all/'+id+'"'));
   for(const topic of run('Object.keys(topics).concat("build")')){
     const topicIds=linked(run('all("'+topic+'")'));
     const view=run('all("'+topic+'","'+id+'")');
@@ -156,6 +164,7 @@ assert.doesNotMatch(run('pinShelf()'),/data-guide="tasks"/);
 assert.equal(run('bookmarkPage()').match(/data-guide=/g).length,4);
 assert.deepEqual(artIds(run('bookmarkPage()')),['macro','board','manual','tasks']);
 assert.deepEqual(artIds(run('pinShelf()')),['macro','board','manual']);
+assert.match(run('home()'),/class="starter" href="#begin"/);
 dispatch('[data-record]');click('farm');
 assert.deepEqual(list(),['macro','abyss','board']);
 assert.doesNotMatch(run('home()'),/최근 본 공략/);

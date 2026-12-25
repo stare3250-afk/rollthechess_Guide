@@ -73,13 +73,13 @@ html[data-motion="on"] .record-review .record-trigger:active .record-toggle{
 .record-formation dt{color:var(--green)}
 .record-formation dd{display:flex;align-items:center;gap:12px;background:#ffffffbf;border-radius:6px;padding:5px 12px;margin:0;letter-spacing:-.03em;white-space:nowrap}
 .record-formation img{width:46px;height:46px}
-@media(max-width:900px){
+@container (max-width:900px){
 .record-top{gap:10px}.record-top h2{font-size:1.08rem}.record-label{font-size:1.02rem}
 .record-picked{gap:0 7px;padding:5px 6px}.record-picked img{width:55px;height:55px}.record-rates{gap:6px}
 .record-formation dl{gap:6px}
 .record-formation dd{font-size:.9rem;padding:5px;gap:6px}
 }
-@media(max-width:770px){
+@container (max-width:770px){
 .record-review{padding:7px 11px 11px;margin-top:12px}
 .record-top{display:grid;grid-template-columns:1fr auto;gap:2px 4px;padding-bottom:8px}
 .record-label{font-size:1rem;gap:4px}.record-label .icon{width:15px}
@@ -89,7 +89,7 @@ html[data-motion="on"] .record-review .record-trigger:active .record-toggle{
 .record-heading,.record-toggle{font-size:.83rem}
 .record-formation h3{font-size:.93rem}.record-formation>span{font-size:.8rem}
 }
-@media(max-width:640px){
+@container (max-width:640px){
 .record-name{font-size:clamp(.78rem,3.58vw,1rem);align-self:center}
 .record-rates{gap:5px}
 .record-picked{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px 1px 5px;gap:3px}
@@ -99,8 +99,19 @@ html[data-motion="on"] .record-review .record-trigger:active .record-toggle{
 .record-formation dd{flex-direction:column;justify-content:center;gap:4px;padding:5px 0;letter-spacing:-.04em;font-size:clamp(.72rem,3.23vw,.94rem)}
 .record-formation img{width:clamp(39px,11vw,55px);height:auto;aspect-ratio:1}
 }
-@media(max-width:365px){
+@container (max-width:365px){
 .record-review{padding-inline:7px}.record-top h2{font-size:.97rem}
 .record-formation dl{font-size:.78rem;gap:3px 5px}
 .record-formation dd{font-size:.68rem;letter-spacing:-.055em}
+}
+@media(max-width:700px){
+  .record-review{padding-block:10px 8px}
+  .record-label{display:none}
+  .record-top{padding-bottom:2px;row-gap:0}
+  .record-top h2{grid-row:1}
+  .record-top time{grid-area:2/1}
+  .record-top a{grid-row:2}
+  .record-heading{min-height:36px}
+  .record-picked{gap:2px;padding-block:5px}
+  .record-picked img{width:clamp(43px,12vw,56px);margin-bottom:0}
 }

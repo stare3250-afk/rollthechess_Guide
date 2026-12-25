@@ -105,12 +105,12 @@ async function refresh(){
 export async function mount(content){
   if(!await ready)return;
   const home=content.querySelector('.toc');
-  const slot=home?.querySelector('.lounge-slot');
+  const slot=home?.querySelector('#home-stats');
   if(!slot||home.querySelector('.record-review'))return;
   const card=document.createElement('section');
   card.className='record-review';
   card.setAttribute('aria-label','최근 집계');
-  slot.after(card);
+  slot.replaceChildren(card);
   active=card;
   if(current)draw(card,current);
   else card.textContent='최근 집계를 불러오는 중…';

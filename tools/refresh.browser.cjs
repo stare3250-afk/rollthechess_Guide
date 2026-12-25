@@ -76,4 +76,13 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.goto(home,{waitUntil:'commit'});
   await returned.locator('body[data-test-release="4"] .record-toggle').waitFor();
   assert.equal(returned.url(),home);
+  assert.ok(await returned.locator('#home-news .patch').isVisible());
+  assert.equal(await returned.locator('.record-picked:visible').count(),3);
+  assert.equal(await returned.locator('.record-trigger').getAttribute('aria-expanded'),'false');
+  await returned.locator('[data-lounge="note"]').tap();
+  assert.ok(await returned.locator('#home-news .note').isVisible());
+  assert.equal(await returned.locator('.record-picked:visible').count(),3);
+  await returned.locator('.record-trigger').tap();
+  await returned.locator('.record-formation').waitFor();
+  assert.ok(await returned.locator('#home-news .note').isVisible());
 });

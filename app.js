@@ -142,25 +142,6 @@ function recentList(){
         ${illustration(g)}<div><span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong></div>${svg('out')}</a>`;
     }).join('')}</section>`;
 }
-function subjectIndex(){
-  return `<section class="subject-index">
-    <div class="shelf-head"><h2>${svg('home')}대상별 목차</h2><a href="#all">전체 공략 보기${svg('next')}</a></div>
-    <div class="subjects">${indexGroups.map((g,i)=>`
-      <button class="subject ${g.picture}" type="button" data-subject="${i}" aria-expanded="false" aria-controls="subject-${i}">
-        <strong>${esc(g.name)}</strong><span>${esc(g.caption)}</span>${svg('next')}
-      </button>
-      <div class="entries ${g.picture}" id="subject-${i}" hidden>
-        <a class="audience-link" href="${listRoute('',g.id)}">${esc(g.name)} ${forAudience(g.id).length}개 모두 보기${svg('next')}</a>
-        ${g.rows.map(([title,desc,to,preview=to])=>{
-          const internal=to.startsWith('#');
-          return `<a class="entry" ${internal?`href="${esc(to)}"`:guideLink(byId.get(to))}>
-            ${illustration(byId.get(preview))}
-            <span class="entry-name">${esc(title)}</span><span class="dots"></span>
-            <span class="desc">${esc(desc)}</span>${svg(internal?'next':'out')}</a>`;
-        }).join('')}
-      </div>`).join('')}</div>
-    </section>`;
-}
 // Never let a failed feed request block the notebook or replace its local snapshot.
 const loungeKey='rollthechess.lounge.1';
 const loungeUrl='https://raw.githubusercontent.com/stare3250-afk/rollthechess_Guide/lounge-data/weekly.json';
@@ -304,41 +285,20 @@ function quickLinks(){
   }).join('')}</nav>`;
 }
 function home(){
-  return `<div class="toc"><section class="lounge-slot" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>
+  return `<div class="toc">
+    ${quickLinks()}
+    <a class="starter" href="#begin">
+      <span class="starter-art"><img src="./art/guides/beginner.webp" alt="" width="504" height="252"></span>
+      <span class="starter-copy"><small>처음 시작했다면?</small><strong>뉴비 필독 <em>가이드</em></strong></span>
+      <span class="starter-arrow">${svg('next')}</span>
+    </a>
+    <aside class="home-feed" aria-label="소식과 전투 기록">
+      <section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>
+      <div id="home-stats"></div>
+    </aside>
     <section class="pin-shelf">${pinShelf()}</section>
-    ${quickLinks()}${subjectIndex()}<div class="recent-slot">${recentList()}</div></div>`;
-}
-function changeSubject(button){
-  stopTurn();
-  const open=button.getAttribute('aria-expanded')==='false';
-  const wrap=button.closest('.subjects');
-  const panel=button.nextElementSibling;
-  const last=wrap.querySelector('.entries:not([hidden])');
-  const sameRow=last&&getComputedStyle(wrap).display==='grid';
-  const previous=sameRow?last.getBoundingClientRect().height:0;
-  for(const other of wrap.querySelectorAll('[data-subject]')){
-    const active=other===button&&open;
-    other.setAttribute('aria-expanded',String(active));
-    other.nextElementSibling.hidden=other!==button;
-  }
-  const box=panel.getBoundingClientRect();
-  const scroll=open&&(button.getBoundingClientRect().top<tabs.getBoundingClientRect().bottom||
-      box.bottom>window.innerHeight);
-  if(canMove()){
-    panel.inert=!open;
-    panel.style.overflow='clip';
-    const folded={height:previous+'px',opacity:0};
-    const full={height:box.height+'px',opacity:1};
-    tween(panel,open?[folded,full]:[full,{height:'0px',opacity:0}],open?300:205,0,()=>{
-      panel.hidden=!open;
-      panel.inert=false;
-      panel.style.removeProperty('overflow');
-    });
-    if(open)revealRows('.entries:not([hidden]) .entry',45);
-  }else{
-    panel.hidden=!open;
-  }
-  if(scroll)button.scrollIntoView({block:'start',behavior:canMove()?'smooth':'instant'});
+    <div class="recent-slot">${recentList()}</div>
+  </div>`;
 }
 function markLabel(g){
   return esc(g.title + (saved.has(g.id)?' 책갈피 해제':' 책갈피 추가'));
@@ -678,7 +638,7 @@ function pulse(el,frames,duration=275){
 }
 // Pointer feedback is independent of activation. Let the browser handle links,
 // touch scrolling, long presses and keyboard clicks as usual.
-const touchTargets='.quick-links a,.reading summary,.cover-choice,.subject,.pin a,.entry,.audience-link,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
+const touchTargets='.quick-links a,.reading summary,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
 let held=null,coverPress=null,tapEffect=null;
 function unmodified(e){
   return !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey;
@@ -780,7 +740,7 @@ function respondToClick(e){
   const y=e.detail?e.clientY:rect.top+rect.height*(large ? .82 : .5);
   tapRing(el,x,y,large);
   if(!large){
-    if(el.matches('.subject,.pin a,.entry,.result a,.channels a,.recent-item'))
+    if(el.matches('.starter,.pin a,.result a,.channels a,.recent-item'))
       pulse(el,[{scale:'.975'},{scale:'1.012',offset:.58},{scale:'1'}],240);
     return;
   }
@@ -1018,7 +978,7 @@ function landPage(back){
   // The new sheet is revealed from the outer edge on the way forward.
   // On the way back its inert face stays visible until the fold has landed.
   const parts=Array.from(content.querySelectorAll(
-    '.expanded .cover-choice,.pin,.subject,.history-settings,.empty,.channels a,.result'
+    '.expanded .cover-choice,.pin,.starter,.history-settings,.empty,.channels a,.result'
   )).slice(0,7);
   if(!back)parts.reverse();
   const turn=turnDuration(leaves.getBoundingClientRect().width);
@@ -1163,8 +1123,6 @@ document.addEventListener('click',e=>{
     for(const tab of board.querySelectorAll('[data-lounge]'))tab.setAttribute('aria-pressed',String(tab===topicButton));
     return;
   }
-  const subject=e.target.closest('[data-subject]');
-  if(subject){changeSubject(subject);return;}
   const toggle=e.target.closest('[data-record]');
   if(toggle){
     stopTurn();
@@ -1183,7 +1141,7 @@ document.addEventListener('click',e=>{
     try{localStorage.removeItem(historyKey);}catch{msg='이 탭의 기록만 지웠어요.';}
     refreshHistory();
     clear.remove();
-    (content.querySelector('[data-record]')||content.querySelector('[data-subject]'))?.focus({preventScroll:true});
+    (content.querySelector('[data-record]')||content.querySelector('.pin-shelf a'))?.focus({preventScroll:true});
     notify(msg);
     return;
   }

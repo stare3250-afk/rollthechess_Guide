@@ -1,7 +1,7 @@
 /* Home shortcuts use a fixed hit area while the artwork responds to a press. */
 .quick-links{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:clamp(9px,1.15vw,16px);margin-top:17px;container-type:inline-size
+  gap:clamp(9px,1.15vw,16px);margin-top:0;container-type:inline-size
 }
 .quick-links a{
   --tint:#fff0ea;--line:#eac1ae;--accent:#a74232;
@@ -46,7 +46,23 @@ html[data-motion="on"] .quick-links a:is(:active,.pressed) .quick-art{transform:
   .quick-links .icon{top:7px;right:7px;width:12px;height:12px}
 }
 @media(max-width:700px){
-  .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 8px;margin-top:13px}
+  .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
+  .quick-links a{min-height:59px;flex-direction:row;gap:5px;padding:6px 9px 6px 4px}
+  .quick-links .quick-art{width:clamp(35px,11.4vw,56px)}
+  .quick-links .quick-label{font-size:clamp(.82rem,3.62vw,1.1rem)}
+  .quick-links a>.icon{width:10px;height:10px;top:5px;right:5px}
+}
+@media(max-width:365px){
+  .quick-links .quick-art{width:34px}
+  .quick-links .quick-label{font-size:.78rem}
+  .quick-links a{min-height:58px;padding:7px 6px 6px 2px;gap:3px}
+}
+@media(min-width:1001px){
+  .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .quick-links a{flex-direction:row;justify-content:flex-start;gap:clamp(9px,2.4cqi,18px);padding:8px 15px 8px clamp(8px,3cqi,25px);min-height:80px}
+  .quick-links .quick-art{width:clamp(44px,9.6cqi,65px)}
+  .quick-label{font-size:clamp(1rem,3.2cqi,1.28rem)}
+  .quick-label small{display:block;font-size:.83rem}
 }
 
 .phone-row .quick-art{width:38px}
@@ -274,4 +290,13 @@ html.phone-open{overflow:hidden}
   .phone-titlebar{padding:0 4px 3px}.phone-titlebar button{height:33px}
   .phone-shell{grid-template-rows:minmax(0,1fr) 11px}
   #phone-actions{padding-block:3px}#phone-actions>*{min-height:34px}
+}
+
+@media(max-width:700px){
+  .cover #phone-dock{position:absolute;top:auto;right:13px;bottom:10px;transform:rotate(8deg);width:32px;height:48px;padding:2px;border-width:2px;box-shadow:0 0 0 2px #fffdf2,0 3px 4px #1f2d4133}
+  .cover #phone-dock time{font-size:7px}
+  .cover #phone-dock .phone-glass{border-width:1px;gap:0}
+  .cover #phone-dock i{gap:2px}
+  .cover #phone-dock i:after{width:9px;height:3px}
+  .cover #phone-dock i:before{width:5px;height:3px}
 }

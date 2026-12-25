@@ -1,0 +1,54 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict');
+const read=name=>fs.readFileSync(path.resolve(__dirname,'..',name),'utf8');
+const data=require('./catalog.cjs').parse(read('catalog.js'));
+const elements=new Map();
+function element(){
+  const attr=new Map(),classes=new Set(),hooks=new Map();
+  return {hidden:false,open:false,innerHTML:'',get src(){return attr.get('src')},set src(v){attr.set('src',v)},
+    classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k),add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},
+    showModal(){this.open=true},close(){this.open=false},replaceChildren(){this.innerHTML=''},append(node){this.child=node},
+    addEventListener(k,f){hooks.set(k,[...(hooks.get(k)||[]),f])},emit(k,e){for(const f of hooks.get(k)||[])f(e)},
+    setAttribute(k,v){attr.set(k,v)},getAttribute:k=>attr.get(k),hasAttribute:k=>attr.has(k),removeAttribute(k){attr.delete(k)},
+    querySelector:select,focus(){}};
+}
+function select(k){if(!elements.has(k))elements.set(k,element());return elements.get(k)}
+const map=new Map();
+const content=select('#content'),dialog=select('#phone'),screen=select('#phone-screen'),source=select('#phone-source');
+const ctx={URL,content,$:select,window:element(),document:{documentElement:element(),createElement:element},
+  localStorage:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)},setInterval(){},pulse(){},canMove:()=>false,
+  svg:()=>'',illustration:()=>'',guideLink:g=>'data-guide="'+g.id+'"',ext:()=>'',esc:s=>s,clean:s=>s.trim(),recordVisit(){},
+  unmodified:e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey,studyIds:[],recording:true,recent:[],
+  catalog:data,guides:data.guides,byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
+  collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
+vm.createContext(ctx);vm.runInContext(read('reader.js'),ctx);
+const button=phone=>dialog.emit('click',{target:{closest:()=>({...element(),dataset:{phone}})}});
+function click(id,options={}){
+  const event={button:0,target:{closest:()=>({dataset:{guide:id}})},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...options};
+  content.emit('click',event);
+  return event.defaultPrevented;
+}
+for(const mods of [{ctrlKey:true},{shiftKey:true},{metaKey:true},{button:1}])assert.equal(click('tasks',mods),false);
+assert.equal(dialog.open,false);
+assert.ok(click('tasks'));assert.ok(dialog.open);
+assert.equal(source.href,ctx.byId.get('tasks').url);
+assert.match(screen.innerHTML,/food/);
+assert.ok(screen.child.getAttribute('sandbox').includes('allow-scripts'));
+assert.ok(!screen.child.getAttribute('sandbox').includes('allow-top-navigation'));
+assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/2636403');
+button('mode');assert.ok(screen.child.hidden);
+button('mode');assert.ok(!screen.child.hidden);
+button('size');assert.ok(dialog.classList.contains('wide'));
+button('home');assert.match(screen.innerHTML,/패키지 효율 계산기/);
+button('close');assert.ok(!dialog.open);
+assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(screen.child.hidden);
+button('mode');assert.match(screen.child.src,/2859655$/);
+button('close');assert.ok(click('food'));assert.match(screen.child.src,/\/preview\?gid=1717213993/);
+button('close');assert.ok(click('package'));assert.equal(screen.child.src,ctx.byId.get('package').url);
+button('close');
+const clip=data.letters.find(g=>g.url.includes('&t='));
+assert.ok(click(clip.id));assert.equal(source.href,clip.url);assert.match(screen.innerHTML,/영상에서 보기/);
+button('close');select('#phone-dock').emit('click',{});assert.ok(dialog.open);button('auto');button('close');
+assert.equal(click('tasks'),false);assert.ok(!dialog.open);
+console.log('폰 열기·닫기, 목차와 원문, 도구, 영상 시작 시간, 새 탭 설정 검사 통과');

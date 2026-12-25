@@ -20,7 +20,7 @@ for(const changes of [
   {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''},{imageX:50},{imageX:101}
 ])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
 for(const mutate of [
-  a=>a.guides.pop(), a=>a.official.pop(), a=>a.guides[0].url='https://example.org/',
+  a=>a.guides.pop(), a=>a.official.pop(), a=>a.letters.pop(), a=>a.chapters.pop(), a=>a.guides[0].url='https://example.org/',
   a=>a.guides[0].id='renamed',a=>a.guides[0].no=2,a=>delete a.guides[0].imageX
 ]){
   const a=parse(src);
@@ -33,6 +33,8 @@ for(const mutate of [
   a=>a.indexGroups[1].id='common',a=>a.indexGroups[1].rows[0][2]='#topic/build/newbie',
   a=>a.indexGroups[0].cover='missing',a=>a.indexGroups[0].cover=a.indexGroups[1].cover,
   a=>a.indexGroups[2].rows[0][2]='#topic/money/common',a=>a.indexGroups[0].rows[0][2]='abyss',
+  a=>a.shortcuts[0][0]='missing',a=>a.letters[0].id=a.guides[0].id,
+  a=>a.chapters[0].url=a.letters[0].url,a=>a.guides.find(g=>g.parent).parent='missing',
   a=>a.guides.reverse(),a=>a.guides[0].no=13,
   a=>a.suggestions[0]='missing',a=>a.suggestions[0]=a.suggestions[1],a=>a.indexGroups[0].caption=''
 ]){

@@ -30,7 +30,8 @@ function linkKey(raw){
   return u.origin+u.pathname.replace(/\/$/,'')+u.search+u.hash;
 }
 function validate(data){
-  const {guides,official,indexGroups,sections,topics}=data;
+  const {guides,official,indexGroups,sections,topics,chapters,letters}=data;
+  requireThat([chapters,letters].every(v=>Array.isArray(v)&&v.length),'성장 연재 또는 편지 목록 누락');
   const ids=new Set(), links=new Map();
   const audiences=new Set(indexGroups.map(group=>group.id));
   requireThat(indexGroups.length===3&&['newbie','advanced','common'].every(k=>audiences.has(k)),'대상별 목차 ID 확인');
@@ -38,7 +39,7 @@ function validate(data){
   const images=new Map();
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
     requireThat(slug(k)&&validText(v),'분류 확인 '+k);
-  for(const row of [...guides,...official]){
+  for(const row of [...guides,...official,...chapters,...letters]){
     requireThat(validText(row.title),'제목 누락');
     const k=linkKey(row.url);
     requireThat(!links.has(k),'주소 중복 '+links.get(k)+' / '+row.title);
@@ -67,13 +68,25 @@ function validate(data){
     }
     if('checked' in g)requireThat(/^\d{4}-\d{2}-\d{2}$/.test(g.checked)&&
       new Date(g.checked).toISOString().slice(0,10)===g.checked,'확인일 오류 '+g.id);
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX','audience'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX','audience','parent'].includes(k),'알 수 없는 항목 '+k);
+  }
+  for(const g of guides)if('parent' in g){
+    requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);
+  }
+  for(const [parent,rows] of [['level',chapters],['treasure',letters]]){
+    requireThat(ids.has(parent),'모음글 누락 '+parent);
+    for(const r of rows){
+      requireThat(slug(r.id)&&!ids.has(r.id),'연재 또는 편지 ID 확인 '+r.id);
+      ids.add(r.id);
+    }
   }
   const order=Object.keys(sections).flatMap(k=>guides.filter(g=>g.section===k));
   requireThat(order.length>=14&&order.every((g,i)=>i<14?g.no===i+1:!g.no),'01~14 순서 또는 번호 없는 구역 확인');
   requireThat(ids.has('beginner')&&topics.hero&&topics.growth,'입문 원문 또는 사도·육성 연결 누락');
   const picks=data.suggestions;
-  requireThat(Array.isArray(picks)&&picks.length===3&&new Set(picks).size===3&&picks.every(id=>ids.has(id)),'추천 공략 3개를 확인하세요.');
+  requireThat(Array.isArray(picks)&&picks.length===3&&new Set(picks).size===3&&picks.every(id=>guides.some(g=>g.id===id)),'추천 공략 3개를 확인하세요.');
+  requireThat(Array.isArray(data.shortcuts)&&data.shortcuts.length===4&&new Set(data.shortcuts.map(s=>s[0])).size===4&&
+    data.shortcuts.every(([id,label])=>guides.some(g=>g.id===id)&&validText(label)),'바로가기 4개 확인');
   const html=text(path.join(root,'index.html'));
   for(const c of official)requireThat(slug(c.icon)&&html.includes('id="i-'+c.icon+'"'),'아이콘 누락 '+c.title);
   for(const group of indexGroups){
@@ -95,9 +108,9 @@ function validate(data){
   return order;
 }
 function compare(old,data){
-  for(const [list,key] of [['guides','id'],['official','icon']]){
+  for(const [list,key] of [['guides','id'],['official','icon'],['chapters','id'],['letters','id']]){
     const next=new Map(data[list].map(g=>[g[key],g]));
-    for(const g of old[list]){
+    for(const g of old[list]||[]){
       const row=next.get(g[key]);
       requireThat(row,'기존 항목 누락 '+g[key]);
       requireThat(row.url===g.url,'기존 주소 변경 '+g[key]);
@@ -136,6 +149,7 @@ function main([cmd='check',arg]){
     console.log('기준본 대비 누락·주소·번호 변경 없음');
   }
   console.log('공략 '+data.guides.length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
+  console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건');
   console.log(data.indexGroups.map(a=>a.label+' '+data.guides.filter(g=>g.audience===a.id).length).join(' | '));
   console.log(Object.entries(data.topics).map(([k,v])=>v+' '+data.guides.filter(g=>g.topics.includes(k)).length).join(' | '));
   if(cmd==='check'||cmd==='add')return;

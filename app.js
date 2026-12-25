@@ -6,6 +6,28 @@ const study=Object.entries(sections).map(([key,title])=>({
   title, ids:guides.filter(g=>g.section===key).map(g=>g.id)
 })).filter(s=>s.ids.length);
 const byId = new Map(guides.map(g => [g.id,g]));
+// Only guide entries belong to the category counts. A saved episode
+// or letter still has its own stable ID, history entry and destination.
+const collections=new Map([
+  ['level',{label:'성장 연재',unit:'편',rows:catalog.chapters,placeholder:'지역 또는 목표 검색',hint:'목표 설정부터 침략 40지까지 진행 순서대로 볼 수 있어요.'}],
+  ['treasure',{label:'사도별 편지',unit:'건',rows:catalog.letters,placeholder:'사도 이름 검색',hint:'별표는 원문의 구분 표시예요. 시간이 적힌 영상은 해당 구간부터 열려요.'}]
+]);
+function letterSource(url){
+  if(!url.startsWith('https://www.youtube.com/'))return '디시 원문';
+  const seconds=Number(url.match(/[?&]t=(\d+)s/)?.[1]);
+  return seconds?'영상 '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'부터':'영상';
+}
+for(const [id,set] of collections){
+  const parent=byId.get(id);
+  set.rows=set.rows.map(row=>{
+    const letter=id==='treasure';
+    const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
+      title:letter?row.title+' · 애장품 편지':row.title,
+      summary:letter?letterSource(row.url):'뉴비 성장 길라잡이',tags:letter?'사도별 편지':'성장 연재'};
+    byId.set(row.id,child);
+    return child;
+  });
+}
 const audiences=new Map(indexGroups.map(group=>[group.id,group]));
 const forAudience=(id,list=guides)=>id?list.filter(g=>g.audience===id):list;
 const hasTopic=(g,id)=>!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
@@ -92,7 +114,7 @@ function pinShelf(){
       const g=byId.get(id);
       return `<article class="pin ${ribbonTheme(g)}">
         <a ${guideLink(g)} title="${esc(g.title)}">
-          <span class="pin-image">${illustration(g,true)||svg('home')}</span>
+          <span class="pin-image">${illustration(g,true)||supplement(g)||svg('home')}</span>
           <strong>${esc(g.title)}</strong>
         </a>
         <button type="button" class="ribbon" data-id="${id}" title="${markLabel(g)}" aria-label="${markLabel(g)}" aria-pressed="${saved.has(id)}">${svg('mark')}</button>
@@ -209,10 +231,16 @@ function setupLounge(){
   refresh();
 }
 setupLounge();
+function quickLinks(){
+  return `<nav class="quick-links" aria-label="자주 쓰는 자료">${catalog.shortcuts.map(([id,label])=>{
+    const g=byId.get(id);
+    return `<a ${guideLink(g)} title="${esc(g.title)}">${esc(label)}${svg('out')}</a>`;
+  }).join('')}</nav>`;
+}
 function home(){
   return `<div class="toc"><section class="lounge-slot" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>
     <section class="pin-shelf">${pinShelf()}</section>
-    ${subjectIndex()}<div class="recent-slot">${recentList()}</div></div>`;
+    ${quickLinks()}${subjectIndex()}<div class="recent-slot">${recentList()}</div></div>`;
 }
 function changeSubject(button){
   stopTurn();
@@ -249,41 +277,104 @@ function changeSubject(button){
 function markLabel(g){
   return esc(g.title + (saved.has(g.id)?' 책갈피 해제':' 책갈피 추가'));
 }
-function item(g,n=0,showAudience=false){
+function saveButton(g){
+  const label=markLabel(g);
+  return `<button class="save" type="button" data-id="${g.id}" aria-label="${label}" title="${label}" aria-pressed="${saved.has(g.id)}">${svg('mark')}</button>`;
+}
+function collectionPanel(id){
+  const set=collections.get(id);
+  if(!set)return '';
+  return `<details class="reading ${id==='level'?'shade-0':'shade-1'}" data-collection="${id}">
+    <summary>${svg('list')}${set.label} <b>${set.rows.length}${set.unit}</b>${svg('next')}</summary>
+    <div class="reading-body">
+      <p>${set.hint}</p>
+      <label>${svg('find')}<input type="search" maxlength="50" aria-label="${set.placeholder}" placeholder="${set.placeholder}" autocomplete="off"><output aria-live="polite"></output></label>
+      <div class="reading-list"></div>
+    </div></details>`;
+}
+function filterReading(panel){
+  const set=collections.get(panel.dataset.collection);
+  const input=panel.querySelector('input');
+  const term=clean(input.value);
+  const rows=set.rows.filter(g=>clean(g.short).includes(term)&&(!input.value.includes('*')||g.short.includes('*')));
+  panel.querySelector('output').textContent=rows.length+set.unit;
+  const list=panel.querySelector('.reading-list');
+  list.innerHTML=rows.map(g=>`<div class="reading-row">
+    <a ${guideLink(g)}><strong>${esc(g.short)}</strong>${g.parent==='treasure'?`<small>${esc(g.summary)}</small>`:''}${svg('out')}</a>
+    ${saveButton(g)}</div>`).join('')||'<p>일치하는 항목이 없어요. 검색어를 줄여 보세요.</p>';
+  list.scrollTop=0;
+}
+// Keep the long name index out of page turns and search until it is opened.
+content.addEventListener('toggle',e=>{
+  const panel=e.target;
+  if(!panel.dataset.collection||!panel.matches('details'))return;
+  if(panel.open){
+    filterReading(panel);
+    pulse(panel.querySelector('.reading-body'),[{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],180);
+  }else panel.querySelector('.reading-list').replaceChildren();
+},true);
+content.addEventListener('input',e=>{
+  const panel=e.target.closest('details.reading');
+  if(panel)filterReading(panel);
+});
+function supplement(g){
+  if(!g.parent)return '';
+  const type=g.part?(g.parent==='level'?'연재':'편지'):g.topics.includes('tools')?'도구':'보충';
+  return `<span class="extra-tag ${audiences.get(g.audience).picture}">${type}</span>`;
+}
+function item(g,n=0,showAudience=false,includePanel=true){
   const num = n && n<=14 ? `<span class="number">${String(n).padStart(2,'0')}</span>`:'';
   const audience=audiences.get(g.audience);
   const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
   const art=illustration(g);
-  const thumb=art?`<span class="thumb">${art}${num}</span>`:num;
-  return `<div class="result">
+  const thumb=art?`<span class="thumb">${art}${num}</span>`:num||supplement(g);
+  return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
       <small>${badge}${esc(g.summary)}</small></div>${svg('out')}</a>
-    <button class="save" type="button" data-id="${g.id}" aria-label="${markLabel(g)}" title="${markLabel(g)}" aria-pressed="${saved.has(g.id)}">${svg('mark')}</button>
+    ${saveButton(g)}
+    ${includePanel?collectionPanel(g.id):''}
   </div>`;
 }
 const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''}${esc(title)}</h2>${num===undefined?'':`<span>${num}개</span>`}</div>`;
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
 function beginner(){
   return heading('뉴비 필독 가이드',studyIds.length,'home')+
-    `<div class="legacy-note">기존 목차 순서로 심화 공략과 공통 자료도 함께 보여요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
+    `<div class="legacy-note">기존 목차 순서에 맞춰 관련 도구와 보충 글을 붙였어요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
-    study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no,true)).join(''),i)}</div>`).join('')+
+    study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no,true)+guides.filter(g=>g.parent===id).map(g=>item(g,0,true)).join('')).join(''),i)}</div>`).join('')+
     group('갤러리 원문',item(byId.get('beginner')),1);
 }
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
   g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
 const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
+// Broad topic searches return the index. Only specific names/goals also
+// return individual letters or chapters, without duplicating the panel.
+function matchParts(text){
+  const found=[];
+  for(const [id,set] of collections){
+    const term=clean(text).replace(id==='treasure'?/사도별|사도|애장품|편지|영상|공통/g:/뉴비|성장|길라잡이|연재|공략/g,'');
+    if(!term)continue;
+    for(const g of set.rows){
+      const name=clean(g.short);
+      if((name===term||term.length>=2&&name.includes(term))&&(!text.includes('*')||g.short.includes('*')))found.push(g);
+    }
+  }
+  return found;
+}
 function results(text){
   const q = clean(text);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
   const found = guides.filter(g=>tokens.length&&tokens.every(t=>terms.get(g.id).includes(t)));
+  const parts=matchParts(text);
+  const shown=new Set(parts.map(g=>g.parent));
+  found.push(...parts);
   const score=g=>clean(g.title)===q?0:clean(g.title).startsWith(q)?1:clean(g.title).includes(q)?2:clean(g.tags).includes(q)?3:4;
   found.sort((a,b)=>score(a)-score(b));
   const channels=official.filter(c=>q&&clean(c.title+' '+c.icon).includes(q));
   const total=found.length+channels.length;
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    found.map(g=>item(g,0,true)).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
 function empty(title,msg,label,to='#all'){
@@ -338,7 +429,7 @@ function bookmarkPage(){
       </button>
       ${recent.length?'<button type="button" data-clear-recent>기록 지우기</button>':''}
     </div>`+(saved.size?
-    Array.from(saved).reverse().map(id=>item(byId.get(id),0,true)).join(''):
+    Array.from(saved).reverse().map(id=>item(byId.get(id),0,true,false)).join(''):
     empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기'));
 }
 
@@ -521,7 +612,7 @@ function pulse(el,frames,duration=275){
 }
 // Pointer feedback is independent of activation. Let the browser handle links,
 // touch scrolling, long presses and keyboard clicks as usual.
-const touchTargets='.cover-choice,.subject,.pin a,.entry,.audience-link,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
+const touchTargets='.quick-links a,.reading summary,.cover-choice,.subject,.pin a,.entry,.audience-link,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
 let held=null,coverPress=null,tapEffect=null;
 function unmodified(e){
   return !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey;
@@ -1101,7 +1192,8 @@ $('#search').addEventListener('submit',e=>{e.preventDefault();query.blur();rende
 function clearInput(){query.value='';render(false);query.focus();}
 $('#reset').addEventListener('click',clearInput);
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open)return;
+  if(e.target.closest?.('details.reading input'))return;
   if(e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus();query.select();}
   if(e.key==='Escape'&&query.value){e.preventDefault();clearInput();}
 });

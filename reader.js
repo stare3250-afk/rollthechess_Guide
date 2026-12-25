@@ -1,0 +1,189 @@
+'use strict';
+// Leave actual links in the notebook. Only an ordinary click uses the phone.
+function phoneFrame(g){
+  const url=new URL(g.url);
+  if(['gall.dcinside.com','m.dcinside.com'].includes(url.hostname)){
+    const no=url.searchParams.get('no')||url.pathname.match(/\/rollthechess\/(\d+)\/?$/)?.[1];
+    return /^\d+$/.test(no)?'https://m.dcinside.com/board/rollthechess/'+no:'';
+  }
+  if(g.id==='food')return g.url.replace('/edit?','/preview?');
+  if(['pick','recommend','story-map','package'].includes(g.id))return g.url;
+  // Video links retain the author's timestamp and open only on explicit request.
+  return '';
+}
+function phoneRelated(g){
+  if(g.id==='beginner')return studyIds.map(id=>byId.get(id));
+  if(collections.has(g.id))return [...collections.get(g.id).rows,...guides.filter(x=>x.parent===g.id)];
+  if(g.part)return [byId.get(g.parent)];
+  const related=guides.filter(x=>x.parent===g.id);
+  const parent=byId.get(g.parent);
+  if(parent)related.push(parent,...guides.filter(x=>x.id!==g.id&&x.parent===g.parent));
+  const extra=guides.filter(x=>x.id!==g.id&&!related.includes(x)&&g.topics.some(t=>x.topics.includes(t)));
+  return [...related,...extra].slice(0,5);
+}
+function phoneClock(){
+  const now=new Date();
+  return [now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
+}
+function startPhone(){
+  const dialog=$('#phone'),dock=$('#phone-dock'),screen=$('#phone-screen'),source=$('#phone-source');
+  if(!dialog?.showModal||!dock)return;
+  const title=$('#phone-title'),actions=$('#phone-actions');
+  const mode=dialog.querySelector('[data-phone="mode"]'),size=dialog.querySelector('[data-phone="size"]');
+  const setting='rollthechess.phone.1';
+  let auto=true,current=null,zoom=null,closing=false,frame=null;
+  try{auto=localStorage.getItem(setting)!=='off';}catch{}
+  function clock(){
+    const value=phoneClock();
+    dock.querySelector('time').textContent=value;
+    dialog.querySelector('time').textContent=value;
+  }
+  clock();
+  dock.hidden=false;
+  setInterval(clock,30000);
+  function fit(wide){
+    dialog.classList.toggle('wide',wide);
+    size.setAttribute('aria-pressed',String(wide));
+    size.textContent=wide?'좁게':'넓게';
+  }
+  function animate(open){
+    zoom?.cancel();
+    if(!canMove())return null;
+    const thumb=dock.getBoundingClientRect(),box=dialog.getBoundingClientRect();
+    const dx=thumb.left+thumb.width/2-box.left-box.width/2;
+    const dy=thumb.top+thumb.height/2-box.top-box.height/2;
+    const from='translate('+dx+'px,'+dy+'px) rotate(-10deg) scale('+dock.offsetWidth/box.width+','+dock.offsetHeight/box.height+')';
+    return zoom=dialog.animate([{transform:from,opacity:.82},{transform:'translateY(-5px) scale(1.012)',opacity:1,offset:.82},{transform:'none',opacity:1}],
+      {duration:open?400:260,direction:open?'normal':'reverse',easing:open?'cubic-bezier(.24,.78,.28,1)':'cubic-bezier(.7,0,.87,.48)'});
+  }
+  function release(){
+    frame=null;
+    current=null;
+    screen.replaceChildren();
+    source.removeAttribute('href');
+    document.documentElement.classList.remove('phone-open');
+    fit(false);
+    closing=false;
+  }
+  function close(){
+    if(!dialog.open||closing)return;
+    closing=true;
+    const finish=()=>{dialog.close();release();};
+    const anim=animate(false);
+    if(anim)anim.onfinish=anim.oncancel=finish;else finish();
+  }
+  function links(rows){
+    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${svg('call')}<span>${esc(g.title)}</span>${svg('next')}</a>`).join('');
+  }
+  function homeScreen(){
+    title.textContent='서마터펀';
+    actions.hidden=true;
+    source.removeAttribute('href');
+    fit(false);
+    screen.innerHTML=`<section class="dialer"><time>${phoneClock()}</time><h3>바로가기</h3>
+      ${links(catalog.shortcuts.map(([id])=>byId.get(id)))}
+      ${recent.length&&recording?`<h3>최근 본 공략</h3>${links(recent.map(id=>byId.get(id)))}`:''}
+      <button class="phone-pref" data-phone="auto" type="button" role="switch" aria-checked="${auto}">공략을 폰에서 열기<span></span></button>
+    </section>`;
+  }
+  function summary(g){
+    const set=collections.get(g.id);
+    const picture=illustration(g,true)||illustration(byId.get(g.parent),true);
+    const rows=phoneRelated(g);
+    const isVideo=!phoneFrame(g);
+    return `<section class="phone-note">
+      ${picture}<h3>${esc(g.title)}</h3><p>${esc(g.summary)}</p>
+      ${isVideo?`<a class="phone-video" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
+      <h4>${set?set.label:g.id==='beginner'?'기존 목차':'함께 볼 공략'}</h4>
+      ${set?`<input type="search" placeholder="${set.placeholder}" aria-label="${set.placeholder}" maxlength="50">`:''}
+      <div class="phone-related">${links(rows)}</div>
+    </section>`;
+  }
+  function showText(show){
+    mode.textContent=show?'본문':'목차';
+    mode.setAttribute('aria-label',show?'원문 보기':'요약과 관련 목차 보기');
+    screen.querySelector('.phone-note').hidden=!show;
+    if(frame){
+      frame.hidden=show;
+      if(!show&&!frame.hasAttribute('src'))frame.src=phoneFrame(current);
+    }
+  }
+  function article(g){
+    const url=phoneFrame(g);
+    title.textContent=g.title;
+    source.href=g.url;
+    actions.hidden=false;
+    screen.innerHTML=summary(g);
+    mode.hidden=!url;
+    if(url){
+      frame=document.createElement('iframe');
+      frame.title=g.title+' 원문';
+      frame.referrerPolicy='no-referrer';
+      frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+      screen.append(frame);
+    }
+    showText(!url||collections.has(g.id)||g.id==='beginner');
+  }
+  function open(g=null){
+    if(closing)return;
+    const fresh=!dialog.open;
+    current=g;
+    frame=null;
+    if(g)article(g);else homeScreen();
+    if(fresh){
+      clock();
+      dialog.showModal();
+      document.documentElement.classList.add('phone-open');
+      animate(true);
+    }else{
+      dialog.querySelector('[data-phone="home"]').focus({preventScroll:true});
+      pulse(screen,[{opacity:.45,transform:'translateX(9px)'},{opacity:1,transform:'none'}],190);
+    }
+  }
+  function follow(e){
+    if(e.defaultPrevented||e.button!==0||!unmodified(e)||(!auto&&!dialog.open))return;
+    const link=e.target.closest('a[data-guide]');
+    const g=byId.get(link?.dataset.guide);
+    if(g){e.preventDefault();open(g);}
+  }
+  content.addEventListener('click',follow);
+  screen.addEventListener('click',recordVisit);
+  screen.addEventListener('auxclick',recordVisit);
+  screen.addEventListener('click',follow);
+  dock.addEventListener('click',()=>open());
+  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
+  dialog.addEventListener('click',e=>{
+    if(closing)return;
+    if(e.target===dialog){
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
+      return;
+    }
+    const control=e.target.closest('[data-phone]');
+    switch(control?.dataset.phone){
+      case 'close':close();break;
+      case 'home':open();break;
+      case 'size':fit(!dialog.classList.contains('wide'));break;
+      case 'mode':if(frame)showText(!frame.hidden);break;
+      case 'auto':
+        auto=!auto;
+        control.setAttribute('aria-checked',String(auto));
+        try{localStorage.setItem(setting,auto?'on':'off');}catch{control.title='이 탭에서만 적용';}
+        break;
+    }
+  });
+  screen.addEventListener('input',e=>{
+    if(!current||!collections.has(current.id)||!e.target.matches('input'))return;
+    const term=clean(e.target.value);
+    const rows=phoneRelated(current).filter(g=>clean(g.short||g.title).includes(term)&&(!e.target.value.includes('*')||g.title.includes('*')));
+    screen.querySelector('.phone-related').innerHTML=links(rows)||'<p>검색어를 줄여 보세요.</p>';
+  });
+  window.addEventListener('storage',e=>{
+    if(e.key===setting||e.key===null){
+      auto=e.newValue!=='off';
+      dialog.querySelector('[data-phone="auto"]')?.setAttribute('aria-checked',String(auto));
+    }
+  });
+  window.addEventListener('hashchange',close);
+}
+startPhone();

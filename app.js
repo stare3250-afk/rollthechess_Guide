@@ -170,13 +170,13 @@ const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
 function beginner(){
   return heading('뉴비 필독 가이드',studyIds.length,'home')+
-    `<div class="legacy-note">기존 목차 순서로 숙련자·공통 자료도 함께 보여요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
+    `<div class="legacy-note">기존 목차 순서로 심화 공략과 공통 자료도 함께 보여요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
     study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no,true)).join(''),i)}</div>`).join('')+
     group('갤러리 원문',item(byId.get('beginner')),1);
 }
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
-  g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'심화 숙련 고인물':'공통 공용'].join(' '));
+  g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
 const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
 function results(text){
   const q = clean(text);
@@ -194,25 +194,43 @@ function results(text){
 function empty(title,msg,label,to='#all'){
   return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="${esc(to)}">${esc(label)}</a></div>`;
 }
+function guideCovers(topic,audience){
+  const compact=Boolean(topic||audience);
+  return `<nav class="guide-covers ${compact?'compact':'expanded'}" aria-label="공략 분류">
+    ${indexGroups.map(g=>{
+      const active=audience===g.id;
+      const pool=forAudience(g.id);
+      const keep=topic&&pool.some(guide=>hasTopic(guide,topic));
+      const href=active?'#all':listRoute(keep?topic:'',g.id);
+      const label=active?g.name+' 접기':g.name;
+      return `<a class="cover-choice ${g.picture}" data-cover="${g.id}" href="${href}"
+          aria-label="${esc(label)}" ${active?'aria-current="page"':''}>
+          <span class="cover-photo"><img src="./art/${g.cover}.webp" alt="" decoding="async"></span>
+          <span class="cover-copy"><strong>${esc(g.name)}<span class="cover-count">${pool.length}개</span></strong><span>${esc(g.caption)}</span></span>
+          <span class="cover-arrow">${svg('next')}</span>
+        </a>`;
+    }).join('')}
+  </nav>`;
+}
 function all(topic,audience=''){
   const build=topic==='build';
   if(!build&&!Object.hasOwn(topics,topic))topic='';
   if(!audiences.has(audience))audience='';
+  const covers=guideCovers(topic,audience);
+  if(!topic&&!audience)return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers;
   const pool=forAudience(audience);
   const list=pool.filter(g=>hasTopic(g,topic));
-  const name=build?'사도 · 육성':topics[topic]||audiences.get(audience)?.name||'전체 공략';
-  const groups=[{id:'',label:'전체',picture:'any'},...indexGroups];
+  const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
-  const audienceNav=`<nav class="audience-nav" aria-label="대상 선택">${groups.map(({id,label,picture})=>
-    `<a class="${picture}" href="${listRoute(topic,id)}" ${id===audience?'aria-current="page"':''}>${esc(label)}</a>`
-  ).join('')}</nav>`;
-  const topicNav=`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>id===topic||pool.some(g=>hasTopic(g,id))).map(([id,label])=>
+  const top=`<div class="list-head">${heading(name,list.length,'list')}
+    <a href="#all">분류 선택${svg('next')}</a></div>`;
+  const topicNav=`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
     `<a href="${listRoute(id,audience)}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
   ).join('')}</nav>`;
   const rows=list.length?list.map(g=>item(g,0,!audience)).join(''):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
-  return heading(name,list.length,'list')+audienceNav+topicNav+rows;
+  return covers+`<section class="guide-list">${top}${topicNav}${rows}</section>`;
 }
 function bookmarkPage(){
   return heading('책갈피',saved.size,'mark')+
@@ -281,7 +299,11 @@ function paperCopy(){
   sheet.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
   return sheet;
 }
-function stopTurn(){if(cancelTurn)cancelTurn();}
+let cancelCover=null;
+function stopTurn(){
+  if(cancelTurn)cancelTurn();
+  if(cancelCover)cancelCover();
+}
 function curlFrames(width,height,reverse){
   const fold=[],face=[],back=[],light=[],shadow=[];
   // Both sides share one tilted clipping frame. Counter-rotate the front
@@ -366,7 +388,49 @@ function pulse(el,frames,duration=275){
   if(!el||!canMove())return;
   el.animate(frames,{duration,easing:'cubic-bezier(.19,.8,.31,1)'});
 }
-function animateView(mode,outgoing,active){
+// Measure the old photo before the hash route replaces the directory.
+function coverOrigin(next){
+  const shelf=content.querySelector('.guide-covers');
+  if(!shelf)return null;
+  const prior=shelf.querySelector('[aria-current]')?.dataset.cover;
+  if(prior===next)return null;
+  const id=next||prior;
+  if(!id)return null;
+  const img=shelf.querySelector('[data-cover="'+id+'"] img');
+  if(!img)return null;
+  const rect=img.getBoundingClientRect();
+  if(!rect.width||rect.bottom<=tabs.getBoundingClientRect().bottom||rect.top>=window.innerHeight)return null;
+  return {id,rect,opening:shelf.classList.contains('expanded'),closing:!next};
+}
+function settleCover(origin){
+  const card=content.querySelector('[data-cover="'+origin.id+'"]');
+  if(!card)return;
+  const photo=card.querySelector('img');
+  const from=origin.rect;
+  card.classList.add('moving');
+  const to=photo.getBoundingClientRect();
+  // Animate the frame so object-fit can recrop the picture without distorting it.
+  const at=(r,k=1)=>({
+    width:r.width*k+'px',height:r.height*k+'px',
+    transform:'translate('+(r.left-to.left-r.width*(k-1)/2)+'px,'+(r.top-to.top-r.height*(k-1)/2)+'px)'
+  });
+  const keys=[{...at(from),easing:'ease-out'},
+    {...at(from,origin.opening?1.045:1.025),offset:.2,easing:'cubic-bezier(.19,.78,.21,1)'},at(to)];
+  const flight=photo.animate(keys,{duration:origin.opening||origin.closing?365:245});
+  const finish=()=>{
+    if(cancelCover!==finish)return;
+    cancelCover=null;
+    card.classList.remove('moving');
+    flight.cancel();
+  };
+  cancelCover=finish;
+  flight.onfinish=flight.oncancel=finish;
+  for(const other of content.querySelectorAll('.cover-choice:not(.moving)')){
+    other.animate([{opacity:.16,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
+      {duration:220,delay:70,easing:'ease-out',fill:'backwards'});
+  }
+}
+function animateView(mode,outgoing,active,origin){
   if(mode==='forward'||mode==='backward'){
     turnPage(outgoing,mode==='backward');
     pulse(active.querySelector('.icon'),[
@@ -374,10 +438,15 @@ function animateView(mode,outgoing,active){
       {transform:'translateY(-3px) rotate(-9deg) scale(1.15)',offset:.45},
       {transform:'none'}],360);
   }else if(mode==='results'||mode==='filter'){
+    if(origin)settleCover(origin);
+    const lead=origin?.opening?130:0;
+    const section=content.querySelector('.guide-list');
+    if(lead&&section)section.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],
+      {duration:245,delay:lead,fill:'backwards',easing:'ease-out'});
     const rows=content.querySelectorAll('.result,.channels,.empty,.pin,.simple');
     for(const [i,row] of Array.from(rows).slice(0,7).entries()){
       row.animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
-        {duration:180,delay:i*16,fill:'backwards',easing:'ease-out'});
+        {duration:180,delay:lead+i*18,fill:'backwards',easing:'ease-out'});
     }
   }else if(mode==='typing'){
     pulse(content.querySelector('.heading>span'),[{transform:'translateY(3px)',opacity:.55},{transform:'none',opacity:1}],145);
@@ -443,6 +512,9 @@ function render(animate=true,resetScroll=false){
   const text=query.value.trim();
   const initial=page===null;
   const mode=motionFor(route,topic+'/'+audience,text,animate);
+  const selection=route==='all'?topic:audience;
+  const origin=mode==='filter'?coverOrigin(audiences.has(selection)?selection:undefined):null;
+  const activeCover=resetScroll?content.querySelector('.cover-choice:focus-visible')?.dataset.cover:null;
   const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
   const targetY=resetScroll?anchorSheet():null;
   const idx=text||route==='topic'||route==='all'?1:route==='saved'?2:route==='official'?3:0;
@@ -466,10 +538,18 @@ function render(animate=true,resetScroll=false){
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';
   if(!text)$('#status').textContent=headingText||'공략 목차';
   if(resetScroll){
-    window.scrollTo({top:Math.floor(targetY),behavior:'instant'});
-    content.focus({preventScroll:true});
+    let y=targetY;
+    const first=content.querySelector('.guide-list .result');
+    if(first){
+      const needed=window.scrollY+first.getBoundingClientRect().bottom+12-window.innerHeight;
+      const limit=window.scrollY+leaves.getBoundingClientRect().top;
+      y=Math.max(y,Math.min(limit,needed));
+    }
+    window.scrollTo({top:Math.floor(y),behavior:'instant'});
+    const focus=activeCover&&content.querySelector('[data-cover="'+activeCover+'"]');
+    (focus||content).focus({preventScroll:true});
   }
-  if(mode)animateView(mode,outgoing,nav[idx]);
+  if(mode)animateView(mode,outgoing,nav[idx],origin);
 }
 document.addEventListener('click',e=>{
   const subject=e.target.closest('[data-subject]');

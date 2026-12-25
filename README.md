@@ -11,17 +11,21 @@
 
 ## 공략을 분류하는 기준
 
+전체 공략 탭은 뉴비 공략과 심화 공략 표지 두 장, 아래쪽 공통 자료 한 줄로 열린다. 분류를 고르면 표지가 작은 탭으로 바뀌고 해당 목록만 나타난다. 선택한 그림을 다시 누르거나 분류 선택을 누르면 표지로 돌아간다. 주제를 고른 뒤 다른 분류를 선택하면 같은 주제의 공략이 있을 때만 주제를 유지한다.
+
+각 분류의 `cover`는 `art` 안의 WebP 파일명에서 확장자를 뺀 값이다. 뉴비는 기존 03번 추천 가이드 단체 원화, 심화는 연구실, 공통은 유틸 원화를 사용한다. 분류 이동 애니메이션은 상단 리본의 애니메이션 설정을 따른다.
+
 먼저 글을 읽을 때 필요한 사전 지식을 보고 `audience`를 하나 고른다. 같은 글을 복사하지 않고 `topics`를 여러 개 붙이면 각 주제에서 찾을 수 있다.
 
 | 대상 | 값 | 분류 기준 | 예시 |
 | --- | --- | --- | --- |
 | [뉴비](https://stare3250-afk.github.io/rollthechess_Guide/#all/newbie) | `newbie` | 처음 접하는 시스템의 설명과 첫 진행 순서 | 리세, 기본 보드 색칠, 프론티어 스펠 입문 |
-| [숙련자](https://stare3250-afk.github.io/rollthechess_Guide/#all/advanced) | `advanced` | 기본 조작을 아는 상태에서 효율, 조합, 공략법을 선택 | 랭크작, 프티 템 분배, 심해 대격돌 |
+| [심화](https://stare3250-afk.github.io/rollthechess_Guide/#all/advanced) | `advanced` | 기본 조작을 아는 상태에서 효율, 조합, 공략법을 선택 | 랭크작, 프티 템 분배, 심해 대격돌 |
 | [공통](https://stare3250-afk.github.io/rollthechess_Guide/#all/common) | `common` | 진행 단계와 무관하게 찾는 자료 | 일일 숙제, 상점, 계산기, 스토리 |
 
-같은 콘텐츠에서도 처음 하는 법은 뉴비, 최적화는 숙련자로 나눈다. 과금 규모는 숙련도 판단에 쓰지 않는다. 기존 목차에 포함되었는지는 `section`에 따로 둔다. 새 글은 대상과 주제를 정하면 전체 목록, 필터, 검색과 대상별 건수에 바로 반영된다.
+같은 콘텐츠에서도 처음 하는 법은 뉴비, 최적화는 심화로 나눈다. 숙련자로 검색해도 심화 공략이 나온다. 과금 규모는 숙련도 판단에 쓰지 않는다. 기존 목차에 포함되었는지는 `section`에 따로 둔다. 새 글은 대상과 주제를 정하면 목록, 필터, 검색과 대상별 건수에 바로 반영된다.
 
-목차에 바로가기를 노출하려면 해당 그룹의 `rows`에 행을 추가한다. 전투 주제에서 숙련자 글만 열려면 `#topic/battle/advanced`를 쓴다. 대상이 없는 `#topic/battle`은 모든 전투 공략을 연다. `#begin`은 기존 번호와 순서를 확인할 수 있는 수록본이다.
+목차에 바로가기를 노출하려면 해당 그룹의 `rows`에 행을 추가한다. 전투 주제에서 심화 공략만 열려면 `#topic/battle/advanced`를 쓴다. 대상이 없는 `#topic/battle`은 모든 전투 공략을 연다. `#begin`은 기존 번호와 순서를 확인할 수 있는 수록본이다.
 
 ## 공략별 그림
 
@@ -56,7 +60,7 @@
 | `node tools/catalog.cjs add ../entry.json` | 검사를 통과한 글 한 건을 끝에 추가 |
 | `node tools/catalog.cjs check HEAD` | 커밋 전 직전 목록과 ID·번호·주소·기존 분류 대조 |
 | `node tools/catalog.cjs list` | 대상별·주제별 건수와 전체 목록 출력 |
-| `node tools/catalog.cjs list advanced` | 숙련자 공략만 출력. `newbie`와 `common`도 사용 가능 |
+| `node tools/catalog.cjs list advanced` | 심화 공략만 출력. `newbie`와 `common`도 사용 가능 |
 | `node tools/catalog.cjs review newbie` | 뉴비 공략 중 확인일이 없는 글만 검토 |
 | `node tools/catalog.cjs review` | 확인일 없는 글 중 기준 시점이 있거나 전투·재화·유틸인 항목부터 출력 |
 | `node tools/catalog.test.cjs` | 테스트용 데이터로 중복 주소·누락·잘못된 순번과 분류 차단 확인 |

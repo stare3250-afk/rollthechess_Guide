@@ -31,6 +31,7 @@ for(const mutate of [
   a=>a.indexGroups[0].rows[0][2]='#topic/none',a=>a.indexGroups[0].picture='missing',
   a=>a.indexGroups[0].rows[0][3]='missing',a=>a.guides[0].imageX=-1,
   a=>a.indexGroups[1].id='common',a=>a.indexGroups[1].rows[0][2]='#topic/build/newbie',
+  a=>a.indexGroups[0].cover='missing',a=>a.indexGroups[0].cover=a.indexGroups[1].cover,
   a=>a.indexGroups[2].rows[0][2]='#topic/money/common',a=>a.indexGroups[0].rows[0][2]='abyss',
   a=>a.guides.reverse(),a=>a.guides[0].no=13,
   a=>a.suggestions[0]='missing',a=>a.suggestions[0]=a.suggestions[1],a=>a.indexGroups[0].caption=''

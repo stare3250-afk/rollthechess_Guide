@@ -34,6 +34,7 @@ function validate(data){
   const ids=new Set(), links=new Map();
   const audiences=new Set(indexGroups.map(group=>group.id));
   requireThat(indexGroups.length===3&&['newbie','advanced','common'].every(k=>audiences.has(k)),'대상별 목차 ID 확인');
+  requireThat(new Set(indexGroups.map(g=>g.cover)).size===indexGroups.length,'분류 표지 중복');
   const images=new Map();
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
     requireThat(slug(k)&&validText(v),'분류 확인 '+k);
@@ -79,6 +80,7 @@ function validate(data){
     const pool=guides.filter(g=>g.audience===group.id);
     requireThat(validText(group.label)&&validText(group.caption)&&pool.length&&group.rows.length,'대상별 목차 설명 또는 글 누락 '+group.name);
     requireThat(validText(group.name)&&slug(group.picture)&&fs.existsSync(path.join(root,'art',group.picture+'.webp')),'목차 이미지 확인 '+group.name);
+    requireThat(slug(group.cover)&&fs.existsSync(path.join(root,'art',group.cover+'.webp')),'분류 표지 확인 '+group.name);
     for(const [title,desc,to,preview] of group.rows){
       requireThat(validText(title)&&validText(desc)&&validText(to),'목차 연결 확인 '+title);
       const internal=to.startsWith('#');

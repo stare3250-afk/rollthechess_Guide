@@ -39,27 +39,37 @@ const dispatch=selector=>{
 assert.match(run('home()'),/추천 공략/);
 assert.doesNotMatch(run('home()'),/최근 본 공략/);
 assert.equal((run('home()').match(/class="entry"/g)||[]).length,10);
-assert.equal((run('all("")').match(/data-guide=/g)||[]).length,run('guides.length'));
+const covers=run('all("")');
+assert.doesNotMatch(covers,/data-guide=|class="result"|class="jump"/);
+assert.equal((covers.match(/data-cover=/g)||[]).length,3);
+assert.equal((covers.match(/<img /g)||[]).length,3);
+for(const id of ['newbie','advanced','common'])assert.ok(covers.includes('href="#all/'+id+'"'));
+assert.match(covers,/심화 공략/);
 assert.equal((run('beginner()').match(/class="number"/g)||[]).length,14);
 assert.match(run('results("평농")'),/data-guide="farm"/);
 const artIds=html=>Array.from(html.matchAll(/src="\.\/art\/guides\/([a-z0-9-]+)\.webp"/g),m=>m[1]);
 const artGuides=Array.from(run('guides.filter(g=>g.imageX!=null).map(g=>g.id)'));
-assert.deepEqual(artIds(run('all("")')),artGuides);
+assert.deepEqual(artIds(covers),[]);
 assert.deepEqual(artIds(run('pinShelf()')),Array.from(run('catalog.suggestions')));
 assert.deepEqual(artIds(run('results("평농")')),['farm']);
 assert.equal(artIds(run('subjectIndex()')).length,10);
 assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>/);
 assert.equal(run('illustration({id:"no-image"})'),'');
 const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
-const everyone=linked(run('all("")'));
+const everyone=Array.from(run('guides.map(g=>g.id)'));
 const groups=['newbie','advanced','common'];
 const partitions=groups.map(k=>linked(run('all("","'+k+'")')));
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
+assert.deepEqual(groups.flatMap(k=>artIds(run('all("","'+k+'")'))).sort(),artGuides.sort());
 assert.ok(partitions[0].includes('spell')&&!partitions[0].includes('frontier'));
 assert.ok(partitions[1].includes('frontier')&&partitions[1].includes('abyss'));
 assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));
 for(const id of groups){
   const pool=linked(run('all("","'+id+'")'));
+  const selected=run('all("","'+id+'")');
+  assert.ok(selected.includes('data-cover="'+id+'" href="#all"'));
+  assert.ok(selected.includes('class="guide-covers compact"'));
+  assert.equal((selected.match(/aria-current="page"/g)||[]).length,2);
   assert.ok(run('home()').includes('href="#all/'+id+'"'));
   for(const topic of run('Object.keys(topics).concat("build")')){
     const topicIds=linked(run('all("'+topic+'")'));
@@ -70,9 +80,12 @@ for(const id of groups){
 }
 assert.deepEqual(linked(run('results("뉴비 전투")')),linked(run('all("battle","newbie")')));
 assert.deepEqual(linked(run('results("숙련자 전투")')),linked(run('all("battle","advanced")')));
+assert.deepEqual(linked(run('results("심화 전투")')),linked(run('all("battle","advanced")')));
+assert.ok(run('all("battle","advanced")').includes('href="#topic/battle/newbie"'));
+assert.ok(run('all("battle","advanced")').includes('href="#all/common"'));
 assert.doesNotMatch(run('results("뉴비")'),/data-guide="(?:frontier|abyss|pay)"/);
 assert.ok(run('beginner()').includes('data-guide="abyss"'));
-assert.deepEqual(linked(run('all("missing","__proto__")')),everyone);
+assert.equal(run('all("missing","__proto__")'),covers);
 click(null);click('removed');click('macro','auxclick',2);
 assert.deepEqual(list(),[]);
 click('tasks');click('macro','auxclick',1);click('board');click('abyss');click('macro');

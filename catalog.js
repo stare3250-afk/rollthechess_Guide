@@ -29,7 +29,8 @@ const catalog = {
       "id": "newbie",
       "label": "뉴비",
       "name": "뉴비 공략",
-      "caption": "리세 · 첫 육성",
+      "caption": "리세 · 기본 육성 · 첫 전투",
+      "cover": "welcome",
       "picture": "start",
       "rows": [
         [
@@ -52,9 +53,10 @@ const catalog = {
     },
     {
       "id": "advanced",
-      "label": "숙련자",
-      "name": "숙련자 공략",
+      "label": "심화",
+      "name": "심화 공략",
       "caption": "성장 효율 · 고난도 전투",
+      "cover": "lab",
       "picture": "lab",
       "rows": [
         [
@@ -82,6 +84,7 @@ const catalog = {
       "label": "공통",
       "name": "공통 자료",
       "caption": "숙제 · 상점 · 유틸",
+      "cover": "tools",
       "picture": "tools",
       "rows": [
         [

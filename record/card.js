@@ -40,8 +40,10 @@ function draw(card,data){
   const shortDate=d=>d.slice(data.start.slice(0,4)===data.end.slice(0,4)?5:2).replaceAll('-','.');
   const stars=data.top.map(({name,rate})=>'<span class="record-picked">'+portrait(name)+
     '<span class="record-name">'+escape(name)+'</span><b>'+rate+'<small>%</small></b></span>').join('');
-  const rows=data.rows.map((row,i)=>'<dt>'+['전열','중열','후열'][i]+'</dt>'+
-    row.map(name=>'<dd>'+portrait(name)+'<span>'+escape(name)+'</span></dd>').join('')).join('');
+  const [front,middle,back]=data.rows;
+  const columns=[['후열',back],['중열',middle],['전열',front]].map(([label,heroes])=>
+    '<dt>'+label+'</dt>'+heroes.map(name=>'<dd>'+portrait(name)+'<span>'+escape(name)+'</span></dd>').join('')
+  ).join('');
   const focus=card.querySelector(':focus')?.className;
   card.innerHTML=`<div class="record-top">
     <span class="record-label"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>최근 집계</span>
@@ -56,7 +58,7 @@ function draw(card,data){
   </button>
   <div class="record-drawer" id="record-lineup" ${expanded?'':'inert'}><div class="record-clip">
     <div class="record-formation"><h3>1~100위 인기 조합</h3><span>최고 ${escape(data.level)}</span>
-      <dl>${rows}</dl>
+      <dl>${columns}</dl>
     </div>
   </div></div>`;
   for(const img of card.querySelectorAll('[data-hero]')){

@@ -65,13 +65,18 @@ html[data-motion="on"] .record-review .record-trigger:active .record-toggle{
 .record-picked small{font-size:.75em;margin-left:1px}
 .record-formation{border-top:var(--rule);margin-top:13px;padding-top:12px;flex-wrap:wrap;justify-content:space-between}
 .record-formation h3{font:400 1.06rem var(--pop)}
-.record-formation dl{width:100%;margin:10px 0 0;display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;gap:6px;text-align:center;font-size:1rem}
-.record-formation dt{padding-right:9px;color:var(--green)}
+.record-formation dl{
+  width:100%;margin:10px 0 0;display:grid;grid-auto-flow:column;
+  grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto repeat(3,1fr);
+  gap:6px 10px;text-align:center;font-size:1rem
+}
+.record-formation dt{color:var(--green)}
 .record-formation dd{display:flex;align-items:center;gap:12px;background:#ffffffbf;border-radius:6px;padding:5px 12px;margin:0;letter-spacing:-.03em;white-space:nowrap}
 .record-formation img{width:46px;height:46px}
 @media(max-width:900px){
 .record-top{gap:10px}.record-top h2{font-size:1.08rem}.record-label{font-size:1.02rem}
 .record-picked{gap:0 7px;padding:5px 6px}.record-picked img{width:55px;height:55px}.record-rates{gap:6px}
+.record-formation dl{gap:6px}
 .record-formation dd{font-size:.9rem;padding:5px;gap:6px}
 }
 @media(max-width:770px){
@@ -90,13 +95,12 @@ html[data-motion="on"] .record-review .record-trigger:active .record-toggle{
 .record-picked{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px 1px 5px;gap:3px}
 .record-picked b{align-self:center;font-size:clamp(1.06rem,4.65vw,1.28rem);line-height:1.1}
 .record-picked img{width:clamp(48px,15vw,72px);height:auto;aspect-ratio:1;margin-bottom:2px}
-.record-formation dl{gap:4px;font-size:.84rem}
-.record-formation dt{padding-right:1px}
-.record-formation dd{flex-direction:column;gap:4px;padding:5px 0;letter-spacing:-.04em;font-size:clamp(.72rem,3.23vw,.94rem)}
+.record-formation dl{gap:4px 5px;font-size:.84rem}
+.record-formation dd{flex-direction:column;justify-content:center;gap:4px;padding:5px 0;letter-spacing:-.04em;font-size:clamp(.72rem,3.23vw,.94rem)}
 .record-formation img{width:clamp(39px,11vw,55px);height:auto;aspect-ratio:1}
 }
 @media(max-width:365px){
 .record-review{padding-inline:7px}.record-top h2{font-size:.97rem}
-.record-formation dl{font-size:.72rem;gap:3px;grid-template-columns:auto 1fr .92fr 1.08fr}
+.record-formation dl{font-size:.78rem;gap:3px 5px}
 .record-formation dd{font-size:.68rem;letter-spacing:-.055em}
 }

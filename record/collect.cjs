@@ -46,7 +46,7 @@ function stats(info,text) {
   }
   const top=[...picks.values()].sort((a,b)=>b.rate-a.rate).slice(0,3);
   assert(top.length===3 && team.every(n=>picks.has(n)), '상위 300명 집계가 불완전합니다.');
-  // The record shows back, middle, front. Our notebook reads from the front.
+  // Keep stored rows front-first for existing data and caches. The card controls display order.
   return {...info,title,boss,level,top,rows:[team.slice(6),team.slice(3,6),team.slice(0,3)]};
 }
 

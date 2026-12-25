@@ -16,13 +16,14 @@ function element(){
 function select(k){if(!elements.has(k))elements.set(k,element());return elements.get(k)}
 const map=new Map();
 const content=select('#content'),dialog=select('#phone'),screen=select('#phone-screen'),source=select('#phone-source');
-const ctx={URL,content,$:select,window:element(),document:{documentElement:element(),createElement:element},
+const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{...element(),innerWidth:390},document:{documentElement:element(),createElement:element},
   localStorage:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)},setInterval(){},pulse(){},canMove:()=>false,
   svg:()=>'',illustration:()=>'',guideLink:g=>'data-guide="'+g.id+'"',ext:()=>'',esc:s=>s,clean:s=>s.trim(),recordVisit(){},
   unmodified:e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey,studyIds:[],recording:true,recent:[],
   catalog:data,guides:data.guides,byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
 vm.createContext(ctx);vm.runInContext(read('reader.js'),ctx);
+assert.equal(ctx.phoneFrame(ctx.byId.get('tasks'),false),'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403#container');
 const button=phone=>dialog.emit('click',{target:{closest:()=>({...element(),dataset:{phone}})}});
 function click(id,options={}){
   const event={button:0,target:{closest:()=>({dataset:{guide:id}})},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...options};
@@ -51,4 +52,7 @@ const clip=data.letters.find(g=>g.url.includes('&t='));
 assert.ok(click(clip.id));assert.equal(source.href,clip.url);assert.match(screen.innerHTML,/영상에서 보기/);
 button('close');select('#phone-dock').emit('click',{});assert.ok(dialog.open);button('auto');button('close');
 assert.equal(click('tasks'),false);assert.ok(!dialog.open);
+select('#phone-dock').emit('click',{});button('auto');button('close');ctx.navigator.userAgent='Desktop';ctx.window.innerWidth=1280;
+assert.ok(click('board'));assert.ok(dialog.classList.contains('wide'));assert.match(screen.child.src,/2628374#container$/);
+button('close');
 console.log('폰 열기·닫기, 목차와 원문, 도구, 영상 시작 시간, 새 탭 설정 검사 통과');

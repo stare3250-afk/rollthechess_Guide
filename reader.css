@@ -56,12 +56,12 @@ html.phone-open{overflow:hidden}
 #phone[open]::backdrop{animation:phone-dim .22s ease-out}
 @keyframes phone-dim{from{opacity:0}to{opacity:1}}
 #phone.wide{width:min(1080px,calc(100% - 40px))}
+#phone.wide .phone-glass:before{width:175px}
 #phone:before,#phone:after{content:"";position:absolute;left:-6px;top:19%;width:4px;height:9%;border-radius:2px 0 0 2px;background:#513b41;box-shadow:inset 1px 0 #9f8284}
 #phone:after{left:auto;right:-6px;top:26%;height:6%;border-radius:0 2px 2px 0}
 .phone-shell{display:grid;grid-template-rows:minmax(0,1fr) 22px;height:100%;min-width:0}
 #phone .phone-glass{display:flex;flex-direction:column;min-height:0;background:#fffdf6}
 .phone-bar{position:relative;display:flex;align-items:center;justify-content:space-between;padding:3px 15px 0;background:#798298;height:29px;flex:none}
-.phone-bar span{position:absolute;left:50%;top:19px;transform:translateX(-50%);font:700 10px/1 var(--body);color:#fff}
 .phone-bar time{font:bold 14px/1 monospace}
 .phone-bar i{position:relative;width:22px;height:11px;border-radius:3px;border:1.5px solid white;background:linear-gradient(to right,#bbf2c5 78%,transparent 78%);box-shadow:inset 0 0 0 1px #798298}
 .phone-bar i:after{content:"";position:absolute;top:1px;right:-4px;width:2px;height:6px;border-radius:1px;background:white}
@@ -69,8 +69,23 @@ html.phone-open{overflow:hidden}
 .phone-titlebar button{display:grid;place-items:center;flex:none;border-radius:12px;background:#FFFFFF1F;width:42px;height:42px}
 .phone-titlebar button:hover{background:#ffffff42}.phone-titlebar .icon{width:23px;height:23px}
 #phone-title{font:400 1.12rem/1.45 var(--pop);text-align:center;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:white}
-#phone-screen{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);isolation:isolate;background:var(--glass)}
-#phone-screen iframe{width:100%;height:100%;border:0;background:white;display:block}
+#phone-screen{flex:1;min-height:0;overflow:hidden;container-type:inline-size;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);isolation:isolate;background:var(--glass)}
+#phone-screen iframe{
+  --ratio:1;width:calc(100% / var(--ratio));height:calc(100% / var(--ratio));border:0;
+  transform-origin:top left;transform:scale(var(--ratio));background:white;display:block
+}
+#phone-screen .dc-article{--ratio:.9}
+@container (max-width:990px){#phone-screen .dc-article{--ratio:.8}}
+@container (max-width:780px){#phone-screen .dc-article{--ratio:.72}}
+@container (max-width:610px){
+  #phone-screen .map-view{--ratio:.67}
+  #phone-screen .food-view{--ratio:.78}
+}
+@container (max-width:390px){
+  #phone-screen .map-view{--ratio:.54}
+  #phone-screen .dc-article{--ratio:.6}
+}
+@container (max-width:325px){#phone-screen .map-view{--ratio:.46}}
 .phone-note,.dialer{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;position:relative}
 .dialer{
   padding:20px clamp(15px,5vw,32px);color:#fff;
@@ -130,7 +145,7 @@ html.phone-open{overflow:hidden}
 }
 @media(max-height:500px){
   #phone{height:calc(100dvh - 16px);padding-top:5px}
-  .phone-bar{height:19px}.phone-bar span{display:none}
+  .phone-bar{height:19px}
   .phone-titlebar{padding:0 4px 3px}.phone-titlebar button{height:33px}
   .phone-shell{grid-template-rows:minmax(0,1fr) 11px}
   #phone-actions{padding-block:3px}#phone-actions>*{min-height:34px}

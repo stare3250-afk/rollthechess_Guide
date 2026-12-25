@@ -1,10 +1,14 @@
 'use strict';
 // Leave actual links in the notebook. Only an ordinary click uses the phone.
-function phoneFrame(g){
+function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
   const url=new URL(g.url);
   if(['gall.dcinside.com','m.dcinside.com'].includes(url.hostname)){
     const no=url.searchParams.get('no')||url.pathname.match(/\/rollthechess\/(\d+)\/?$/)?.[1];
-    return /^\d+$/.test(no)?'https://m.dcinside.com/board/rollthechess/'+no:'';
+    if(!/^\d+$/.test(no))return '';
+    // On PCs the mobile address redirects to a wide page. Its own jump link
+    // starts at the article column rather than the gallery's site header.
+    return mobile?'https://m.dcinside.com/board/rollthechess/'+no
+      :'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no='+no+'#container';
   }
   if(g.id==='food')return g.url.replace('/edit?','/preview?');
   if(['pick','recommend','story-map','package'].includes(g.id))return g.url;
@@ -105,11 +109,18 @@ function startPhone(){
     screen.querySelector('.phone-note').hidden=!show;
     if(frame){
       frame.hidden=show;
-      if(!show&&!frame.hasAttribute('src'))frame.src=phoneFrame(current);
+      if(!show&&!frame.hasAttribute('src')){
+        const url=phoneFrame(current);
+        const desktop=url.startsWith('https://gall.dcinside.com/');
+        frame.className=desktop?'dc-article':current.id==='story-map'?'map-view':current.id==='food'?'food-view':'';
+        fit((desktop||current.id==='food'||current.id==='story-map')&&window.innerWidth>700);
+        frame.src=url;
+      }
     }
   }
   function article(g){
     const url=phoneFrame(g);
+    fit(false);
     title.textContent=g.title;
     source.href=g.url;
     actions.hidden=false;

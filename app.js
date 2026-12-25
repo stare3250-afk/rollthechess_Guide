@@ -233,31 +233,46 @@ function setupLounge(){
   refresh();
 }
 setupLounge();
-// Revalidate the HTML on return to an old tab. Never reload while someone is reading.
+// Normal navigations are revalidated before rendering. Restored pages and
+// browsers without a worker can also pick up a newer release on entry.
 function watchRelease(){
-  const button=$('#site-update');
-  if(!button||!['http:','https:'].includes(location.protocol))return;
+  if(!['http:','https:'].includes(location.protocol))return;
+  let controlled=false;
+  try{
+    const worker=new URL('./update-worker.js',location.href);
+    controlled=navigator.serviceWorker?.controller?.scriptURL===worker.href;
+    navigator.serviceWorker?.register(worker.href).catch(()=>{});
+  }catch{ /* Storage policies can disable service workers. */ }
   const versions=html=>new Map(Array.from(
     html.matchAll(/(?:src|href)="\.\/([\w-]+\.(?:js|css))\?v=(\d+)"/g),
     ([,file,v])=>[file,Number(v)]));
   const current=versions(document.head.innerHTML);
-  let checked=0;
+  let checking=false;
+  const busy=()=>document.hidden||query.value||$('dialog[open],input:focus,#content [aria-expanded="true"],#content details[open]');
   async function check(){
-    if(document.hidden||!button.hidden||Date.now()-checked<60000)return;
-    checked=Date.now();
+    if(checking||busy())return;
+    const entry=location.href;
+    checking=true;
     try{
-      const response=await fetch(location.href,{cache:'no-cache',signal:AbortSignal.timeout(6000)});
-      if(!response.ok)return;
+      const response=await fetch(entry,{cache:'no-cache',signal:AbortSignal.timeout(5000)});
+      if(!response.ok||response.redirected)return;
       const next=versions(await response.text());
-      if([...next].some(([name,v])=>v>(current.get(name)??0)))button.hidden=false;
-    }catch{ /* Keep the current page usable when offline. */ }
+      if(!next.has('app.js')||![...next].some(([name,v])=>v>(current.get(name)??0)))return;
+      // If a CDN still serves the previous document, retry only once per release.
+      const release=JSON.stringify([...next]);
+      if(location.href!==entry||busy()||history.state?.guideRelease===release)return;
+      history.replaceState({...history.state,guideRelease:release},'');
+      location.reload();
+    }catch{ /* Stay on the last working version if the network is down. */ }
+    finally{checking=false;}
   }
-  button.addEventListener('click',()=>location.reload());
-  document.addEventListener('visibilitychange',check);
-  window.addEventListener('pageshow',e=>{
-    if(e.persisted||performance.getEntriesByType('navigation')[0]?.transferSize===0)check();
-  });
-  window.setInterval(check,600000);
+  function onHome(){
+    if(!location.hash||location.hash==='#home')check();
+  }
+  if(!controlled)check();
+  window.addEventListener('pageshow',e=>{if(e.persisted)check();});
+  window.addEventListener('hashchange',onHome);
+  document.addEventListener('visibilitychange',onHome);
 }
 watchRelease();
 function quickLinks(){

@@ -972,16 +972,18 @@ h1 path{stroke-dasharray:205;animation:underline .57s .14s cubic-bezier(.33,.64,
 }
 .butter-stage{display:none}
 @media screen and (min-width:1001px) and (any-pointer:fine){
+  #content:has(.butter-stage){display:grid;grid-template-columns:minmax(0,1fr)}
   .home-feed:has(.butter-stage){
     display:grid;align-self:stretch;grid-template-rows:auto auto 1fr
   }
   .butter-stage{
     display:block;position:relative;pointer-events:none;user-select:none;
-    margin-top:12px;min-height:clamp(210px,15vw,244px)
+    /* Extend through the bottom padding and the empty right end of the footer. */
+    margin:12px 0 -80px;min-height:254px
   }
   .home-feed:has(.record-trigger[aria-expanded="true"]) .butter-stage{display:none}
   .butter-stage canvas{
-    position:absolute;inset:0;width:100%;height:100%;filter:url(#butter-detail)
+    position:absolute;bottom:0;left:0;width:100%;filter:url(#butter-detail)
   }
 }
 /* Wait for the saved ribbon setting so opted-out readers see no initial flash. */

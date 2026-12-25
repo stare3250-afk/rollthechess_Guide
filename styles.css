@@ -155,7 +155,7 @@ footer span{color:#cc9951}footer a:hover{text-decoration:underline}
   display:block;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;
   object-position:var(--crop);border-radius:inherit;pointer-events:none
 }
-.expanded .cover-choice:not(.tools)::before{
+.expanded .cover-choice::before,.compact .cover-choice[aria-current]::before{
   content:"";position:absolute;z-index:1;top:-8px;left:calc(50% - 37px);width:74px;height:25px;
   transform:rotate(var(--tilt));mix-blend-mode:normal;opacity:.94;
   background:repeating-linear-gradient(117deg,#fff5 0 3px,transparent 3px 7px),var(--tape);
@@ -184,8 +184,10 @@ footer span{color:#cc9951}footer a:hover{text-decoration:underline}
 .compact .cover-copy strong{font-size:clamp(1rem,2vw,1.25rem)}
 .compact :is(.cover-copy>span,.cover-arrow,.cover-count){display:none}
 .compact .cover-choice[aria-current]{
-  background:var(--tint);border-color:var(--color);box-shadow:0 0 0 1px var(--color),0 3px 0 var(--color)
+  background:linear-gradient(165deg,#fff 36%,var(--tint));border-color:var(--color);
+  box-shadow:0 0 0 1px var(--color),0 3px 0 var(--color),0 6px 8px #4a381616
 }
+.compact .cover-choice[aria-current]::before{width:46px;height:15px;top:-7px;left:calc(50% - 23px)}
 .compact .cover-choice:not([aria-current]) strong{color:var(--pencil)}
 .list-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .list-head a{display:flex;align-items:center;min-height:44px;color:var(--pencil);font-weight:700;gap:4px;white-space:nowrap}
@@ -309,7 +311,8 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
   .guide-covers.expanded{grid-template-columns:minmax(0,1fr);gap:19px;padding-bottom:0}
   .expanded .cover-choice{padding:5px;border-radius:11px}
   .expanded .cover-photo{aspect-ratio:auto;height:clamp(98px,29vw,159px);border-radius:7px}
-  .expanded .cover-choice:not(.tools)::before{width:58px;height:18px;left:calc(50% - 29px);top:-6px}
+  .expanded .cover-choice::before{width:58px;height:18px;left:calc(50% - 29px);top:-6px}
+  .compact .cover-choice[aria-current]::before{width:32px;height:11px;left:calc(50% - 16px);top:-5px}
   .expanded .cover-copy{padding:9px 0 4px 6px}
   .expanded .cover-copy strong{font-size:clamp(1.17rem,5.2vw,1.38rem)}
   .expanded .cover-copy>span{margin-top:2px;font-size:.86rem}
@@ -597,6 +600,68 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
   .subject span{font-size:.825rem}
   .recent-item{gap:7px}
 }
+
+/* The live directory is already underneath this short-lived paper cutout.
+   Keep it in the book's coordinate system if the reader scrolls. */
+.peel-scene{position:absolute;inset:0;z-index:3;overflow:clip;pointer-events:none;user-select:none}
+.peel-scene *{pointer-events:none!important;transition:none!important}
+.peel-scene :is(.peel-rest,.peel-bed,.peel-flight,.peel-face){position:absolute}
+.peel-bed.cover-choice{
+  background:linear-gradient(165deg,#87694010,#b78b4d08);border:1px dashed #a0885d54;
+  box-shadow:inset 0 2px 8px #55341210
+}
+.peel-bed.cover-choice::before{
+  transform-origin:center 10%;animation:loose-tape .22s .12s ease-in-out both;
+  box-shadow:0 3px 5px #594d3638
+}
+@keyframes loose-tape{
+  0%{transform:perspective(110px) rotate(var(--tilt)) rotateX(0)}
+  54%{transform:perspective(110px) rotate(var(--tilt)) rotateX(62deg)}
+  84%{transform:perspective(110px) rotate(var(--tilt)) rotateX(-18deg)}
+  100%{transform:perspective(110px) rotate(var(--tilt)) rotateX(0)}
+}
+.peel-flight{
+  left:0;top:0;transform-origin:50% 0;will-change:transform;contain:layout style;
+  animation:paper-depth var(--impact) linear both
+}
+@keyframes paper-depth{
+  from{filter:drop-shadow(0 3px 3px #47331b20)}
+  34%{filter:drop-shadow(-3px 16px 9px #48321545)}
+  63%{filter:drop-shadow(1px 25px 16px #40271256)}
+  88%{filter:drop-shadow(1px 14px 9px #40271245)}
+  to{filter:drop-shadow(0 1px 1px #40271233)}
+}
+.peel-scene .peel-face{
+  inset:0;display:block;overflow:hidden;padding:0;border:0;
+  box-shadow:inset 0 0 0 1px #d9d2bf;transform:none
+}
+.peel-scene .peel-face::before,.peel-scene .peel-face::after{display:none}
+.peel-scene .peel-face :is(.cover-photo,.cover-copy,.cover-arrow){
+  position:absolute;left:0;top:0;padding:0;margin:0;transform-origin:0 0
+}
+.peel-face .cover-copy>span{white-space:nowrap}
+.peel-face .cover-photo{aspect-ratio:auto}
+.peel-scene .peel-shade{
+  position:absolute;inset:0;opacity:0;
+  background:linear-gradient(165deg,transparent 41%,#fff7 63%,#714b262b 84%,#fff7)
+}
+.peel-corner{
+  position:absolute;bottom:0;right:0;transform-origin:100% 100%;transform:scale(0);
+  clip-path:polygon(0 0,100% 0,0 100%);border-top-left-radius:9px;
+  background:linear-gradient(135deg,#fffefa 2%,var(--tint) 27%,#fffef6 41%,#cfc7b3 50%);
+  box-shadow:inset 2px 2px 2px #957f5240
+}
+.compact .cover-choice.landing::before{
+  transform-origin:50% 0;animation:stick-tape .19s calc(var(--impact) - 20ms) ease-out backwards
+}
+@keyframes stick-tape{
+  from{opacity:0;transform:translateY(-8px) rotate(-9deg) scale(1.15)}
+  55%{opacity:1;transform:translateY(1px) rotate(var(--tilt)) scale(1.04,.86)}
+}
+.compact .cover-choice.landing::after{
+  background:none;border:2px solid var(--color);animation:stamp-ring .21s var(--impact) ease-out both
+}
+@keyframes stamp-ring{from{opacity:.54;transform:scale(.99)}to{opacity:0;transform:scale(1.14,1.26)}}
 
 /* Temporary paper layers. The moving sheet has no hit targets. */
 .paper-turn {

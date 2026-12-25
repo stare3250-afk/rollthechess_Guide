@@ -534,34 +534,144 @@ function respondToClick(e){
   const hit=pressure(rect,x,y);
   const animation=el.animate([
     {transform:getComputedStyle(el).transform,easing:'ease-out'},
-    {transform:hit.transform,offset:.29,easing:'cubic-bezier(.22,.65,.36,1)'},
-    {transform:'translateY(-3px) scale(1.025)',offset:.84,easing:'ease-in'},
-    {transform:'translateY(-1px) scale(1.012)'}
-  ],{duration:155,fill:'forwards'});
+    {transform:hit.transform,offset:.38,easing:'cubic-bezier(.22,.65,.36,1)'},
+    {transform:'none'}
+  ],{duration:92,fill:'forwards'});
   pulse(el.querySelector('.cover-arrow'),[
     {transform:'scale(.78)'},{transform:'translateX(4px) scale(1.15)',offset:.7},{transform:'translateX(2px)'}
-  ],155);
+  ],92);
   coverPress?.animation.cancel();
   coverPress={hash:el.hash,animation};
 }
-// Preserve the on-screen position of each illustration across the two layouts.
-// Only the three photos move. The real links are immediately usable.
+// Measure before scroll correction. The note's title and picture need their
+// own bounds because a desktop tab and a phone tab use different layouts.
+function noteLayout(tile){
+  const rect=tile.getBoundingClientRect();
+  const local=el=>{
+    const b=el.getBoundingClientRect();
+    return {x:b.left-rect.left,y:b.top-rect.top,w:b.width,h:b.height};
+  };
+  const title=tile.querySelector('strong');
+  return {tile,rect,title:local(title),size:parseFloat(getComputedStyle(title).fontSize),
+    photo:local(tile.querySelector('.cover-photo')),arrow:local(tile.querySelector('.cover-arrow'))};
+}
 function directoryState(){
   const shelf=content.querySelector('.guide-covers');
   if(!shelf)return null;
   const list=content.querySelector('.guide-list');
   const photos=new Map();
+  const notes=new Map();
   const boundary=tabs.getBoundingClientRect().bottom;
   for(const tile of shelf.querySelectorAll('[data-cover]')){
     const box=tile.querySelector('.cover-photo').getBoundingClientRect();
     if(box.width&&box.bottom>boundary&&box.top<window.innerHeight)photos.set(tile.dataset.cover,box);
+    if(!list&&box.width)notes.set(tile.dataset.cover,noteLayout(tile));
   }
-  return {photos,list,box:list?.getBoundingClientRect(),boundary,
+  return {photos,notes,list,box:list?.getBoundingClientRect(),boundary,
     audience:shelf.querySelector('[aria-current]')?.dataset.cover,
     topic:list?.querySelector('.jump [aria-current]')?.dataset.topic};
 }
 function direction(before,after,order){
   return Math.sign(order.indexOf(after)-order.indexOf(before));
+}
+// The top edge stays fixed to the tape during the first part of the lift.
+// After release the paper swings towards the reader, then accelerates into
+// the exact box occupied by the selected tab. All coordinates are CSS px.
+const peelTime=540;
+function peelPath(from,to,paper){
+  const sign=from.left+from.width/2<paper.left+paper.width/2?1:-1;
+  const space=Math.max(0,(paper.width-from.width)/2);
+  const bend=Math.min(1,space/60);
+  const apexX=from.left+(paper.left+space-from.left)*.44;
+  const apexY=from.top+(to.top-from.top)*.24-Math.min(32,from.height*.14);
+  const pose=(x,y,pitch,yaw,roll,scale,offset,easing)=>({
+    offset,easing,transform:'translate3d('+(x-paper.left)+'px,'+(y-paper.top)+'px,0) '+
+      'perspective(980px) rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+roll+'deg) scale('+scale+')'
+  });
+  return [
+    pose(from.left,from.top,0,0,0,1,0,'cubic-bezier(.3,0,.6,1)'),
+    pose(from.left,from.top,23,-2,sign*1.4,1,.32,'ease-in'),
+    pose(from.left,from.top-7,29,-5,sign*2.6,1.01,.4,'cubic-bezier(.18,.78,.32,1)'),
+    pose(apexX,apexY,8,sign*5,-sign*5,1+.105*bend,.61,'cubic-bezier(.48,.02,.77,.53)'),
+    pose(to.left,to.top,0,0,0,1,1,'linear')
+  ];
+}
+function peelNote(origin,active){
+  const chosen=active.dataset.cover;
+  const source=origin.notes.get(chosen),target=noteLayout(active);
+  const paper=leaves.getBoundingClientRect();
+  const from=source.rect,to=target.rect;
+  const layer=document.createElement('div');
+  layer.className='peel-scene expanded';
+  layer.style.setProperty('--impact',peelTime+'ms');
+  layer.inert=true;
+  layer.setAttribute('aria-hidden','true');
+  const part=(parent,classes)=>{
+    const node=document.createElement('div');
+    node.className=classes;
+    parent.append(node);
+    return node;
+  };
+  const size=r=>({width:r.width+'px',height:r.height+'px'});
+  const at=r=>({...size(r),left:r.left-paper.left+'px',top:r.top-paper.top+'px'});
+  for(const [id,note] of origin.notes){
+    if(id===chosen)continue;
+    const copy=part(layer,'peel-rest '+note.tile.className);
+    copy.innerHTML=note.tile.innerHTML;
+    Object.assign(copy.style,at(note.rect));
+    tween(copy,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(9px) scale(.93)'}],
+      200,65,()=>copy.remove(),'ease-in');
+  }
+  const bed=part(layer,'peel-bed '+source.tile.className);
+  Object.assign(bed.style,at(from));
+  const flight=part(layer,'peel-flight');
+  const face=part(flight,'peel-face '+source.tile.className);
+  face.innerHTML=source.tile.innerHTML;
+  const shade=part(face,'peel-shade');
+  const corner=part(face,'peel-corner');
+  const photo=face.querySelector('.cover-photo'),label=face.querySelector('.cover-copy');
+  const arrow=face.querySelector('.cover-arrow');
+  const offset=p=>'translate('+p.x+'px,'+p.y+'px)';
+  const imageBox=p=>({width:p.w+'px',height:p.h+'px',transform:offset(p)});
+  Object.assign(flight.style,size(from));
+  Object.assign(photo.style,imageBox(source.photo));
+  Object.assign(label.style,{width:source.title.w+'px',transform:offset(source.title)});
+  Object.assign(arrow.style,{left:source.arrow.x+'px',top:source.arrow.y+'px'});
+  leaves.append(layer);
+  // A clipped diagonal and its matching paper underside roll up together.
+  const fold=Math.min(83,from.height*.38,from.width*.24);
+  const crease=d=>'polygon(0 0,100% 0,100% calc(100% - '+d+'px),calc(100% - '+d+'px) 100%,0 100%)';
+  Object.assign(corner.style,{width:fold+'px',height:fold+'px'});
+  const curl=[{k:0,offset:0},{k:.38,offset:.17},{k:1,offset:.36},{k:0,offset:.65},{k:0,offset:1}];
+  tween(corner,curl.map(({k,offset})=>({offset,transform:'scale('+k+')'})),peelTime,0,null,'linear');
+  tween(face,curl.map(({k,offset})=>({offset,clipPath:crease(fold*k)})),peelTime,0,null,'linear');
+  tween(shade,[{opacity:0},{opacity:1,offset:.33},{opacity:0,offset:.68},{opacity:0}],peelTime,0,null,'linear');
+  tween(bed,[{opacity:1},{opacity:0}],155,210,()=>bed.remove());
+  // Resize after the tape releases. Reframe the art with object-fit rather
+  // than stretching the image or flattening the type into a bitmap.
+  const fly=(node,start,end)=>tween(node,[start,end],peelTime*.39,peelTime*.61,null,'cubic-bezier(.48,.02,.77,.53)');
+  fly(flight,size(from),size(to));
+  fly(photo,imageBox(source.photo),imageBox(target.photo));
+  fly(label,{transform:offset(source.title)+' scale(1)'},
+    {transform:offset(target.title)+' scale('+target.size/source.size+')'});
+  for(const el of face.querySelectorAll('.cover-copy>span,.cover-count,.cover-arrow')){
+    tween(el,[{opacity:1},{opacity:0}],140,200,()=>el.hidden=true);
+  }
+  tween(flight,peelPath(from,to,paper),peelTime,0,()=>layer.remove(),'linear');
+  for(const other of content.querySelectorAll('.compact .cover-choice:not([aria-current])')){
+    tween(other,[{opacity:0,transform:'translateY(14px) scale(.93)'},{opacity:1,transform:'none'}],245,315);
+  }
+  active.style.setProperty('--impact',peelTime+'ms');
+  active.classList.add('landing');
+  tween(active,[
+    {opacity:0,transform:'scale(1.02)'},{opacity:1,transform:'scale(1)',offset:.11},
+    {opacity:1,transform:'translateY(2px) scale(1.044,.93)',offset:.27},
+    {opacity:1,transform:'translateY(-1px) scale(.99,1.025)',offset:.56},
+    {opacity:1,transform:'none'}
+  ],235,peelTime-25,()=>{
+    active.classList.remove('landing');
+    active.style.removeProperty('--impact');
+  },'ease-out');
 }
 function foldCovers(origin,opening,selected){
   const tiles=Array.from(content.querySelectorAll('.cover-choice'));
@@ -628,11 +738,13 @@ function changeDirectory(origin){
     const opening=Boolean(list);
     if(origin){
       if(!opening)leaveList(origin,0);
-      foldCovers(origin,opening,id||origin.audience);
+      if(opening&&active&&origin.notes.has(id))peelNote(origin,active);
+      else foldCovers(origin,opening,id||origin.audience);
     }else revealRows('.cover-choice',0);
     if(opening){
-      tween(list,[{opacity:0,transform:'translateY(27px)'},{opacity:1,transform:'none'}],300,105);
-      revealRows('.result,.empty',155);
+      const lead=origin?.notes.has(id)?peelTime-190:105;
+      tween(list,[{opacity:0,transform:'translateY(25px)'},{opacity:1,transform:'none'}],275,lead);
+      revealRows('.result,.empty',lead+52);
     }
     return;
   }

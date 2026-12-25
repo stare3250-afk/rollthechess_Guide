@@ -151,6 +151,22 @@ async function feedback(){
   assert.equal(ui('direction("newbie","advanced",[...audiences.keys()])'),1);
   assert.equal(ui('direction("common","newbie",[...audiences.keys()])'),-1);
   assert.equal(ui('direction("battle","battle",Object.keys(topics))'),0);
+  // The tape stays put until release. The final frame must hit the tab even
+  // when the paper moved to restore the reader's scroll position.
+  for(const screen of [375,944]){
+    const paper={left:22,top:screen===375?-120:130,width:screen-56};
+    for(const left of [50,screen/2]){
+      const from={left,top:315,width:screen===375?260:340,height:198};
+      const to={left:left+14,top:117};
+      const frames=ui('peelPath')(from,to,paper);
+      const position=r=>'translate3d('+(r.left-paper.left)+'px,'+(r.top-paper.top)+'px,0)';
+      assert.ok(frames[0].transform.startsWith(position(from)));
+      assert.ok(frames[1].transform.startsWith(position(from)));
+      assert.ok(frames.at(-1).transform.startsWith(position(to)));
+      assert.ok(frames.at(-1).transform.endsWith('rotateZ(0deg) scale(1)'));
+      assert.ok(frames.every((frame,i)=>!i||frame.offset>frames[i-1].offset));
+    }
+  }
   ui('let ended=0;const fake={animate(){return {cancel(){}}}}; const add=()=>tween(fake,[],200,0,()=>ended++); add();add()');
   assert.equal(ui('transitions.size'),2);
   ui('stopTurn();stopTurn()');
@@ -186,5 +202,5 @@ async function feedback(){
   ui('stopTurn()');await last.done;
   assert.deepEqual(Array.from(ui('renders')),['#all/advanced']);
 }
-feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 모션 설정, 전환 방향과 중단, 빠른 분류 전환 검사 통과'))
+feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))
   .catch(error=>{console.error(error);process.exitCode=1;});

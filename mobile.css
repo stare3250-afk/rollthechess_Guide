@@ -65,17 +65,19 @@ footer{border-top:1px solid #eee9e0;padding:16px 0;font-size:.78rem}
 .cover h1{font-size:clamp(25px,7.45vw,31px);margin:3px 0 0}
 .cover .scene{position:relative;inset:auto;flex:1;height:100%;margin-inline:5px}
 .cover .scene img{
-  position:absolute;top:50%;left:50%;height:auto;width:min(116%,165px);transform:translate(-50%,-50%);
-  mask-image:linear-gradient(90deg,transparent 5%,#000 17%,#000 82%,transparent 95%),linear-gradient(transparent 5%,#000 19%,#000 78%,transparent 95%);
+  position:absolute;top:50%;left:50%;width:auto;height:auto;max-width:116%;max-height:100%;transform:translate(-50%,-50%);
+  mask-image:linear-gradient(90deg,transparent 5%,#000 14%,#000 86%,transparent 95%),linear-gradient(transparent 4%,#000 9%,#000 86%,transparent 94%);
 }
 html[data-motion] .cover #motion{
-  width:18px;min-height:19px;height:19px;margin:-3px 0 -2px;padding:0;background:none;clip-path:none;align-items:center
+  width:22px;min-height:24px;height:24px;margin:-4px -2px;padding:0;background:none;clip-path:none;align-self:center
 }
+/* Keep the glyph next to the byline even where the ribbon meets the binding. */
 html[data-motion] .cover #motion i{
-  background:#d6533f;width:18px;height:32px;margin-top:-15px;padding:0 0 3px;
+  position:absolute;bottom:2px;margin:0;align-items:end;padding:0 0 7px;transform-origin:50% 62%;
+  background:#d6533f;width:18px;height:32px;
   clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)
 }
-html[data-motion] .cover #motion svg{width:9px}
+html[data-motion] .cover #motion svg{width:10px}
 html[data-motion] .cover #motion span{display:none}
 html[data-motion="off"] .cover .byline{flex-direction:row;align-items:center;padding:0;gap:5px}
 html[data-motion="off"] .cover .byline a{font-size:.8125rem;padding:0;background:none}
@@ -320,7 +322,7 @@ html .cover:has(#mobile-search[aria-expanded="true"]) :is(.brand,.scene,.mobile-
   #home-stats .record-picked img{width:29px;height:29px}
 }
 @media(max-height:720px){
-  .cover{height:68px}
+  .cover{height:73px}
   .toc{padding-top:11px;row-gap:8px}
   .toc .quick-links a{min-height:46px}
   .toc .quick-links{row-gap:7px}

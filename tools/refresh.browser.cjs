@@ -10,9 +10,11 @@ const files=new Map(['index.html','app.js','styles.css','catalog.js','quick-book
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
+  const coverArt=fs.readFileSync(path.join(root,'art/cover.webp'));
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
+    if(name==='art/cover.webp'){res.writeHead(200,{'Content-Type':'image/webp'}).end(coverArt);return;}
     if(!files.has(name)){res.writeHead(404).end();return;}
     if(name==='index.html')documentChecks++;
     let body=files.get(name);
@@ -89,6 +91,18 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.ok(tools.y+tools.height<=bar.y);
   assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),returned.viewportSize().width);
   assert.equal(await returned.locator('.quick-links a[target="_blank"]').count(),4);
+  // A short mobile viewport used to clip both the artwork and the pause glyph.
+  await returned.setViewportSize({width:370,height:675});
+  await returned.locator('.scene img').evaluate(img=>img.decode());
+  const cover=await rect('.cover'),art=await rect('.scene img'),title=await rect('.cover h1');
+  assert.ok(art.height>0 && art.y>=cover.y && art.y+art.height<=cover.y+cover.height);
+  for(const pressed of ['true','false']){
+    assert.equal(await returned.locator('#motion').getAttribute('aria-pressed'),pressed);
+    const glyph=await rect('#motion svg');
+    assert.ok(glyph.y>cover.y && glyph.y+glyph.height<title.y);
+    await returned.locator('#motion').tap();
+  }
+  await returned.setViewportSize({width:390,height:820});
   await returned.locator('[data-lounge="note"]').tap();
   assert.ok(await returned.locator('#home-news .note').isVisible());
   assert.equal(await returned.locator('.record-picked:visible').count(),3);

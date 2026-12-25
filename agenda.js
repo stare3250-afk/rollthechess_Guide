@@ -66,9 +66,17 @@ window.guideAgenda=(()=>{
       .filter(e=>e.end>=at&&(!e.start||e.start<=at))
       .sort((a,b)=>a.end.localeCompare(b.end));
   }
+  function remaining(end){
+    // The notice's final minute is inclusive. Both timestamps are KST wall times.
+    const minutes=1+(Date.parse(end+'Z')-Date.parse(now+'Z'))/60000;
+    if(minutes>1440)return 'D-'+(Date.parse(end.slice(0,10))-Date.parse(today))/day;
+    const h=Math.floor(minutes/60),m=minutes%60;
+    return [h&&h+'시간',m&&m+'분'].filter(Boolean).join(' ')||'마감';
+  }
   function tag(e){
     const n=(Date.parse(e.end.slice(0,10))-Date.parse(today))/day;
-    return `<span class="ag-tag tag-${e.pick?2:n<=2?0:1}">${n?'D-'+n:'오늘 마감'}</span>`;
+    const text=e.pick?remaining(e.end):n?'D-'+n:'오늘 마감';
+    return `<span class="ag-tag tag-${e.pick?2:n<=2?0:1}"${e.pick?' data-pick-end="'+e.end+'"':''}>${text}</span>`;
   }
   const calendar=e=>`<span class="ag-date" aria-hidden="true"><small>${+e.end.slice(5,7)}월</small>${+e.end.slice(8,10)}</span>`;
   const portrait=name=>artByName.has(name)?'./art/shortcuts/'+artByName.get(name)+'.webp':
@@ -87,14 +95,17 @@ window.guideAgenda=(()=>{
     return '<span class="ag-people">'+rows.flatMap(e=>e.members?.length===2?e.members:[e.featured]).slice(0,2)
       .map(n=>n?face(n):'<img src="./art/shortcuts/star.webp" alt="">').join('')+'</span>';
   }
-  function lobbyArt(e){
+  function lobbyArt(e,action){
     if(!e?.members)return '<img src="./art/cover.webp" alt="">';
     const lead=face(e.featured,'fetchpriority="high"');
     const others=e.members.filter(n=>n!==e.featured);
     if(!others.length)return lead;
     if(others.length===1)return face(others[0])+lead;
-    return '<span class="lobby-group" data-size="'+others.length+'">'+others.map(n=>face(n)).join('')+
-      '</span><span class="lobby-lead">'+lead+'</span>';
+    const group=others.map(n=>action?
+      `<button type="button" class="lobby-member" data-member="${escape(n)}" aria-label="${escape(n)} 이름 보기">${face(n)}</button>`:face(n)).join('');
+    const main=action?`<button type="button" class="lobby-lead" ${action}>${lead}</button>`:
+      '<span class="lobby-lead">'+lead+'</span>';
+    return `<span class="lobby-group" data-size="${others.length}">${group}</span>${main}`;
   }
   const more=`<small>전체 일정 ${ico('next')}</small>`;
   // One deadline list powers both the mobile lobby and the full calendar.
@@ -140,11 +151,14 @@ window.guideAgenda=(()=>{
       `<button type="button" data-pick="${e.id}" aria-label="${escape(e.title)} 보기" aria-pressed="${e===entry}">${icon(e)}</button>`
     ).join(''):'';
     const agenda='aria-haspopup="dialog" aria-controls="agenda"';
+    const action=multiple?'data-step="1" aria-label="다음 픽업 보기"':agenda+' aria-label="전체 일정 보기"';
+    const art=mode==='group'?`<div class="lobby-art">${lobbyArt(entry,action)}</div>`:
+      `<button type="button" class="lobby-art" ${action}>${lobbyArt(entry)}</button>`;
     return `<div class="lobby" data-mode="${mode}" data-art="${entry?.art||'cover'}"${sceneAttr(entry)}>
       <div class="lobby-sky" aria-hidden="true"><i></i><b></b><em></em></div>
-      <h1><img src="./art/trickcal-logo.webp" width="600" height="325" alt="트릭컬" fetchpriority="high"><span>갤러리 <em>공략 모음</em></span></h1>
+      <h1 class="game-title"><img src="./art/trickcal-logo.webp" width="600" height="325" alt="트릭컬" fetchpriority="high"><span>갤러리 <em>공략 모음</em></span></h1>
       <div class="lobby-info">
-        <button type="button" class="lobby-deadline" ${agenda} aria-label="${escape(entry?.title||'교주 수첩')} · ${when} · 이벤트와 픽업 일정 열기">
+        <button type="button" class="lobby-deadline" ${agenda} data-event="${entry?eventKey(entry):''}" aria-label="${escape(entry?.title||'교주 수첩')} · ${when} · 이벤트와 픽업 일정 열기">
           <span class="lobby-label">${caption} ${entry?tag(entry):''}</span>
           <strong aria-live="polite">${name}</strong>
           <span class="lobby-until">${when} ${ico('next')}</span>
@@ -156,9 +170,7 @@ window.guideAgenda=(()=>{
           </button>
         </div>`:''}
       </div>
-      <button type="button" class="lobby-art" ${multiple?'data-step="1" aria-label="다음 픽업 보기"':agenda+' aria-label="전체 일정 보기"'}>
-        ${lobbyArt(entry)}
-      </button>
+      ${art}
       <span class="lobby-spark" aria-hidden="true">✦</span><span class="lobby-spark second" aria-hidden="true">✦</span>
       ${multiple?prepareNext(items[position%items.length]):''}
     </div>`;
@@ -193,7 +205,7 @@ window.guideAgenda=(()=>{
       const strip=selected.parentElement;
       strip.scrollLeft=selected.offsetLeft+(selected.offsetWidth-strip.clientWidth)/2;
     }
-    if(focus)(id?selected:el.querySelector(fromPage?'.lobby-page':'.lobby-art'))?.focus({preventScroll:true});
+    if(focus)(id?selected:el.querySelector(fromPage?'.lobby-page':'.lobby-art[data-step],.lobby-lead[data-step]'))?.focus({preventScroll:true});
   }
   let swipe=null;
   document.addEventListener('touchstart',e=>{
@@ -252,7 +264,7 @@ window.guideAgenda=(()=>{
     return `<a class="ag-item ag-type-${e.pick?2:0}" data-agenda-item="${eventKey(e)}" href="${board}detail/${e.id}" target="_blank" rel="noopener noreferrer">
       ${e.pick?people([e]):calendar(e)}
       <div><small>${e.members?.length===2?'더블 픽업':e.choice?'선택 픽업':e.pick?'사도 픽업':'이벤트'} ${ico('out')}</small>
-        <strong>${escape(e.title)}</strong><p>${until(e.end)} 종료</p></div>${tag(e)}</a>`;
+        <strong>${e.members?e.members.map(n=>'<span class="ag-member">'+escape(n)+'</span>').join(' · '):escape(e.title)}</strong><p>${until(e.end)} 종료</p></div>${tag(e)}</a>`;
   }
   function draw(focus){
     const last=events.at(-1)?.end.slice(0,10)||today;
@@ -295,7 +307,14 @@ window.guideAgenda=(()=>{
     if(!el&&!sheet.open)return;
     const before=JSON.stringify(events),date=today;
     setData(data);
-    if(date===today&&before===JSON.stringify(events))return;
+    if(date===today&&before===JSON.stringify(events)){
+      // A clock tick must not reset the active slide, focus or the calendar scroll.
+      for(const tag of document.querySelectorAll('.ag-tag[data-pick-end]')){
+        const text=remaining(tag.dataset.pickEnd);
+        if(tag.textContent!==text)tag.textContent=text;
+      }
+      return;
+    }
     if(el)el.innerHTML=summary();
     if(sheet.open)draw();
   }
@@ -312,10 +331,23 @@ window.guideAgenda=(()=>{
     return schedules(data,clock()).map(e=>({key:eventKey(e),title:e.title,label:labelOf(e),end:e.end,
       source:e.members?face(e.featured):ico('date'),pick:e.pick,members:e.members||[]}));
   }
+  let hintTimer;
   document.addEventListener('click',e=>{
     const button=e.target.closest('.ag-home button');
     if(!button)return;
-    const {pick,step}=button.dataset;
+    const {pick,step,member}=button.dataset;
+    if(member){
+      const group=button.closest('.lobby-group');
+      clearTimeout(hintTimer);
+      group.querySelector('[data-active]')?.removeAttribute('data-active');
+      button.dataset.active='';
+      group.dataset.name=member;
+      hintTimer=setTimeout(()=>{
+        delete group.dataset.name;
+        delete button.dataset.active;
+      },1700);
+      return;
+    }
     if(pick||step)return switchPickup(button.closest('.ag-home'),pick,Number(step));
     openEvent(button.dataset.event);
   });

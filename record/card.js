@@ -31,6 +31,22 @@ try{
 }catch{}
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const tones=['#ffded3','#fff2c2','#e5dffe','#fce2ce','#f7def0','#ffeed1','#d6ecff','#e1dcfb','#ffddd3'];
+async function revealLineup(card,drawer){
+  // Let the grid settle before measuring. A second tap cancels the transition.
+  const tabs=document.getElementById('tabs');
+  if(!tabs)return;
+  const y=window.scrollY;
+  const opening=drawer.getAnimations?.().find(a=>a.transitionProperty==='grid-template-rows');
+  if(opening){
+    try{await opening.finished}catch{return}
+  }
+  if(!drawer.isConnected||drawer.hasAttribute('inert')||window.scrollY!==y)return;
+  const rect=card.getBoundingClientRect();
+  const by=Math.min(rect.top-8,rect.bottom-tabs.getBoundingClientRect().top+8);
+  if(by<=0)return;
+  const motion=document.documentElement.dataset.motion==='on'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollBy({top:Math.ceil(by),behavior:motion?'smooth':'instant'});
+}
 function draw(card,data){
   const compact=window.matchMedia('(max-width:700px)').matches;
   const colors=[...new Set([...data.top.map(p=>p.name),...data.rows.flat()])];
@@ -86,6 +102,7 @@ function draw(card,data){
     syncHeading();
     trigger.setAttribute('aria-expanded',String(expanded));
     trigger.nextElementSibling.toggleAttribute('inert',!expanded);
+    if(compact&&expanded)revealLineup(card,trigger.nextElementSibling);
     if(document.documentElement.dataset.motion==='on'){
       trigger.querySelector('.record-toggle').animate?.(
         [{scale:'.965'},{scale:'1.025',offset:.58},{scale:'1'}],

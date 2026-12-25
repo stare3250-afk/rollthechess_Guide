@@ -187,6 +187,11 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   // Search a pickup by member, open its row, and jump to both record views.
   await returned.locator('#mobile-search').tap();
   const query=returned.locator('#query');
+  for(const [term,id] of [['ㄹㅅ','macro'],['ㅍㅋㅈ','package'],['음취표','food-web'],['패계','package']]){
+    await query.fill(term);
+    assert.ok(await returned.locator('[data-guide="'+id+'"]').first().isVisible(),term);
+    assert.equal(await returned.locator('[data-schedule]').count(),0,term);
+  }
   await query.fill('픽업');
   assert.equal(await returned.locator('[data-schedule]').count(),2);
   await query.fill('크레페픽업');
@@ -235,6 +240,11 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await scene(returned.locator('.lobby'),'요정','fairy.jpg');
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에\s*외 4명/);
   assert.deepEqual(await portraits(),['sparrow','barong','miro','rone-mayor','chloe']);
+  await returned.locator('.lobby-member[data-member="로네(시장)"]').tap();
+  assert.equal(await returned.locator('.lobby-group').getAttribute('data-name'),'로네(시장)');
+  await returned.locator('.lobby-deadline').tap();
+  assert.match(await returned.locator('#agenda .ag-item:focus').innerText(),/클로에/);
+  await returned.locator('#agenda [data-close]').tap();
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
     const portrait=await rect('.lobby-lead'),search=await rect('#mobile-search'),group=await rect('.lobby-group');
@@ -292,8 +302,20 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.lobby-deadline').tap();
   assert.ok(await returned.locator('#agenda').isVisible());
   await returned.locator('#agenda [data-close]').tap();
+  await returned.locator('#tabs a[href="#official"]').tap();
+  for(const icon of ['lounge','coupon']){
+    const link=returned.locator('.channels .ch-'+icon);
+    await link.waitFor();
+    assert.equal(await link.getAttribute('target'),'_blank');
+  }
   // Other pages still expose the original motion preference.
   await returned.locator('#tabs a[href="#all"]').tap();
+  await returned.setViewportSize({width:360,height:680});
+  await returned.locator('.guide-covers.expanded').waitFor();
+  await returned.locator('.cover .game-title img').waitFor();
+  const jump=await rect('.guide-jumps a');
+  assert.ok(jump.y+jump.height<=(await rect('#tabs')).y);
+  await returned.setViewportSize({width:390,height:810});
   for(const pressed of ['true','false']){
     assert.equal(await returned.locator('#motion').getAttribute('aria-pressed'),pressed);
     await returned.locator('#motion').tap();
@@ -311,12 +333,17 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
 
   await returned.locator('.lobby-deadline').waitFor();
   // A cached page must roll over Korean deadlines even on a device in another timezone.
-  await returned.clock.setFixedTime(new Date('2030-12-31T10:59:59+09:00'));
+  await returned.clock.setFixedTime(new Date('2030-12-30T11:01:00+09:00'));
   await returned.evaluate(()=>window.guideAgenda.update([
     {id:'1',pick:true,title:'모집',start:'2030-12-24T13:00',end:'2030-12-31T10:59'},
     {id:'2',title:'새해 출석',start:'2030-12-30T04:00',end:'2031-01-01T03:59'}
   ]));
   assert.ok(await returned.locator('#content .lobby-deadline').isVisible());
+  const countdown=returned.locator('.lobby-label .ag-tag');
+  assert.equal(await countdown.innerText(),'23시간 59분');
+  await returned.clock.setFixedTime(new Date('2030-12-31T10:59:59+09:00'));
+  await returned.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  assert.equal(await countdown.innerText(),'1분');
   await returned.locator('#content .lobby-deadline').tap();
   await returned.locator('#agenda [data-filter="pick"]').tap();
   assert.equal(await returned.locator('.ag-item').count(),1);
@@ -335,10 +362,15 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('[data-lounge="note"]').tap();
   assert.ok(await returned.locator('#home-news .note').isVisible());
   assert.equal(await returned.locator('.record-picked:visible').count(),3);
+  await returned.setViewportSize({width:320,height:640});
+  await returned.evaluate(()=>window.scrollTo(0,0));
   await returned.locator('.record-trigger').tap();
   await returned.locator('.record-formation').waitFor();
+  await returned.waitForFunction(()=>!document.querySelector('.record-drawer').getAnimations().length&&
+    document.querySelector('.record-review').getBoundingClientRect().bottom<=document.querySelector('#tabs').getBoundingClientRect().top);
   assert.ok(await returned.locator('#home-news .note').isVisible());
   await returned.locator('.record-toggle').tap();
+  await returned.setViewportSize({width:390,height:810});
   await returned.locator('.starter').tap();
   await returned.locator('.study-jump').waitFor();
   assert.equal(await returned.locator('.study-jump button').count(),8);

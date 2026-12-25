@@ -136,6 +136,8 @@ kbd{font:600 14px/24px system-ui;width:25px;text-align:center;border:1px solid #
   .tab-bar .icon{transition:transform .18s}
 }
 .channels{display:grid;grid-template-columns:repeat(3,1fr);gap:0 20px;margin:14px 0 0}
+.ch-lounge .icon:first-child{color:#168354}
+.ch-coupon .icon:first-child{color:#c84432}
 .channels a,.simple{display:flex;align-items:center;gap:10px;min-height:62px;border-bottom:1px solid #d6d6cb;font:400 1.13rem var(--pop);transition:color .16s,transform .16s}
 .channels .icon:last-child,.simple .icon:last-child{margin-left:auto;width:16px;color:#728099}
 .channels a:hover,.simple:hover{color:#b64637;transform:translateY(-2px)}

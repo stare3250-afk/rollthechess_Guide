@@ -60,6 +60,13 @@ const svg = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"
 const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const ext = url => `href="${esc(url)}" target="_blank" rel="noopener noreferrer"`;
 const clean = s => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+// NFKC maps keyboard initials (ㄹㅅ) to the leading Jamo of Hangul syllables.
+const initialQuery=t=>/^[\u1100-\u1112]{2,}$/.test(t);
+const initials=s=>s.replace(/[가-힣]/g,c=>String.fromCharCode(0x1100+Math.floor((c.charCodeAt(0)-0xac00)/588)));
+const matchesTerm=(text,term)=>text.includes(term)||(initialQuery(term)&&initials(text).includes(term));
+// Keep short consonant queries inside a word, e.g. ㄹㅅ must not match "맛들림 사도".
+const matchesWords=(text,term)=>term.length===2&&initialQuery(term)?
+  text.split(/[^\p{L}\p{N}]+/u).some(word=>initials(clean(word)).startsWith(term)):matchesTerm(clean(text),term);
 const key = 'rollthechess.bookmarks.1';
 const studyIds=study.flatMap(s=>s.ids);
 const saved = new Set();
@@ -415,7 +422,7 @@ function filterReading(panel){
   const set=collections.get(panel.dataset.collection);
   const input=panel.querySelector('input');
   const term=clean(input.value);
-  const rows=set.rows.filter(g=>clean(g.short).includes(term)&&(!input.value.includes('*')||g.short.includes('*')));
+  const rows=set.rows.filter(g=>matchesTerm(clean(g.short),term)&&(!input.value.includes('*')||g.short.includes('*')));
   panel.querySelector('output').textContent=rows.length+set.unit;
   const list=panel.querySelector('.reading-list');
   list.innerHTML=rows.map(g=>`<div class="reading-row">
@@ -507,7 +514,7 @@ function matchParts(text){
     if(!term)continue;
     for(const g of set.rows){
       const name=clean(g.short);
-      if((name===term||term.length>=2&&name.includes(term))&&(!text.includes('*')||g.short.includes('*')))found.push(g);
+      if((name===term||term.length>=2&&matchesWords(g.short,term))&&(!text.includes('*')||g.short.includes('*')))found.push(g);
     }
   }
   return found;
@@ -520,8 +527,7 @@ function loadRecords(){
 function homeMatches(q,tokens){
   if(!q||!tokens.length)return [];
   const matches=(...parts)=>{
-    const haystack=parts.map(clean).join(' ');
-    return tokens.every(t=>haystack.includes(t));
+    return tokens.every(t=>parts.some(p=>matchesWords(p,t)));
   };
   const hits=[];
   const events=window.guideAgenda?.searchEntries(lounge?.events)||[];
@@ -568,15 +574,20 @@ function results(text){
   const q = clean(text);
   const cardQuestion=q==='카강'||/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
-  const found = guides.filter(g=>tokens.length&&tokens.every(t=>terms.get(g.id).includes(t)));
+  const found = guides.filter(g=>tokens.length&&tokens.every(t=>initialQuery(t)?
+    [g,inlineLinks.get(g.id)].some(row=>row&&(matchesWords(row.title,t)||matchesWords(row.tags||'',t))):
+    terms.get(g.id).includes(t)));
   const card=byId.get('card-level');
   if(cardQuestion&&card&&!found.includes(card))found.push(card);
   const parts=matchParts(text);
   const shown=new Set(parts.map(g=>g.parent));
   found.push(...parts);
-  const score=g=>cardQuestion&&g===card?-1:clean(g.title)===q?0:clean(g.title).startsWith(q)?1:clean(g.title).includes(q)?2:clean(g.tags).includes(q)?3:4;
+  const score=g=>{
+    const title=initialQuery(q)?initials(clean(g.title)):clean(g.title);
+    return cardQuestion&&g===card?-1:title===q?0:title.startsWith(q)?1:title.includes(q)?2:matchesTerm(clean(g.tags),q)?3:4;
+  };
   found.sort((a,b)=>score(a)-score(b));
-  const channels=official.filter(c=>q&&clean(c.title+' '+c.icon).includes(q));
+  const channels=official.filter(c=>q&&matchesWords(c.title+' '+c.icon,q));
   const features=homeMatches(q,tokens);
   const total=features.length+found.length+channels.length;
   $('#status').textContent='검색 결과 '+total+'개';
@@ -970,14 +981,15 @@ function respondToClick(e){
   }
   if(el.hash===location.hash)return;
   const hit=pressure(rect,x,y);
+  const pressTime=mobile?.matches?55:92;
   const animation=el.animate([
     {transform:getComputedStyle(el).transform,easing:'ease-out'},
     {transform:hit.transform,offset:.38,easing:'cubic-bezier(.22,.65,.36,1)'},
     {transform:'none'}
-  ],{duration:92,fill:'forwards'});
+  ],{duration:pressTime,fill:'forwards'});
   pulse(el.querySelector('.cover-arrow'),[
     {transform:'scale(.78)'},{transform:'translateX(4px) scale(1.15)',offset:.7},{transform:'translateX(2px)'}
-  ],92);
+  ],pressTime);
   coverPress?.animation.cancel();
   coverPress={hash:el.hash,animation};
 }
@@ -1015,7 +1027,7 @@ function direction(before,after,order){
 // The top edge stays fixed to the tape during the first part of the lift.
 // After release the paper swings towards the reader, then accelerates into
 // the exact box occupied by the selected tab. All coordinates are CSS px.
-const peelTime=540;
+const peelDuration=()=>mobile?.matches?320:540;
 function peelPath(from,to,paper){
   const sign=from.left+from.width/2<paper.left+paper.width/2?1:-1;
   const space=Math.max(0,(paper.width-from.width)/2);
@@ -1035,6 +1047,7 @@ function peelPath(from,to,paper){
   ];
 }
 function peelNote(origin,active){
+  const peelTime=peelDuration(),speed=peelTime/540;
   const chosen=active.dataset.cover;
   const source=origin.notes.get(chosen),target=noteLayout(active);
   const paper=leaves.getBoundingClientRect();
@@ -1058,7 +1071,7 @@ function peelNote(origin,active){
     copy.innerHTML=note.tile.innerHTML;
     Object.assign(copy.style,at(note.rect));
     tween(copy,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(9px) scale(.93)'}],
-      200,65,()=>copy.remove(),'ease-in');
+      200*speed,65*speed,()=>copy.remove(),'ease-in');
   }
   const bed=part(layer,'peel-bed '+source.tile.className);
   Object.assign(bed.style,at(from));
@@ -1084,7 +1097,7 @@ function peelNote(origin,active){
   tween(corner,curl.map(({k,offset})=>({offset,transform:'scale('+k+')'})),peelTime,0,null,'linear');
   tween(face,curl.map(({k,offset})=>({offset,clipPath:crease(fold*k)})),peelTime,0,null,'linear');
   tween(shade,[{opacity:0},{opacity:1,offset:.33},{opacity:0,offset:.68},{opacity:0}],peelTime,0,null,'linear');
-  tween(bed,[{opacity:1},{opacity:0}],155,210,()=>bed.remove());
+  tween(bed,[{opacity:1},{opacity:0}],155*speed,210*speed,()=>bed.remove());
   // Resize after the tape releases. Reframe the art with object-fit rather
   // than stretching the image or flattening the type into a bitmap.
   const fly=(node,start,end)=>tween(node,[start,end],peelTime*.39,peelTime*.61,null,'cubic-bezier(.48,.02,.77,.53)');
@@ -1093,11 +1106,11 @@ function peelNote(origin,active){
   fly(label,{transform:offset(source.title)+' scale(1)'},
     {transform:offset(target.title)+' scale('+target.size/source.size+')'});
   for(const el of face.querySelectorAll('.cover-copy>span,.cover-count,.cover-arrow')){
-    tween(el,[{opacity:1},{opacity:0}],140,200,()=>el.hidden=true);
+    tween(el,[{opacity:1},{opacity:0}],140*speed,200*speed,()=>el.hidden=true);
   }
   tween(flight,peelPath(from,to,paper),peelTime,0,()=>layer.remove(),'linear');
   for(const other of content.querySelectorAll('.compact .cover-choice:not([aria-current])')){
-    tween(other,[{opacity:0,transform:'translateY(14px) scale(.93)'},{opacity:1,transform:'none'}],245,315);
+    tween(other,[{opacity:0,transform:'translateY(14px) scale(.93)'},{opacity:1,transform:'none'}],245*speed,315*speed);
   }
   active.style.setProperty('--impact',peelTime+'ms');
   active.classList.add('landing');
@@ -1106,7 +1119,7 @@ function peelNote(origin,active){
     {opacity:1,transform:'translateY(2px) scale(1.044,.93)',offset:.27},
     {opacity:1,transform:'translateY(-1px) scale(.99,1.025)',offset:.56},
     {opacity:1,transform:'none'}
-  ],235,peelTime-25,()=>{
+  ],235*speed,peelTime-25*speed,()=>{
     active.classList.remove('landing');
     active.style.removeProperty('--impact');
   },'ease-out');
@@ -1180,7 +1193,7 @@ function changeDirectory(origin){
       else foldCovers(origin,opening,id||origin.audience);
     }else revealRows('.cover-choice',0);
     if(opening){
-      const lead=origin?.notes.has(id)?peelTime-190:105;
+      const lead=origin?.notes.has(id)?peelDuration()-190:105;
       tween(list,[{opacity:0,transform:'translateY(25px)'},{opacity:1,transform:'none'}],275,lead);
       revealRows('.result,.empty',lead+52);
     }

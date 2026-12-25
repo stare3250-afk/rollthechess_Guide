@@ -5,7 +5,9 @@ const key='rollthechess.record-season.1';
 const first={"path":"/clash/v1/50","start":"2026-12-10","end":"2026-12-17","title":"차원 대충돌 시즌 50","boss":"크르브르스","level":"30단계","top":[{"name":"실비아","rate":100},{"name":"비비(신성)","rate":98},{"name":"리코타","rate":95.7}],"rows":[["리코타","벨라","실비아"],["비비(신성)","아일라","에르핀(왕도)"],["뮤트","우로스","우이(기억)"]]};
 const style=document.createElement('link');
 style.rel='stylesheet';
-style.href=new URL('./card.css',import.meta.url).href;
+const css=new URL('./card.css',import.meta.url);
+css.search=new URL(import.meta.url).search;
+style.href=css.href;
 const ready=new Promise(resolve=>{
   style.onload=()=>resolve(true);
   style.onerror=()=>resolve(false);
@@ -109,6 +111,7 @@ export async function mount(content){
   slot.after(card);
   active=card;
   if(current)draw(card,current);
+  else card.textContent='최근 집계를 불러오는 중…';
   refresh();
 }
 document.addEventListener('visibilitychange',refresh);

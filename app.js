@@ -1,4 +1,6 @@
 'use strict';
+// Keep the lazy-loaded card and its stylesheet on the same revision as app.js.
+const appQuery=document.currentScript ? new URL(document.currentScript.src).search : '';
 const $ = sel => document.querySelector(sel);
 const content = $('#content'), query = $('#query'), tabs = $('#tabs');
 const {topics,sections,indexGroups,guides,official}=catalog;
@@ -231,6 +233,33 @@ function setupLounge(){
   refresh();
 }
 setupLounge();
+// Revalidate the HTML on return to an old tab. Never reload while someone is reading.
+function watchRelease(){
+  const button=$('#site-update');
+  if(!button||!['http:','https:'].includes(location.protocol))return;
+  const versions=html=>new Map(Array.from(
+    html.matchAll(/(?:src|href)="\.\/([\w-]+\.(?:js|css))\?v=(\d+)"/g),
+    ([,file,v])=>[file,Number(v)]));
+  const current=versions(document.head.innerHTML);
+  let checked=0;
+  async function check(){
+    if(document.hidden||!button.hidden||Date.now()-checked<60000)return;
+    checked=Date.now();
+    try{
+      const response=await fetch(location.href,{cache:'no-cache',signal:AbortSignal.timeout(6000)});
+      if(!response.ok)return;
+      const next=versions(await response.text());
+      if([...next].some(([name,v])=>v>(current.get(name)??0)))button.hidden=false;
+    }catch{ /* Keep the current page usable when offline. */ }
+  }
+  button.addEventListener('click',()=>location.reload());
+  document.addEventListener('visibilitychange',check);
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted||performance.getEntriesByType('navigation')[0]?.transferSize===0)check();
+  });
+  window.setInterval(check,600000);
+}
+watchRelease();
 function quickLinks(){
   return `<nav class="quick-links" aria-label="자주 쓰는 자료">${catalog.shortcuts.map(([id,label])=>{
     const g=byId.get(id);
@@ -1065,7 +1094,7 @@ function render(animate=true,resetScroll=false){
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
-  if(content.querySelector('.toc'))import('./record/card.js').then(m=>m.mount(content)).catch(err=>console.warn('최근 집계',err));
+  if(content.querySelector('.toc'))import('./record/card.js'+appQuery).then(m=>m.mount(content)).catch(err=>console.warn('최근 집계',err));
   if(initial&&canMove()){
     content.querySelector('.toc')?.classList.add('intro');
     revealRows('.expanded .cover-choice,.guide-list .result,.channels a',35);

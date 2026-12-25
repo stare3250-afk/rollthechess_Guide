@@ -118,6 +118,15 @@ window.guideAgenda=(()=>{
     const subject='<span class="ag-name">'+memberName(entry.featured)+'</span>';
     return mode==='group'?subject+' <small class="ag-count">외 '+(entry.members.length-1)+'명</small>':subject;
   }
+  // Warm only the next scene. Its lead is already in the selector, and
+  // remote portraits should not be requested until the reader selects them.
+  function prepareNext(entry){
+    if(!entry?.members||navigator.connection?.saveData)return '';
+    const extras=entry.members.filter(n=>n!==entry.featured&&artByName.has(n));
+    return `<span class="lobby-buffer" aria-hidden="true"${sceneAttr(entry)}>${
+      extras.map(n=>face(n,'fetchpriority="low"')).join('')
+    }</span>`;
+  }
   function lobby(){
     const items=highlights();
     const entry=items.find(e=>e.id===featuredId)||items[0];
@@ -126,6 +135,7 @@ window.guideAgenda=(()=>{
     const when=entry?format(entry.end)+' '+entry.end.slice(11)+'까지':'전체 일정 보기';
     const icon=e=>e.featured?face(e.featured):'<img src="./art/cover.webp" alt="">';
     const multiple=items.length>1;
+    const position=items.indexOf(entry)+1;
     const choices=multiple?items.map(e=>
       `<button type="button" data-pick="${e.id}" aria-label="${escape(e.title)} 보기" aria-pressed="${e===entry}">${icon(e)}</button>`
     ).join(''):'';
@@ -141,8 +151,8 @@ window.guideAgenda=(()=>{
         </button>
         ${multiple?`<div class="lobby-switch${items.length>=3?' many':''}">
           <div class="lobby-options" role="group" aria-label="픽업 선택">${choices}</div>
-          <button type="button" class="lobby-page" data-step="1" aria-label="픽업 ${items.indexOf(entry)+1} / ${items.length}, 다음 픽업">
-            <span>${items.indexOf(entry)+1} / ${items.length} ${ico('next')}</span>
+          <button type="button" class="lobby-page" data-step="1" aria-label="픽업 ${position} / ${items.length}, 다음 픽업">
+            <span>${position} / ${items.length} ${ico('next')}</span>
           </button>
         </div>`:''}
       </div>
@@ -150,6 +160,7 @@ window.guideAgenda=(()=>{
         ${lobbyArt(entry)}
       </button>
       <span class="lobby-spark" aria-hidden="true">✦</span><span class="lobby-spark second" aria-hidden="true">✦</span>
+      ${multiple?prepareNext(items[position%items.length]):''}
     </div>`;
   }
   function switchPickup(el,id,step){

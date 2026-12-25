@@ -195,6 +195,7 @@ html[data-view=home]{
   background:linear-gradient(150deg,#a5e8f8,#8ad7f9 41%,#d0effb 93%)
 }
 .lobby[data-art=chloe]{background:linear-gradient(150deg,#ffefd2,#ffc1ab 52%,#fbaeaf)}
+.lobby-buffer{position:absolute;inset:0 auto auto 0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 /* Only the incoming announcement moves. Keep the logo and controls in place. */
 @media(prefers-reduced-motion:no-preference){
   html[data-motion=on] .lobby[data-slide]{--slide:1}

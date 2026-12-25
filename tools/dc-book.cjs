@@ -69,7 +69,9 @@ function extract(html,no){
       return;
     }
     if(['iframe','video','audio','object','embed'].includes(tag)){
-      flush();blocks.push({original:true});return;
+      flush();
+      const movie=tag==='video'||(tag==='iframe'&&/\/board\/movie\/movie_view/.test(a.src||''));
+      blocks.push(movie?{original:true,movie:true}:{original:true});return;
     }
     const row=['p','div','tr','blockquote','li','h1','h2','h3','h4','pre'].includes(tag);
     if(row)flush();
@@ -78,7 +80,7 @@ function extract(html,no){
     if(row)flush();
   }
   walk(body[0]);flush();
-  if(!blocks.some(b=>b.line||b.src)||blocks.length>6000)throw Error('본문 분량 확인 필요');
+  if(!blocks.some(b=>b.line||b.src||b.movie)||blocks.length>6000)throw Error('본문 분량 확인 필요');
   return {no,title,author,date,blocks};
 }
 // No external link is followed. Only the constructed article URL and vetted
@@ -140,20 +142,39 @@ async function run(dir){
   const priority=['board','tasks','manual','macro'];
   const order=id=>priority.includes(id)?priority.indexOf(id):10;
   let good=0,bad=0,blocked=0;
-  for(const [no,id] of [...allowed].sort((a,b)=>order(a[1])-order(b[1]))){
-    if(good||bad)await sleep(1050);
+  // First collect the small pages in order, then do slow image work. This
+  // prevents a long conversion from holding up every other article.
+  const queue=[...allowed].filter(([no])=>process.env.ONLY_MISSING!=='true'||!posts[no])
+    .sort((a,b)=>order(a[1])-order(b[1]));
+  const ready=[];
+  for(const [i,[no,id]] of queue.entries()){
+    if(i)await sleep(1350);
     try{
       const html=await get(article(no));
       const post=extract(html.toString('utf8'),no);
+      blocked=0;
       if(!post){delete posts[no];console.log(no,'삭제');continue}
+      ready.push([no,id,post]);
+    }catch(err){
+      if([404,410].includes(err.status)){delete posts[no];console.log(no,'삭제');continue}
+      // Give a transient first connection failure one later attempt, after
+      // other public pages have succeeded. Stop on a persistent refusal.
+      if(err.status===403&&i===0&&queue.length>8){
+        queue.push([no,id]);blocked++;continue;
+      }
+      bad++;console.warn(no,id,'본문',err.message);
+      if(err.status===429||([401,403].includes(err.status)&&++blocked>=2)||(!ready.length&&bad>=5))break;
+    }
+  }
+  for(const [no,id,post] of ready){
+    try{
       await images(post,posts[no],media);
       posts[no]={...post,checked:stamp()};
       console.log(no,id,post.blocks.filter(b=>b.file).length+'장');
       good++;blocked=0;
     }catch(err){
-      bad++;console.warn(no,id,err.message);
-      if([404,410].includes(err.status))delete posts[no];
-      if(err.status===429||([401,403].includes(err.status)&&++blocked>=2)||(!good&&bad>=5))break;
+      bad++;console.warn(no,id,'그림',err.message);
+      if(err.status===429||([401,403].includes(err.status)&&++blocked>=2))break;
     }
   }
   for(const [no,p] of Object.entries(posts))if(!(Date.parse(p.checked)>Date.now()-7*86400000))delete posts[no];

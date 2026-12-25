@@ -19,6 +19,8 @@ test('본문 밖 댓글, 로딩 GIF, 그림 안내와 실행 코드 제외',()=>
   assert.deepEqual(post.blocks,[{line:[{text:'시작 '},{text:'굵게',bold:true}]},{src:source},{line:[{text:'링크',href:'https://example.org/foo'}]},{src:source+'2'},{line:[{text:'끝'}]},{original:true}]);
   assert.equal(extract('삭제된 게시물입니다','17'),null);
   assert.throws(()=>extract('접속이 원활하지 않습니다','17'));
+  const video=html.replace(/<p>시작[\s\S]*?<\/iframe>/,'<iframe src="https://gall.dcinside.com/board/movie/movie_view"></iframe>');
+  assert.deepEqual(extract(video,'17').blocks,[{original:true,movie:true}]);
 });
 test('외부 이미지나 스크립트 주소를 수집하지 않음',()=>{
   for(const host of ['example.org','dcimg1.dcinside.com.example.com','localhost','dcimg1.dcinside.com:8080'])assert.equal(safe('https://'+host+'/viewimage.php',source,true),'');

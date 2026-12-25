@@ -26,6 +26,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP" --no-audit --ignore-scripts --no-fund --no-save cheerio@1.1.2 sharp@0.34.5
           NODE_PATH="$RUNNER_TEMP/node_modules" node --test tools/dc-book.test.cjs
       - name: 이전 그림 재사용 및 변경 내역 수집
+        env:
+          ONLY_MISSING: ${{ github.event_name == 'push' && !contains(github.event.head_commit.modified, 'catalog.js') }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/reader-data"

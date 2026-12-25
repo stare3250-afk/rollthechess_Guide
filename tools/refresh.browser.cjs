@@ -99,7 +99,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   // Test the same pickup art, date cutoff and source links that the mobile home uses.
   await returned.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
   await returned.evaluate(()=>window.guideAgenda.update([]));
-  for(const [width,height] of [[320,675],[360,640],[370,675],[390,810]]){
+  const mobileSizes=[[320,675],[360,640],[370,675],[390,810]];
+  for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
     await returned.locator('.lobby-art img').evaluate(img=>img.decode());
     const title=await rect('.lobby h1'),options=await rect('.lobby-options'),buttons=await rect('.quick-links');
@@ -112,6 +113,13 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.match(await returned.locator('.lobby-label').innerText(),/D-6/);
   await returned.locator('.lobby-art').tap();
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/클로에/);
+  await returned.locator('.lobby-art img').evaluate(img=>img.decode());
+  for(const [width,height] of mobileSizes){
+    await returned.setViewportSize({width,height});
+    const portrait=await rect('.lobby-art img'),search=await rect('#mobile-search'),lobby=await rect('.lobby');
+    assert.ok(portrait.y>lobby.y && portrait.x+portrait.width<=search.x);
+    assert.ok(Math.abs(portrait.width-portrait.height)<1);
+  }
   assert.equal(await returned.locator('#agenda').isVisible(),false);
   await returned.locator('.lobby-options button').first().tap();
   assert.match(await returned.locator('.lobby-deadline strong').innerText(),/크레페/);

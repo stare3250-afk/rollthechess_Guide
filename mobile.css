@@ -175,13 +175,22 @@ html[data-view=home]{
 .lobby-options button[aria-pressed=true]{background:#ffccb6;box-shadow:0 0 0 2px #e88b27,0 2px 0 2px #924e1c}
 .lobby-options img{display:block;width:100%;height:100%;object-fit:cover}
 .lobby-art{position:absolute;bottom:0;right:-2%;width:55%;height:87%}
-.lobby-art img{width:100%;height:100%;object-fit:contain;object-position:right bottom;filter:drop-shadow(-2px 0 #fffdf6) drop-shadow(2px 0 #fffdf6) drop-shadow(0 -2px #fffdf6) drop-shadow(0 4px 1px #3d5a7459)}
+.lobby-art img{width:100%;height:100%;object-fit:contain;object-position:right bottom}
+.lobby-art img,.lobby[data-art=chloe] .lobby-art{filter:drop-shadow(-2px 0 #fffdf6) drop-shadow(2px 0 #fffdf6) drop-shadow(0 -2px #fffdf6) drop-shadow(0 4px 1px #3d5a7459)}
 .lobby-spark{position:absolute;right:46%;top:17%;color:#fff;font-size:23px;transform:rotate(-14deg);text-shadow:0 2px #77bad4;pointer-events:none}
 .lobby-spark.second{right:3%;top:59%;color:#fff7b4;text-shadow:0 2px #dd9751}
-.lobby[data-art=chloe] .lobby-art{right:-.25%;width:min(55%,var(--lobby-height) * 1.25);height:113%;top:-3%}
-.lobby[data-art=chloe] .lobby-art img{object-fit:cover;object-position:56% top;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%,0 39%,16% 31%,9% 17%);mask-image:linear-gradient(90deg,transparent,#000 8%)}
-.lobby[data-art=chloe] .lobby-spark{top:20%;right:51%}
-.lobby[data-art=chloe] .second{top:13%;right:58%}
+/* Keep the square Chloe portrait below the top edge, clear of search, with its base tucked behind the binding. */
+.lobby[data-art=chloe] .lobby-art{
+  --portrait:min(43vw,calc(var(--lobby-height) - 12px));
+  width:var(--portrait);height:var(--portrait);right:max(44px,calc(28% - var(--portrait) / 2));bottom:24px
+}
+.lobby[data-art=chloe] .lobby-art img{
+  border-radius:50% 50% 0 0 / 34% 51% 0 0;filter:none;
+  mask-image:linear-gradient(90deg,transparent,#000 6% 94%,transparent)
+}
+.lobby[data-art=chloe] .lobby-spark{top:24%;right:55%}
+.lobby[data-art=chloe] .second{top:57%;right:5%}
+.lobby[data-art=chloe] .lobby-info{width:40%}
 .lobby[data-art=chloe] .lobby-until{color:#7a4030}
 .lobby[data-art=cover] .lobby-art{right:0;bottom:8%;width:50%;height:75%}
 .lobby[data-art=cover] .lobby-art img{

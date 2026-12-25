@@ -303,6 +303,8 @@ let cancelCover=null;
 function stopTurn(){
   if(cancelTurn)cancelTurn();
   if(cancelCover)cancelCover();
+  // Cancelling a press (e.g. on resize) must still let the new hash render.
+  coverPress?.animation.cancel();
 }
 function curlFrames(width,height,reverse){
   const fold=[],face=[],back=[],light=[],shadow=[];
@@ -371,12 +373,14 @@ function turnPage(outgoing,reverse){
 window.addEventListener('resize',stopTurn);
 window.addEventListener('pagehide',stopTurn);
 reducedMotion.addEventListener?.('change',()=>{
+  clearTouch();
   stopTurn();
   motionEnabled=!reducedMotion.matches;
   try{sessionStorage.removeItem(motionKey);}catch{}
   showMotionSetting();
 });
 motionButton.addEventListener('click',()=>{
+  clearTouch();
   stopTurn();
   motionEnabled=!motionEnabled;
   showMotionSetting();
@@ -387,6 +391,94 @@ motionButton.addEventListener('click',()=>{
 function pulse(el,frames,duration=275){
   if(!el||!canMove())return;
   el.animate(frames,{duration,easing:'cubic-bezier(.19,.8,.31,1)'});
+}
+// Pointer feedback is independent of activation. Let the browser handle links,
+// touch scrolling, long presses and keyboard clicks as usual.
+const touchTargets='.cover-choice,.subject,.pin a,.entry,.audience-link,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
+let held=null,coverPress=null,tapEffect=null;
+function unmodified(e){
+  return !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey;
+}
+function releaseTouch(e){
+  if(!held||(e&&held.id!==e.pointerId))return;
+  held.el.classList.remove('pressed');
+  held=null;
+}
+function clearTouch(){
+  releaseTouch();
+  tapEffect?.remove();
+  tapEffect=null;
+}
+function pressure(rect,x,y){
+  const axis=(p,start,size)=>Math.max(-1,Math.min(1,(p-start)/Math.max(1,size)*2-1));
+  const dx=axis(x,rect.left,rect.width),dy=axis(y,rect.top,rect.height);
+  return {x:50+dx*50,y:50+dy*50,
+    transform:`perspective(840px) translateY(3px) rotateX(${(-dy*3.6).toFixed(2)}deg) rotateY(${(dx*3.6).toFixed(2)}deg) scale(.956)`};
+}
+content.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||!unmodified(e)||!canMove())return;
+  const el=e.target.closest(touchTargets);
+  if(!el)return;
+  releaseTouch();
+  const rect=el.getBoundingClientRect();
+  const hit=pressure(rect,e.clientX,e.clientY);
+  el.style.setProperty('--push',hit.transform);
+  el.style.setProperty('--hit',hit.x+'% '+hit.y+'%');
+  el.classList.add('pressed');
+  held={el,rect,id:e.pointerId,x:e.clientX,y:e.clientY};
+},{passive:true});
+window.addEventListener('pointermove',e=>{
+  if(!held||held.id!==e.pointerId)return;
+  const {rect,x,y}=held;
+  if(e.pointerType==='touch'?Math.hypot(e.clientX-x,e.clientY-y)>10:
+    e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)releaseTouch(e);
+},{passive:true});
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,releaseTouch,{passive:true});
+for(const type of ['blur','pagehide','resize'])window.addEventListener(type,clearTouch);
+
+function tapRing(el,x,y,large){
+  tapEffect?.remove();
+  const fx=document.createElement('span');
+  fx.className=large?'tap-ring stars':'tap-ring';
+  fx.setAttribute('aria-hidden','true');
+  fx.style.left=x+'px';
+  fx.style.top=y+'px';
+  fx.style.color=getComputedStyle(el).getPropertyValue('--color').trim()||'#d75140';
+  if(large)fx.innerHTML=svg('star').repeat(4);
+  document.body.append(fx);
+  tapEffect=fx;
+  const end=()=>{fx.remove();if(tapEffect===fx)tapEffect=null;};
+  const fade=fx.animate([{opacity:1},{opacity:1,offset:.46},{opacity:0}],
+    {duration:large?425:265});
+  fade.onfinish=fade.oncancel=end;
+}
+function respondToClick(e){
+  if(!canMove()||!unmodified(e)||e.button>0)return;
+  const el=e.target.closest(touchTargets);
+  if(!el)return;
+  const large=el.matches('.expanded .cover-choice');
+  const rect=el.getBoundingClientRect();
+  const x=e.detail?e.clientX:rect.left+rect.width*(large ? .87 : .5);
+  const y=e.detail?e.clientY:rect.top+rect.height*(large ? .82 : .5);
+  tapRing(el,x,y,large);
+  if(!large){
+    if(el.matches('.subject,.pin a,.entry,.result a,.channels a,.recent-item'))
+      pulse(el,[{scale:'.975'},{scale:'1.012',offset:.58},{scale:'1'}],240);
+    return;
+  }
+  if(el.hash===location.hash)return;
+  const hit=pressure(rect,x,y);
+  const animation=el.animate([
+    {transform:getComputedStyle(el).transform,easing:'ease-out'},
+    {transform:hit.transform,offset:.29,easing:'cubic-bezier(.22,.65,.36,1)'},
+    {transform:'translateY(-3px) scale(1.025)',offset:.84,easing:'ease-in'},
+    {transform:'translateY(-1px) scale(1.012)'}
+  ],{duration:155,fill:'forwards'});
+  pulse(el.querySelector('.cover-arrow'),[
+    {transform:'scale(.78)'},{transform:'translateX(4px) scale(1.15)',offset:.7},{transform:'translateX(2px)'}
+  ],155);
+  coverPress?.animation.cancel();
+  coverPress={hash:el.hash,animation};
 }
 // Measure the old photo before the hash route replaces the directory.
 function coverOrigin(next){
@@ -415,8 +507,8 @@ function settleCover(origin){
     transform:'translate('+(r.left-to.left-r.width*(k-1)/2)+'px,'+(r.top-to.top-r.height*(k-1)/2)+'px)'
   });
   const keys=[{...at(from),easing:'ease-out'},
-    {...at(from,origin.opening?1.045:1.025),offset:.2,easing:'cubic-bezier(.19,.78,.21,1)'},at(to)];
-  const flight=photo.animate(keys,{duration:origin.opening||origin.closing?365:245});
+    {...at(from,origin.opening?1.01:1.025),offset:origin.opening ? .055 : .2,easing:'cubic-bezier(.19,.78,.21,1)'},at(to)];
+  const flight=photo.animate(keys,{duration:origin.opening?295:origin.closing?365:245});
   const finish=()=>{
     if(cancelCover!==finish)return;
     cancelCover=null;
@@ -439,7 +531,7 @@ function animateView(mode,outgoing,active,origin){
       {transform:'none'}],360);
   }else if(mode==='results'||mode==='filter'){
     if(origin)settleCover(origin);
-    const lead=origin?.opening?130:0;
+    const lead=origin?.opening?75:0;
     const section=content.querySelector('.guide-list');
     if(lead&&section)section.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],
       {duration:245,delay:lead,fill:'backwards',easing:'ease-out'});
@@ -508,7 +600,9 @@ function anchorSheet(){
 }
 function render(animate=true,resetScroll=false){
   const [route,topic='',audience='']=location.hash.slice(1).split('/');
+  releaseTouch();
   stopTurn();
+  coverPress=null;
   const text=query.value.trim();
   const initial=page===null;
   const mode=motionFor(route,topic+'/'+audience,text,animate);
@@ -552,6 +646,7 @@ function render(animate=true,resetScroll=false){
   if(mode)animateView(mode,outgoing,nav[idx],origin);
 }
 document.addEventListener('click',e=>{
+  respondToClick(e);
   const subject=e.target.closest('[data-subject]');
   if(subject){changeSubject(subject);return;}
   const toggle=e.target.closest('[data-record]');
@@ -622,7 +717,18 @@ document.addEventListener('click',e=>{
   if(a.hash==='#content'){e.preventDefault();content.focus();return;}
   if(location.hash===a.hash){e.preventDefault();query.value='';render(true,true);}
 });
-window.addEventListener('hashchange',()=>{query.value='';render(true,true);});
+// The hash changes immediately. Only the matching tap waits for its short
+// release animation. A newer navigation always supersedes this one.
+window.addEventListener('hashchange',async()=>{
+  const press=coverPress;
+  if(press&&press.hash===location.hash){
+    await press.animation.finished.catch(()=>{});
+    if(coverPress!==press||location.hash!==press.hash)return;
+    coverPress=null;
+  }
+  query.value='';
+  render(true,true);
+});
 window.addEventListener('storage',e=>{
   if(e.key===historyKey||e.key===preferenceKey||e.key===null)readHistory();
   if(e.key===key||e.key===null){readSaved();render(false);}

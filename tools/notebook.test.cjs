@@ -113,4 +113,48 @@ run('readHistory()');assert.deepEqual(list(),['board','tasks']);
 const blocked=()=>{throw Error('storage disabled')};
 const fallback=setup({getItem:blocked,setItem:blocked,removeItem:blocked});
 click('tasks');assert.deepEqual(Array.from(fallback('recent')),['tasks']);
-console.log('대상·주제 조합, 기존 목차, 검색, 책갈피, 최근 글 정렬·중복·끄기·삭제, 저장소 차단 검사 통과');
+async function feedback(){
+  const ui=setup(store);
+  const win=ui('window'),content=elements.get('#content');
+  const box={left:20,top:10,right:220,bottom:110,width:200,height:100};
+  const classes=new Set(),styles=new Map();
+  const tile={classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},
+    style:{setProperty:(k,v)=>styles.set(k,v)},getBoundingClientRect:()=>box};
+  const tap={target:{closest:()=>tile},pointerType:'touch',isPrimary:true,button:0,pointerId:1,clientX:190,clientY:90};
+  content.animate=()=>{};
+  ui('motionEnabled=false');
+  content.handlers.pointerdown(tap);
+  assert.equal(classes.size,0);
+  ui('motionEnabled=true');
+  for(const extra of [{button:2},{ctrlKey:true},{isPrimary:false}]){
+    content.handlers.pointerdown({...tap,...extra});
+    assert.equal(classes.size,0);
+  }
+  content.handlers.pointerdown(tap);
+  assert.ok(classes.has('pressed'));
+  assert.equal(styles.get('--hit'),'85% 80%');
+  const right=styles.get('--push');
+  win.handlers.pointermove({...tap,pointerId:2,clientY:30});
+  assert.ok(classes.has('pressed'));
+  win.handlers.pointermove({...tap,clientY:30});
+  assert.equal(classes.size,0);
+  for(const event of ['pointercancel','pointerup','blur','resize']){
+    content.handlers.pointerdown({...tap,clientX:50});
+    assert.notEqual(styles.get('--push'),right);
+    win.handlers[event](tap);
+    assert.equal(classes.size,0);
+  }
+  // A cancelled animation must not drop the route, nor overwrite a later tap.
+  ui('const renders=[];render=()=>renders.push(location.hash)');
+  const start=hash=>{
+    ui('location.hash='+JSON.stringify(hash)+';coverPress={hash:location.hash,animation:{finished:new Promise(resolve=>{window.finish=resolve}),cancel(){window.finish()}}}');
+    return {done:win.handlers.hashchange(),finish:win.finish};
+  };
+  const first=start('#all/newbie'),last=start('#all/advanced');
+  first.finish();await first.done;
+  assert.equal(ui('renders.length'),0);
+  ui('stopTurn()');await last.done;
+  assert.deepEqual(Array.from(ui('renders')),['#all/advanced']);
+}
+feedback().then(()=>console.log('목차·검색·책갈피, 터치 위치, 스크롤 취소, 모션 설정, 빠른 분류 전환 검사 통과'))
+  .catch(error=>{console.error(error);process.exitCode=1;});

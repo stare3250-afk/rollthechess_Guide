@@ -130,8 +130,88 @@ function subjectIndex(){
       </div>`).join('')}</div>
     </section>`;
 }
+// Never let a failed feed request block the notebook or replace its local snapshot.
+const loungeKey='rollthechess.lounge.1';
+const loungeUrl='https://raw.githubusercontent.com/stare3250-afk/rollthechess_Guide/lounge-data/weekly.json';
+const loungeLink=id=>'https://game.naver.com/lounge/Trickcal/board/detail/'+id;
+const loungeKinds=['patch','note'];
+let loungeTab='patch',lounge=null;
+function validLounge(data){
+  const validPost=p=>/^\d{1,12}$/.test(p?.id)&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&
+    Number.isFinite(Date.parse(p.date))&&typeof p.title==='string'&&p.title.length<=300;
+  return loungeKinds.every(k=>{
+    const p=data?.[k];
+    return validPost(p)&&Array.isArray(p.points)&&p.points.length<=3&&
+      p.points.every(s=>typeof s==='string'&&s.length<=100)&&
+      (p.related==null||(Array.isArray(p.related)&&p.related.length<=2&&p.related.every(validPost)));
+  });
+}
+function loungeMarkup(data,today=new Date(Date.now()+9*3600000).toISOString().slice(0,10)){
+  if(!data)return '';
+  const patchAge=(Date.parse(today)-Date.parse(data.patch.date))/86400000;
+  const labels={patch:patchAge>=7?'최근 패치':'금주 패치',note:'개발자 노트'};
+  const switches=loungeKinds.map(k=>
+    `<button type="button" data-lounge="${k}" aria-pressed="${loungeTab===k}">${labels[k]}</button>`).join('');
+  const cards=loungeKinds.map(k=>{
+    const p=data[k],patch=k==='patch';
+    const date=p.date.slice(p.date.slice(0,4)===today.slice(0,4)?5:2).replaceAll('-','.');
+    const detail=patch&&patchAge<0?'<span class="lounge-upcoming">예정</span>':'';
+    const title=p.title.replace(/^\[[^\]]+\]\s*/,'');
+    const link=`<a class="lounge-source" ${ext(loungeLink(p.id))} title="${esc(p.title)}">
+      <h2>${svg(patch?'date':'note')}<span>${labels[k]}</span></h2>
+      <time datetime="${p.date}">${date}${detail}</time>${svg('out')}<span class="sr">${esc(title)} 원문 열기</span></a>`;
+    const item=s=>{
+      const [first,...rest]=s.split(' → ');
+      return rest.length?`${esc(first)} <strong>→ ${esc(rest.join(' → '))}</strong>`:esc(first);
+    };
+    const extra=(p.related||[]).map(r=>`<a class="lounge-extra" ${ext(loungeLink(r.id))}>${esc(r.title.replace(/^\[업데이트\]\s*/,''))}${svg('out')}</a>`).join('');
+    return `<article class="lounge-card ${k}">${link}
+      <ul>${(p.points.length?p.points:[title]).map(s=>`<li>${item(s)}</li>`).join('')}</ul>${extra}</article>`;
+  }).join('');
+  return `<div class="lounge-board" data-reading="${loungeTab}">
+    <div role="group" aria-label="읽을 소식 선택" class="lounge-switch">${switches}</div>${cards}</div>`;
+}
+function setupLounge(){
+  const seed=document.getElementById?.('lounge-seed');
+  if(!seed)return;
+  try{lounge=JSON.parse(seed.textContent);}catch{}
+  try{
+    const last=JSON.parse(localStorage.getItem(loungeKey));
+    if(validLounge(last))lounge=last;
+  }catch{}
+  let checked=0,day='';
+  async function refresh(){
+    if(document.hidden)return;
+    const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    if(Date.now()-checked<1800000&&today===day)return;
+    checked=Date.now();
+    let changed=!!day&&day!==today;
+    day=today;
+    try{
+      const res=await fetch(loungeUrl,{cache:'no-cache',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+      if(res.ok){
+        const data=await res.json();
+        if(validLounge(data)&&JSON.stringify(data)!==JSON.stringify(lounge)){
+          lounge=data;
+          changed=true;
+          localStorage.setItem(loungeKey,JSON.stringify(data));
+        }
+      }
+    }catch{ /* A cached or bundled copy remains readable offline. */ }
+    const slot=content.querySelector('.lounge-slot');
+    if(!slot||!changed)return;
+    const focused=slot.querySelector(':focus')?.dataset.lounge;
+    slot.innerHTML=loungeMarkup(lounge);
+    if(focused)slot.querySelector('[data-lounge="'+focused+'"]')?.focus({preventScroll:true});
+  }
+  document.addEventListener('visibilitychange',refresh);
+  window.setInterval(refresh,1800000);
+  refresh();
+}
+setupLounge();
 function home(){
-  return `<div class="toc"><section class="pin-shelf">${pinShelf()}</section>
+  return `<div class="toc"><section class="lounge-slot" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>
+    <section class="pin-shelf">${pinShelf()}</section>
     ${subjectIndex()}<div class="recent-slot">${recentList()}</div></div>`;
 }
 function changeSubject(button){
@@ -917,6 +997,14 @@ function render(animate=true,resetScroll=false){
 }
 document.addEventListener('click',e=>{
   respondToClick(e);
+  const topicButton=e.target.closest('[data-lounge]');
+  if(topicButton){
+    loungeTab=topicButton.dataset.lounge;
+    const board=topicButton.closest('.lounge-board');
+    board.dataset.reading=loungeTab;
+    for(const tab of board.querySelectorAll('[data-lounge]'))tab.setAttribute('aria-pressed',String(tab===topicButton));
+    return;
+  }
   const subject=e.target.closest('[data-subject]');
   if(subject){changeSubject(subject);return;}
   const toggle=e.target.closest('[data-record]');

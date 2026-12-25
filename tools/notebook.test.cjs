@@ -37,6 +37,21 @@ const dispatch=selector=>{
   run('document').handlers.click({target:{closest:s=>s===selector?control:null}});
 };
 assert.match(run('home()'),/추천 공략/);
+const seed=JSON.parse(read('index.html').match(/id="lounge-seed">([\s\S]+?)<\/script>/)[1]);
+run('lounge='+JSON.stringify(seed));
+assert.ok(run('validLounge(lounge)'));
+assert.match(run('home()'),/금주 패치|최근 패치/);
+assert.match(run('home()'),/개발자 노트/);
+for (const entry of [seed.patch,seed.note]){
+  assert.ok(run('home()').includes('board/detail/'+entry.id+'"'));
+  assert.ok(entry.points.length<=3);
+}
+assert.match(run('loungeMarkup(lounge,"2026-12-23")'),/예정<\/span>/);
+assert.match(run('loungeMarkup(lounge,"2026-12-31")'),/최근 패치/);
+assert.equal(run('validLounge({...lounge,note:null})'),false);
+assert.equal(run('validLounge({...lounge,patch:{...lounge.patch,id:"../other"}})'),false);
+assert.doesNotMatch(run('loungeMarkup({...lounge,note:{...lounge.note,points:["<img> → <script>"]}})'),/<img>|<script>/);
+assert.doesNotMatch(run('all("")'),/lounge-board/);
 assert.doesNotMatch(run('home()'),/최근 본 공략/);
 assert.equal((run('home()').match(/class="entry"/g)||[]).length,10);
 const covers=run('all("")');

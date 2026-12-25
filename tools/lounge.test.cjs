@@ -34,3 +34,11 @@ test('개발자 노트에서 적용일과 레벨 추출',()=>{
   assert.deepEqual(highlights('note',[headings[0],'1월 7일 업데이트를 통해 13레벨에서 15레벨로 확장됩니다.',headings[1],headings[2]],headings),
     ['기술 레벨 13 → 15레벨 (1/7)','훈련 소개']);
 });
+test('같은 게시글의 상대시간과 조회수가 바뀌어도 결과가 같다',()=>{
+  const first=select([{...patch,views:7}],'patch',now);
+  const next=select([{...patch,date:'12.23',views:205}],'patch',now+86400000);
+  assert.deepEqual(first,next);
+  const dev={id:'91',title:'[개발자 노트] 소식',date:'3시간 전'};
+  assert.deepEqual(select([dev],'note',now),select([{...dev,date:'12.23'}],'note',now+86400000));
+  assert.deepEqual(select([dev],'note',now).post.date,'2026-12-23');
+});

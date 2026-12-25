@@ -6,7 +6,12 @@ const data=require('./catalog.cjs').parse(read('catalog.js'));
 const elements=new Map();
 function element(){
   const attr=new Map(),classes=new Set(),hooks=new Map();
-  return {hidden:false,open:false,innerHTML:'',get src(){return attr.get('src')},set src(v){attr.set('src',v)},
+  const dimensions=new Map();
+  return {hidden:false,open:false,
+    style:{setProperty:(k,v)=>dimensions.set(k,v),removeProperty:k=>dimensions.delete(k)},
+    get offsetWidth(){return parseInt(dimensions.get('--phone-w'))||600},
+    get offsetHeight(){return parseInt(dimensions.get('--phone-h'))||800},
+    setPointerCapture(id){this.pointer=id},innerHTML:'',get src(){return attr.get('src')},set src(v){attr.set('src',v)},
     classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k),add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},
     showModal(){this.open=true},close(){this.open=false},replaceChildren(){this.innerHTML=''},append(node){this.child=node},
     addEventListener(k,f){hooks.set(k,[...(hooks.get(k)||[]),f])},emit(k,e){for(const f of hooks.get(k)||[])f(e)},
@@ -57,5 +62,25 @@ button('close');select('#phone-dock').emit('click',{});assert.ok(dialog.open);bu
 assert.equal(click('tasks'),false);assert.ok(!dialog.open);
 select('#phone-dock').emit('click',{});button('auto');button('close');ctx.navigator.userAgent='Desktop';ctx.window.innerWidth=1280;
 assert.ok(click('board'));assert.ok(dialog.classList.contains('wide'));assert.match(screen.child.src,/2628374#container$/);
+const grip=select('.phone-resize');
+function drag(x,y,event='pointerup'){
+  grip.emit('pointerdown',{pointerId:3,button:0,clientX:200,clientY:300});
+  grip.emit('pointermove',{pointerId:3,clientX:200+x,clientY:300+y});
+  grip.emit(event,{pointerId:3});
+}
+drag(60,-32);
+assert.equal(dialog.offsetWidth,720);
+assert.equal(dialog.offsetHeight,736);
+assert.equal(dialog.classList.contains('resizing'),false);
+button('size');assert.equal(dialog.offsetWidth,600);
+button('size');assert.equal(dialog.offsetWidth,720);
+drag(-30,60,'pointercancel');assert.equal(dialog.offsetWidth,720);
+grip.emit('keydown',{key:'ArrowLeft',preventDefault(){}});
+assert.equal(dialog.offsetWidth,704);
+button('close');click('tasks');
+assert.equal(dialog.offsetWidth,704);
+grip.emit('dblclick',{});assert.equal(dialog.offsetWidth,600);
+ctx.window.innerWidth=390;
+drag(80,-30);assert.equal(dialog.offsetWidth,600);
 button('close');
 console.log('폰 열기·닫기, 목차와 원문, 도구, 영상 시작 시간, 새 탭 설정 검사 통과');

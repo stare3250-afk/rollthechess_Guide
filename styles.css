@@ -31,7 +31,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #3978ba;outline-offset:2p
 .icon{width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .book{
   --left:clamp(66px,8.7vw,89px);--right:clamp(25px,4vw,54px);--wire:clamp(37px,5vw,57px);
-  position:relative;max-width:960px;margin:auto;isolation:isolate;
+  position:relative;max-width:clamp(960px,62vw + 240px,1320px);margin:auto;isolation:isolate;
   border-radius:26px 26px 23px 25px;
   background:linear-gradient(90deg,#354967,#465d7c 2%,#314562 4.5%,#405775);
   padding:9px 10px 17px 22px;
@@ -404,6 +404,12 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
   .intro .pin:nth-child(3){--order:2}
   @keyframes turn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
 }
+@media(min-width:1080px){
+  :root{font-size:clamp(100%,80% + .3vw,115%)}
+  .scene{max-width:38rem}
+  #search{max-width:29rem}
+  .thumb .guide-art{width:6.6rem;height:4rem}
+}
 @media(max-width:860px){
   body{padding:21px 18px 40px}
   .book{--left:58px;--right:30px;padding-left:17px}
@@ -414,16 +420,16 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
   .channels{gap:0 13px}
 }
 @media(max-width:700px){
-  body{padding:11px 10px 30px}
+  body{padding:clamp(17px,5.3vw,28px) clamp(12px,4.5vw,24px) 30px}
   .book{--left:clamp(33px,8vw,52px);--right:clamp(14px,4.1vw,26px);--wire:clamp(30px,6.8vw,40px);padding:6px 6px 12px 11px;border-radius:16px}
   .rings{left:-6px;top:7px;bottom:7px}
   .paper,.cover{border-radius:9px 10px 0 0}
   .paper{border-radius:9px 10px 10px 9px;box-shadow:0 2px #ccc2ab,0 4px #f6edd7,0 6px #c2b69f}
   .paper:after{width:calc(var(--left) - 10px)}
   .paper{background-size:17px 17px;padding-bottom:11px}
-  .cover{padding-bottom:15px}
+  .cover{padding-bottom:19px}
   .leaves{
-    --corner:10px;--right:clamp(10px,3.2vw,22px);
+    --corner:10px;--right:clamp(12px,4vw,24px);
     margin:9px 9px 0 0;
     box-shadow:
       0 -1px 0 #c5b191,1px 1px 2px #78542a56,
@@ -449,7 +455,7 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
   .tab-bar .icon{width:21px;height:21px}
   .tab-count{position:absolute;top:7px;left:calc(50% + 12px);font-size:.76rem;min-width:1.5em}
   .tab-ink{height:4px}
-  #content{padding-bottom:14px}
+  #content{padding-top:5px;padding-bottom:20px}
   .guide-art,.thumb .guide-art{width:clamp(53px,16vw,84px);height:clamp(49px,14vw,62px)}
   .thumb .number{min-width:24px;font-size:.75rem;padding:2px 3px}
   .entry{display:grid;grid-template-columns:auto minmax(0,1fr) 17px;gap:2px 8px;min-height:61px;padding:10px 0}

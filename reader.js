@@ -29,11 +29,76 @@ function phoneClock(){
   const now=new Date();
   return [now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
 }
+// A centered dialog moves both edges. Dragging a corner therefore changes
+// its dimensions by twice the pointer travel. CSS caps both on small windows.
+function bindPhoneSize(dialog){
+  const grip=dialog.querySelector('.phone-resize');
+  const key='rollthechess.reader-size.1';
+  const savedSize={};
+  let drag=null;
+  try{
+    const input=JSON.parse(localStorage.getItem(key));
+    for(const layout of ['normal','wide']){
+      const entry=input?.[layout];
+      if(entry&&Number.isFinite(entry.w)&&Number.isFinite(entry.h))savedSize[layout]=entry;
+    }
+  }catch{}
+  const layout=()=>dialog.classList.contains('wide')?'wide':'normal';
+  function draw(box){
+    for(const side of ['w','h']){
+      const prop='--phone-'+side;
+      if(box)dialog.style.setProperty(prop,Math.max(side==='w'?420:360,Math.round(box[side]))+'px');
+      else dialog.style.removeProperty(prop);
+    }
+  }
+  function remember(box){
+    if(box)savedSize[layout()]=box;
+    else delete savedSize[layout()];
+    try{localStorage.setItem(key,JSON.stringify(savedSize));}catch{}
+  }
+  function resized(w,h){
+    draw({w,h});
+    // Keep the size the user can see, even after a drag past the viewport.
+    return {w:dialog.offsetWidth,h:dialog.offsetHeight};
+  }
+  function reset(){draw(null);remember(null);}
+  function end(commit){
+    if(!drag)return;
+    if(commit&&drag.box)remember(drag.box);
+    drag=null;
+    dialog.classList.remove('resizing');
+    draw(savedSize[layout()]);
+  }
+  grip.addEventListener('pointerdown',e=>{
+    if(e.button!==0||drag||window.innerWidth<=700)return;
+    grip.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,w:dialog.offsetWidth,h:dialog.offsetHeight};
+    dialog.classList.add('resizing');
+  });
+  grip.addEventListener('pointermove',e=>{
+    if(e.pointerId!==drag?.id)return;
+    drag.box=resized(drag.w+2*(e.clientX-drag.x),drag.h+2*(e.clientY-drag.y));
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    grip.addEventListener(name,e=>{if(e.pointerId===drag?.id)end(name==='pointerup');});
+  }
+  grip.addEventListener('dblclick',reset);
+  grip.addEventListener('click',e=>{if(e.detail===0)reset();});
+  grip.addEventListener('keydown',e=>{
+    const step={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!step||drag)return;
+    e.preventDefault();
+    const n=e.shiftKey?64:16;
+    remember(resized(dialog.offsetWidth+n*step[0],dialog.offsetHeight+n*step[1]));
+  });
+  return ()=>{end(false);draw(savedSize[layout()]);};
+}
 function startPhone(){
   const dialog=$('#phone'),dock=$('#phone-dock'),screen=$('#phone-screen'),source=$('#phone-source');
   if(!dialog?.showModal||!dock)return;
   const title=$('#phone-title'),actions=$('#phone-actions');
   const mode=dialog.querySelector('[data-phone="mode"]'),size=dialog.querySelector('[data-phone="size"]');
+  const restoreSize=bindPhoneSize(dialog);
   const setting='rollthechess.phone.1';
   let auto=true,current=null,zoom=null,closing=false,frame=null;
   try{auto=localStorage.getItem(setting)!=='off';}catch{}
@@ -49,6 +114,7 @@ function startPhone(){
   setInterval(clock,30000);
   function fit(wide){
     dialog.classList.toggle('wide',wide);
+    restoreSize();
     size.setAttribute('aria-pressed',String(wide));
     size.textContent=wide?'좁게':'넓게';
   }
@@ -117,7 +183,7 @@ function startPhone(){
         const url=phoneFrame(current);
         const desktop=url.startsWith('https://gall.dcinside.com/');
         frame.className=desktop?'dc-article':current.id==='food'?'food-view':'';
-        fit((desktop||current.id==='food'||current.id==='story-map')&&window.innerWidth>700);
+        fit(desktop||current.id==='food'||current.id==='story-map');
         frame.src=url;
       }
     }

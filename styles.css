@@ -121,8 +121,6 @@ kbd{font:600 14px/24px system-ui;width:25px;text-align:center;border:1px solid #
 .tab-bar a:active{transform:scale(.95)}
 .tab-ink{position:absolute;bottom:-3px;left:1.5%;width:22%;height:5px;border-radius:70% 30% 43% 55%;background:#e0644b;transform:translateX(calc(var(--active) * 113.636%)) rotate(-.4deg);transition:transform .29s cubic-bezier(.23,.73,.26,1.13)}
 .tab-count{font:700 .82rem/1.55 var(--body);min-width:1.55em;text-align:center;padding:0 .2em;border-radius:1em;background:#fbe4cd;color:#994130;margin-left:-4px}
-#site-update{margin:14px var(--right) 0 var(--left);padding:11px 14px;background:#ffefc9;color:#784614;border:1px solid #edd293;border-radius:8px;font:400 1rem/1.35 var(--pop)}
-#site-update:hover{background:#ffe5a6}
 #content{flex-grow:1;padding:0 var(--right) 25px var(--left);transform-origin:0 5%;min-height:360px}
 .start,.shade-0{--color:#237a5c;--tape:#9dd9b5;--tint:#e2f5e9;--tilt:-2deg}
 .tools,.shade-1{--color:#7353ac;--tape:#c7b3ec;--tint:#eee9fc;--tilt:1.7deg}

@@ -10,8 +10,7 @@ const catalog = {
     "base": "교단",
     "money": "재화 · 상점",
     "tools": "볼갤 유틸",
-    "pc": "PC 클라이언트",
-    "cards": "카드 강화"
+    "pc": "PC 클라이언트"
   },
 
   "sections": {
@@ -19,7 +18,7 @@ const catalog = {
     "basics": "필수 정보",
     "routine": "매일 할 일",
     "tips": "뉴비 팁",
-    "spells": "카드 · 아티팩트 · 스펠",
+    "spells": "아티팩트 / 스펠",
     "growth": "성장 콘텐츠",
     "battle": "전투 콘텐츠",
     "etc": "기타 공략"
@@ -136,9 +135,9 @@ const catalog = {
     {"id":"daily-shop","audience":"common","imageX":51,"title":"일일 상점","topics":["daily","money"],"summary":"매일 확인하는 상점","tags":"구매 일상 루틴 상점 리셋","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2630189","section":"routine","no":10},
     {"id":"tips","audience":"newbie","imageX":53,"title":"뉴비 주의사항","topics":["start"],"summary":"시작 전 알아둘 점","tags":"실수 주의사항 초보","url":"https://gall.dcinside.com/rollthechess/2416083","section":"tips","no":11},
     {"id":"adventure","audience":"newbie","imageX":25,"title":"모험회 뉴비 가이드","topics":["daily","base"],"summary":"모험회 입문","tags":"뉴비 파견","url":"https://gall.dcinside.com/rollthechess/2340920","section":"tips","no":12},
-    {"id":"spell","audience":"newbie","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle","cards"],"summary":"프론티어 스펠 구매와 밴 설정","tags":"프티 아티팩트 카드 밴 카드관리","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13,"basis":"2025.10.12"},
-    {"id":"artifact","audience":"advanced","imageX":39,"title":"감투·단도 잘 뽑는 법","topics":["battle","cards"],"summary":"심해 탐사에서 감투·단도 모으기","tags":"프티 프론티어 감투 단도 카드 밴 카드관리","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
-    {"id":"card-level","audience":"newbie","title":"카드 강화 우선순위","topics":["cards","growth","battle"],"section":"spells","summary":"와일드카드 사용 예시 · 공속 추천은 덱에 따라 달라요","tags":"카드 뭐 업글 카드업글 카드강화 카드업그레이드 카드레벨업 카드렙작 카드작 카드추천 카드 우선순위 아티작 스펠작 와카 와일드카드 아티팩트 스펠 프티 프론티어 멋진선배님 사기진작 블랑셰의유리파랑새 카드 뭐부터 올려","basis":"2026.10.11","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3828929"},
+    {"id":"spell","audience":"newbie","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle"],"summary":"프론티어 스펠 구매와 밴 설정","tags":"프티 아티팩트 카드 밴 카드관리","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13,"basis":"2025.10.12"},
+    {"id":"artifact","audience":"advanced","imageX":39,"title":"감투·단도 잘 뽑는 법","topics":["battle"],"summary":"심해 탐사에서 감투·단도 모으기","tags":"프티 프론티어 감투 단도 카드 밴 카드관리","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
+    {"id":"card-level","audience":"newbie","title":"카드 강화 우선순위","topics":["growth","battle"],"section":"spells","summary":"와일드카드 사용 예시 · 공속 추천은 덱에 따라 달라요","tags":"카드 뭐 업글 카드업글 카드강화 카드업그레이드 카드레벨업 카드렙작 카드작 카드추천 카드 우선순위 아티작 스펠작 와카 와일드카드 아티팩트 스펠 프티 프론티어 멋진선배님 사기진작 블랑셰의유리파랑새 카드 뭐부터 올려","basis":"2026.10.11","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3828929"},
     {"id":"garden","audience":"newbie","imageX":51,"title":"캬롯의 정원이란?","topics":["base"],"summary":"정원 콘텐츠 기초","tags":"당근 캐롯 캬롯","url":"https://gall.dcinside.com/rollthechess/4027973","section":"growth"},
     {"id":"upgrade","audience":"advanced","imageX":75,"title":"캬롯의 정원 업그레이드 순서","topics":["base","growth"],"summary":"정원에서 먼저 올릴 것","tags":"당근 캐롯 업글","url":"https://gall.dcinside.com/rollthechess/3632970","section":"growth"},
     {"id":"farm","audience":"common","imageX":0,"title":"평일농장 상점 구매 우선순위","topics":["base","money"],"summary":"평일농장에서 먼저 살 것","tags":"농장 구매 효율 평농","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3918604","section":"growth"},

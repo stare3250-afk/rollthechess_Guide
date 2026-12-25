@@ -422,7 +422,7 @@ function mobileStudy(){
     return `<div class="study-tile${links?' with-tools':''}">${item(g,g.no)}${links?'<div class="study-tools">'+links+'</div>':''}</div>`;
   };
   return `<nav class="jump study-jump" aria-label="뉴비 가이드 주제">${study.map((s,i)=>
-    `<button type="button" data-jump="part-${i}"${i?'':' aria-current="location"'}>${esc(s.key==='spells'?'카드 강화':s.title)}</button>`).join('')}</nav>`+
+    `<button type="button" data-jump="part-${i}"${i?'':' aria-current="location"'}>${esc(s.title)}</button>`).join('')}</nav>`+
     study.map((s,i)=>`<section class="study-part shade-${i%5}" id="part-${i}" tabindex="-1">
       <h3>${esc(s.title)} <small>${s.ids.length}개</small></h3>
       <div class="study-grid">${s.ids.map(tile).join('')}</div></section>`).join('')+
@@ -501,13 +501,12 @@ function all(topic,audience=''){
   if(!audiences.has(audience))audience='';
   const covers=guideCovers(topic,audience);
   if(!topic&&!audience){
-    const jumps=[['cards','카드 강화','star'],['external','외부 자료','out']].filter(([id])=>guides.some(g=>hasTopic(g,id)));
-    return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers+
-      `<nav class="guide-jumps" aria-label="바로 찾기">${jumps.map(([id,name,icon])=>`<a href="#topic/${id}">${svg(icon)}${name}${svg('next')}</a>`).join('')}</nav>`;
+    const external=guides.some(g=>sourceKind(g))?
+      `<nav class="guide-jumps" aria-label="바로 찾기"><a href="#topic/external">${svg('out')}외부 자료${svg('next')}</a></nav>`:'';
+    return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers+external;
   }
   const pool=forAudience(audience);
   const list=pool.filter(g=>hasTopic(g,topic));
-  if(topic==='cards')list.sort((a,b)=>Number(b.id==='card-level')-Number(a.id==='card-level'));
   const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
@@ -1177,6 +1176,9 @@ function followStudy(){
 window.addEventListener('scroll',followStudy,{passive:true});
 mobile && window.addEventListener('resize',followStudy);
 function render(animate=true,resetScroll=false){
+  // Keep previously shared links pointing to the original study section.
+  const oldCards=location.hash==='#topic/cards'||location.hash.startsWith('#topic/cards/');
+  if(oldCards)history.replaceState(history.state,'','#begin');
   const [route,topic='',audience='']=location.hash.slice(1).split('/');
   clearHover();
   releaseTouch();
@@ -1226,6 +1228,10 @@ function render(animate=true,resetScroll=false){
     window.scrollTo({top:Math.floor(y),behavior:'instant'});
     const focus=activeCover&&content.querySelector('[data-cover="'+activeCover+'"]');
     (focus||content).focus({preventScroll:true});
+  }
+  if(oldCards&&!text){
+    const section=study.findIndex(s=>s.key==='spells');
+    document.getElementById('part-'+section)?.scrollIntoView({block:'start',behavior:'instant'});
   }
   if(mobile?.matches&&page.name==='begin')followStudy();
   if(mode)animateView(mode,outgoing,nav[idx],origin);

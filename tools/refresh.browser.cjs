@@ -139,6 +139,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await returned.locator('.study-jump button').count(),8);
   assert.equal(await returned.locator('.study-tile').count(),22);
   assert.equal(await returned.locator('.study-tile .number').count(),14);
+  assert.equal(await returned.locator('.study-jump button').nth(4).innerText(),'아티팩트 / 스펠');
+  assert.equal(await returned.locator('#part-4 [data-guide=card-level]').count(),1);
   assert.equal(await returned.locator('.study-tile .paired-guide').count(),1);
   const firstCard=await rect('#part-0 .study-tile:first-child'),second=await rect('#part-0 .study-tile:nth-child(2)');
   assert.ok(firstCard.y===second.y&&firstCard.x<second.x);

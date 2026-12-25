@@ -171,7 +171,7 @@ async function checkQuick(){
   const sample={version:1,posts:{2628374:{no:'2628374',author:'작성자',date:'2026.12.01',
     title:'<제목>',checked:new Date().toISOString().slice(0,10),blocks:[
       {line:[{text:'<script>본문',href:'javascript:bad()'},{text:'연결',href:ctx.byId.get('tasks').url}]},
-      ...['a','b'].map(c=>({file:c.repeat(32)+'.webp',w:850,h:422})),{original:true}
+      ...['a','b'].map(c=>({file:c.repeat(32)+'.webp',w:850,h:422})),{original:true,movie:true},{original:true}
     ]}}};
   ctx.esc=s=>String(s).replaceAll('<','&lt;').replaceAll('>','&gt;');
   ctx.ext=url=>'href="'+url+'"';
@@ -206,6 +206,8 @@ async function checkQuick(){
   assert.match(panel.innerHTML,/data-guide="tasks"/);
   assert.ok(panel.innerHTML.includes(ctx.byId.get('board').url));
   assert.match(panel.innerHTML,/작성자/);
+  assert.equal(panel.innerHTML.match(/디시 원문에서 영상 보기/g)?.length,1);
+  assert.doesNotMatch(panel.innerHTML,/원문에서 첨부 자료 보기/);
   assert.equal(files[0].fetchPriority,'high');assert.ok(files[0].src);
   assert.equal(files[1].src,undefined);
   assert.equal(observer.options.root,panel);

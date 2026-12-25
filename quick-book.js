@@ -22,7 +22,7 @@ const quickBook=(()=>{
     if(pending&&Date.now()<until)return pending;
     until=Date.now()+15*60000;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
-    pending=fetch(root+'book.json',{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+    pending=fetch(root+'book.json',{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache'})
       .then(async r=>{
         if(!r.ok)throw Error();
         const book=await r.json();
@@ -52,9 +52,16 @@ const quickBook=(()=>{
     }catch{return ''}
   }
   function markup(post,g){
-    let count=0;
+    let count=0,originalShown=false;
+    const movie=post.blocks.some(b=>b.movie)||(g.parent==='treasure'&&g.part);
     const blocks=post.blocks.map(b=>{
-      if(b.original)return '<button type="button" data-phone="dc" class="quick-external">원문에서 첨부 자료 보기 '+svg('next')+'</button>';
+      if(b.original){
+        // Videos and DC stickers can share the same source page.
+        if(originalShown)return '';
+        originalShown=true;
+        return '<button type="button" data-phone="dc" class="quick-external">'+
+          (movie?'디시 원문에서 영상 보기':'원문에서 첨부 자료 보기')+' '+svg('next')+'</button>';
+      }
       if(b.file){
         const n=++count;
         const dest=b.href&&link(b.href);

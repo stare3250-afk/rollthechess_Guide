@@ -38,7 +38,7 @@ function draw(card,data){
     return '<img alt="" width="66" height="66" class="record-portrait" data-hero="'+escape(name)+'" style="--tint:'+color+'">';
   };
   const shortDate=d=>d.slice(data.start.slice(0,4)===data.end.slice(0,4)?5:2).replaceAll('-','.');
-  const stars=data.top.map(({name,rate})=>'<span class="record-picked">'+portrait(name)+
+  const stars=data.top.map(({name,rate})=>'<span class="record-picked" style="--rate:'+rate+'%">'+portrait(name)+
     '<span class="record-name">'+escape(name)+'</span><b>'+rate+'<small>%</small></b></span>').join('');
   const [front,middle,back]=data.rows;
   const columns=[['후열',back],['중열',middle],['전열',front]].map(([label,heroes])=>
@@ -49,10 +49,10 @@ function draw(card,data){
     <span class="record-label"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>최근 집계</span>
     <h2>${escape(data.title)} <i>·</i> ${escape(data.boss)}</h2>
     <time title="${data.start} ~ ${data.end}">${shortDate(data.start)} ~ ${shortDate(data.end)}</time>
-    <a class="record-source" href="${origin+data.path}" target="_blank" rel="noopener noreferrer">트릭컬 레코드<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+    <a class="record-source" href="${origin+data.path}" target="_blank" rel="noopener noreferrer" aria-label="트릭컬 레코드 열기">트릭컬 레코드<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
   </div>
   <button type="button" class="record-trigger" aria-expanded="${expanded}" aria-controls="record-lineup">
-    <span class="record-heading"><span>1~300위 픽률 TOP 3</span>
+    <span class="record-heading"><span class="record-title"><span>1~300위</span> 픽률 TOP 3</span>
       <span class="record-toggle">인기 조합<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></span></span>
     <span class="record-rates">${stars}</span>
   </button>

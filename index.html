@@ -12,6 +12,7 @@
   <link rel="icon" href="./book.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css?v=27">
   <link rel="stylesheet" href="./reader.css?v=9">
+  <link rel="stylesheet" href="./mobile.css?v=1" media="(max-width:700px)">
   <script type="application/json" id="lounge-seed">
 {
   "patch": {
@@ -38,7 +39,7 @@
 }
   </script>
   <script defer src="./catalog.js?v=16"></script>
-  <script defer src="./app.js?v=27"></script>
+  <script defer src="./app.js?v=28"></script>
   <script defer src="./quick-book.js?v=2"></script>
   <script defer src="./reader.js?v=9"></script>
   <script defer src="./butter.js?v=1"></script>
@@ -69,6 +70,8 @@
     <div class="rings" aria-hidden="true"></div>
     <div class="paper">
       <header class="cover">
+        <a class="mobile-back" hidden href="#home"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg>홈</a>
+        <div id="mobile-title" hidden>뉴비 필독 가이드 <small></small></div>
         <div class="scene" aria-hidden="true">
           <img src="./art/cover.webp" alt="" width="425" height="212" fetchpriority="high">
           <svg class="spark s1"><use href="#i-star"/></svg><svg class="spark s2"><use href="#i-star"/></svg><svg class="spark s3"><use href="#i-star"/></svg>
@@ -83,6 +86,9 @@
           </div>
           <h1><a href="#home" aria-label="공략 모음 목차">공략 <span>모음<svg viewBox="0 0 180 16" aria-hidden="true"><path d="M4 13Q75 -2 176 8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span></a></h1>
         </div>
+        <button id="mobile-search" hidden type="button" aria-controls="search" aria-expanded="false" aria-label="검색 열기">
+          <svg class="icon" aria-hidden="true"><use href="#i-find"/></svg>
+        </button>
         <form id="search" role="search" autocomplete="off">
           <svg class="icon" aria-hidden="true"><use href="#i-find"/></svg>
           <input id="query" type="search" maxlength="80" spellcheck="false" placeholder="공략·사도·유틸 검색" aria-label="전체 공략 검색" enterkeyhint="search">
@@ -95,7 +101,7 @@
       </header>
       <div class="leaves">
         <nav aria-label="주요 메뉴" id="tabs" class="tab-bar">
-          <a href="#home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>공략 목차</a>
+          <a href="#home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>공략 목차</span><span hidden>홈</span></a>
           <a href="#all"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>전체 공략</a>
           <a href="#saved"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg>책갈피<span id="count" class="tab-count" hidden></span></a>
           <a href="#official"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>공식 사이트</a>

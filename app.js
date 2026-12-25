@@ -3,6 +3,7 @@
 const appQuery=document.currentScript ? new URL(document.currentScript.src).search : '';
 const $ = sel => document.querySelector(sel);
 const content = $('#content'), query = $('#query'), tabs = $('#tabs');
+const mobile=window.matchMedia?.('(max-width:700px)');
 const {topics,sections,indexGroups,official}=catalog;
 // The two tabs of one guide keep separate destinations but share one list entry.
 const guides=catalog.guides.filter(g=>!g.inline);
@@ -126,7 +127,7 @@ function illustration(g,eager=false){
 function pinShelf(){
   const picks=saved.size?[...saved].reverse().slice(0,previewLimit):catalog.suggestions;
   return `<div class="shelf-head"><h2>${svg('mark')}${saved.size?'내 책갈피':'추천 공략'}</h2>
-    <a href="#saved">${saved.size?'모두 보기':'내 책갈피'}${svg('next')}</a></div>
+    <a href="${mobile?.matches&&!saved.size?'#all':'#saved'}">${saved.size?'모두 보기':mobile?.matches?'전체 보기':'내 책갈피'}${svg('next')}</a></div>
     <div class="pins count-${picks.length}">${picks.map(id=>{
       const g=byId.get(id);
       return `<article class="pin ${ribbonTheme(g)}">
@@ -171,7 +172,7 @@ function loungeMarkup(data,today=new Date(Date.now()+9*3600000).toISOString().sl
   const patchAge=(Date.parse(today)-Date.parse(data.patch.date))/86400000;
   const labels={patch:patchAge>=7?'최근 패치':'금주 패치',note:'개발자 노트'};
   const switches=loungeKinds.map(k=>
-    `<button type="button" data-lounge="${k}" aria-pressed="${loungeTab===k}">${labels[k]}</button>`).join('');
+    `<button type="button" data-lounge="${k}" aria-pressed="${loungeTab===k}">${mobile?.matches&&k==='patch'?'패치노트':labels[k]}</button>`).join('');
   const cards=loungeKinds.map(k=>{
     const p=data[k],patch=k==='patch';
     const date=p.date.slice(p.date.slice(0,4)===today.slice(0,4)?5:2).replaceAll('-','.');
@@ -381,7 +382,26 @@ function item(g,n=0,showAudience=false,includePanel=true){
 }
 const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''}${esc(title)}</h2>${num===undefined?'':`<span>${num}개</span>`}</div>`;
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
+function mobileStudy(){
+  const tile=id=>{
+    const g=byId.get(id);
+    const related=guides.filter(child=>child.parent===id);
+    const links=related.map(child=>{
+      const title=({'food-web':'연회장',food:'구글 시트'})[child.id]||child.title;
+      return `<span><a ${guideLink(child)}>${esc(title)}${svg('out')}</a>${saveButton(child)}</span>`;
+    }).join('');
+    return `<div class="study-tile${links?' with-tools':''}">${item(g,g.no)}${links?'<div class="study-tools">'+links+'</div>':''}</div>`;
+  };
+  return `<nav class="jump study-jump" aria-label="뉴비 가이드 주제">${study.map((s,i)=>
+    `<button type="button" data-jump="part-${i}"${i?'':' aria-current="location"'}>${esc(s.title)}</button>`).join('')}</nav>`+
+    study.map((s,i)=>`<section class="study-part shade-${i%5}" id="part-${i}" tabindex="-1">
+      <h3>${esc(s.title)} <small>${s.ids.length}개</small></h3>
+      <div class="study-grid">${s.ids.map(tile).join('')}</div></section>`).join('')+
+    `<div class="legacy-note"><a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
+    group('갤러리 원문',item(byId.get('beginner')),1);
+}
 function beginner(){
+  if(mobile?.matches)return mobileStudy();
   return heading('뉴비 필독 가이드',studyIds.length,'home')+
     `<div class="legacy-note">관련 도구는 각 공략 아래에서 열 수 있어요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
@@ -1081,6 +1101,41 @@ function anchorSheet(){
   }
   return target;
 }
+// The compact cover shares the desktop search field and phone reader.
+const searchToggle=$('#mobile-search');
+function setMobileSearch(open){
+  searchToggle.setAttribute('aria-expanded',String(open));
+  searchToggle.setAttribute('aria-label',open?'검색 닫기':'검색 열기');
+  searchToggle.innerHTML=svg(open?'cross':'find');
+  if(open)query.focus({preventScroll:true});
+}
+function closeMobileSearch(){
+  setMobileSearch(false);
+  query.value='';
+  render(false,true);
+  searchToggle.focus({preventScroll:true});
+}
+searchToggle.addEventListener('click',()=>{
+  if(searchToggle.getAttribute('aria-expanded')==='true')closeMobileSearch();
+  else setMobileSearch(true);
+});
+mobile?.addEventListener('change',()=>{
+  setMobileSearch(mobile.matches&&!!query.value);
+  render(false);
+});
+function followStudy(){
+  const jump=content.querySelector('.study-jump');
+  if(!jump)return;
+  const line=jump.getBoundingClientRect().bottom+8;
+  const buttons=Array.from(jump.children);
+  const current=buttons.filter(b=>document.getElementById(b.dataset.jump).getBoundingClientRect().top<=line).pop()||buttons[0];
+  if(!current.hasAttribute('aria-current')){
+    jump.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    current.setAttribute('aria-current','location');
+  }
+}
+window.addEventListener('scroll',followStudy,{passive:true});
+mobile && window.addEventListener('resize',followStudy);
 function render(animate=true,resetScroll=false){
   const [route,topic='',audience='']=location.hash.slice(1).split('/');
   clearHover();
@@ -1089,14 +1144,16 @@ function render(animate=true,resetScroll=false){
   coverPress=null;
   const text=query.value.trim();
   const initial=page===null;
-  const mode=motionFor(route,topic+'/'+audience,text,animate);
+  const mode=motionFor(route,topic+'/'+audience,text,animate&&!mobile?.matches);
+  document.documentElement.dataset.view=page.name;
+  if(mobile?.matches&&page.name==='begin')$('#mobile-title small').textContent=studyIds.length+'개';
   const origin=mode==='filter'?directoryState():null;
   const activeCover=resetScroll?content.querySelector('.cover-choice:focus-visible')?.dataset.cover:null;
   const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
-  const targetY=resetScroll?anchorSheet():null;
+  const targetY=resetScroll?(mobile?.matches?0:anchorSheet()):null;
   const idx=text||route==='topic'||route==='all'?1:route==='saved'?2:route==='official'?3:0;
   const nav=Array.from(tabs.querySelectorAll('a'));
-  nav.forEach((a,i)=>i===idx?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  nav.forEach((a,i)=>i===idx&&!(mobile?.matches&&page.name==='begin')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   tabs.style.setProperty('--active',idx);
   $('#reset').hidden=!query.value;
   $('#search kbd').hidden=!!query.value;
@@ -1115,13 +1172,13 @@ function render(animate=true,resetScroll=false){
     content.querySelector('.toc')?.classList.add('intro');
     revealRows('.expanded .cover-choice,.guide-list .result,.channels a',35);
   }
-  const headingText=content.querySelector('.heading h2')?.textContent;
+  const headingText=page.name==='begin'?'뉴비 필독 가이드':content.querySelector('.heading h2')?.textContent;
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';
   if(!text)$('#status').textContent=headingText||'공략 목차';
   if(resetScroll){
     let y=targetY;
     const first=content.querySelector('.guide-list .result');
-    if(first){
+    if(first&&!mobile?.matches){
       const needed=window.scrollY+first.getBoundingClientRect().bottom+12-window.innerHeight;
       const limit=window.scrollY+leaves.getBoundingClientRect().top;
       y=Math.max(y,Math.min(limit,needed));
@@ -1130,6 +1187,7 @@ function render(animate=true,resetScroll=false){
     const focus=activeCover&&content.querySelector('[data-cover="'+activeCover+'"]');
     (focus||content).focus({preventScroll:true});
   }
+  if(mobile?.matches&&page.name==='begin')followStudy();
   if(mode)animateView(mode,outgoing,nav[idx],origin);
 }
 document.addEventListener('click',e=>{
@@ -1208,11 +1266,13 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('a[href^="#"]');
   if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   if(a.hash==='#content'){e.preventDefault();content.focus();return;}
+  if(mobile?.matches)setMobileSearch(false);
   if(location.hash===a.hash){e.preventDefault();query.value='';render(true,true);}
 });
 // The hash changes immediately. Only the matching tap waits for its short
 // release animation. A newer navigation always supersedes this one.
 window.addEventListener('hashchange',async()=>{
+  if(mobile?.matches)setMobileSearch(false);
   const press=coverPress;
   if(press&&press.hash===location.hash){
     await press.animation.finished.catch(()=>{});
@@ -1231,14 +1291,15 @@ window.addEventListener('storage',e=>{
     else refreshHistory();
   }
 });
-query.addEventListener('input',()=>render(false));
+query.addEventListener('input',()=>{render(false);if(mobile?.matches)window.scrollTo(0,0);});
 $('#search').addEventListener('submit',e=>{e.preventDefault();query.blur();render(true,true);});
 function clearInput(){query.value='';render(false);query.focus();}
 $('#reset').addEventListener('click',clearInput);
 document.addEventListener('keydown',e=>{
   if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open)return;
   if(e.target.closest?.('details.reading input'))return;
-  if(e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus();query.select();}
+  if(e.key==='/'&&document.activeElement!==query){e.preventDefault();if(mobile?.matches)setMobileSearch(true);query.focus();query.select();}
+  if(e.key==='Escape'&&mobile?.matches&&searchToggle.getAttribute('aria-expanded')==='true'){e.preventDefault();closeMobileSearch();return;}
   if(e.key==='Escape'&&query.value){e.preventDefault();clearInput();}
 });
 render(false);

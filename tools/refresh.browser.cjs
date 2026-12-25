@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const files=new Map(['index.html','app.js','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
-  'butter.js','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
+  'butter.js','mobile.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
@@ -79,10 +79,34 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.ok(await returned.locator('#home-news .patch').isVisible());
   assert.equal(await returned.locator('.record-picked:visible').count(),3);
   assert.equal(await returned.locator('.record-trigger').getAttribute('aria-expanded'),'false');
+  const rect=selector=>returned.locator(selector).boundingBox();
+  const feed=await rect('.home-feed'),tools=await rect('.quick-links'),bar=await rect('#tabs');
+  assert.ok(feed.y+feed.height<=tools.y);
+  assert.equal(bar.y+bar.height,820);
+  assert.equal(await returned.locator('.quick-links a[target="_blank"]').count(),4);
   await returned.locator('[data-lounge="note"]').tap();
   assert.ok(await returned.locator('#home-news .note').isVisible());
   assert.equal(await returned.locator('.record-picked:visible').count(),3);
   await returned.locator('.record-trigger').tap();
   await returned.locator('.record-formation').waitFor();
   assert.ok(await returned.locator('#home-news .note').isVisible());
+  await returned.locator('.record-toggle').tap();
+  await returned.locator('.starter').tap();
+  await returned.locator('.study-jump').waitFor();
+  assert.equal(await returned.locator('.study-jump button').count(),8);
+  assert.equal(await returned.locator('.study-tile').count(),21);
+  assert.equal(await returned.locator('.study-tile .number').count(),14);
+  assert.equal(await returned.locator('.study-tile .paired-guide').count(),1);
+  const firstCard=await rect('#part-0 .study-tile:first-child'),second=await rect('#part-0 .study-tile:nth-child(2)');
+  assert.ok(firstCard.y===second.y&&firstCard.x<second.x);
+  await returned.locator('[data-jump="part-7"]').tap();
+  await returned.locator('[data-jump="part-7"][aria-current]').waitFor();
+  await returned.locator('.mobile-back').tap();
+  await returned.locator('.home-feed').waitFor();
+  assert.equal(returned.url(),home);
+  await returned.locator('#mobile-search').tap();
+  await returned.locator('#query').fill('리세');
+  await returned.locator('.result').first().waitFor();
+  await returned.locator('#mobile-search').tap();
+  await returned.locator('.home-feed').waitFor();
 });

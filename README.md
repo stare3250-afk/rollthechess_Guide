@@ -4,7 +4,9 @@
 
 ## 금주 패치와 개발자 노트
 
-메인 목차에 [공식 업데이트](https://game.naver.com/lounge/Trickcal/board/11?order=new)와 [개발자 노트](https://game.naver.com/lounge/Trickcal/board/8?order=new)의 최신 글을 표시한다. PC에서는 오른쪽에, 모바일에서는 뉴비 필독 가이드 아래에 패치 요약과 픽률 TOP 3를 함께 표시한다. 소식 제목을 눌러 개발자 노트로 전환해도 픽률은 그대로 보인다. 날짜와 옆의 화살표로 원문을 열고, ‘인기 조합’을 누르면 포지션별 배치를 확인할 수 있다.
+메인 목차에 [공식 업데이트](https://game.naver.com/lounge/Trickcal/board/11?order=new)와 [개발자 노트](https://game.naver.com/lounge/Trickcal/board/8?order=new)의 최신 글을 표시한다. PC에서는 오른쪽에, 모바일에서는 홈 맨 위에 패치 요약과 픽률 TOP 3를 함께 표시한다. 소식 제목을 눌러 개발자 노트로 전환해도 픽률은 그대로 보인다. 날짜와 옆의 화살표로 원문을 열고, ‘인기 조합’을 누르면 포지션별 배치를 확인할 수 있다.
+
+화면 너비 700px 이하에서는 하단에 홈·전체 공략·책갈피·공식 사이트 메뉴가 고정된다. 상단 돋보기를 누르면 검색창과 폰이 열린다. 뉴비 필독 가이드는 주제 8개를 두 줄로 표시한다. 공략은 두 열로 나열하고, 관련 링크가 여러 개인 공략은 한 줄을 모두 쓴다. 왼쪽 위 ‘홈’으로 첫 화면에 돌아갈 수 있다.
 
 - [공식 소식 수집](https://github.com/stare3250-afk/rollthechess_Guide/actions/workflows/lounge.yml)은 한국 시간으로 월·수에는 매시 23분과 53분에, 나머지 요일에는 00시·06시·12시·18시 23분에 업데이트와 개발자 노트를 함께 확인한다.
 - [트릭컬 레코드 수집](https://github.com/stare3250-afk/rollthechess_Guide/actions/workflows/record.yml)은 한국 시간으로 매일 00시·06시·12시·18시 31분에 최근 종료 시즌을 확인한다. 두 작업은 GitHub Actions에서 각각 수동으로 실행할 수도 있다.

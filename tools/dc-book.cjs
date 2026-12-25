@@ -97,7 +97,7 @@ async function get(url,referer){
   }
   return Buffer.concat(chunks);
 }
-async function encode(input){
+async function encode(input,groupPixels=40000000){
   const sharp=require('sharp');
   // Frame count multiplies libvips' decoded pixel budget. Check the first
   // frame separately, and constrain per-frame dimensions to WebP limits.
@@ -105,7 +105,29 @@ async function encode(input){
   const info=await sharp(input,{limitInputPixels:maxPixels}).metadata();
   const frames=info.pages||1,height=info.pageHeight||info.height;
   if(!['webp','gif','png','jpeg','avif','heif'].includes(info.format)||info.width<2||height<2)throw Error('그림 형식 또는 크기 확인 필요');
-  if(info.width*height*frames>maxPixels)throw RangeError('움직이는 그림 크기 초과');
+  const pixels=info.width*height*frames;
+  if(frames>1&&pixels>groupPixels*4){
+    // Long animations use a much smaller output. Decode frames in groups so
+    // that we do not have to keep a full-size animation in memory.
+    if(frames>1600||pixels>1000000000)throw RangeError('움직이는 그림 크기 초과');
+    const scale=Math.min(1,Math.sqrt(54000000/pixels),960/info.width);
+    const w=Math.max(1,Math.floor(info.width*scale)),h=Math.max(1,Math.floor(height*scale));
+    const group=Math.max(1,Math.floor(groupPixels/(info.width*height)));
+    const raw=Buffer.alloc(w*h*4*frames);
+    for(let page=0;page<frames;page+=group){
+      const pages=Math.min(group,frames-page);
+      const chunk=await sharp(input,{page,pages,limitInputPixels:maxPixels})
+        .resize({width:w,height:h,fit:'fill'}).toColourspace('srgb').ensureAlpha().raw().toBuffer();
+      if(chunk.length!==w*h*4*pages)throw RangeError('움직이는 그림 크기 초과');
+      chunk.copy(raw,page*w*h*4);
+    }
+    const data=await sharp(raw,{raw:{width:w,height:h*frames,channels:4,pageHeight:h},limitInputPixels:maxPixels})
+      .webp({quality:78,effort:2,loop:info.loop??0,delay:info.delay}).toBuffer();
+    if(data.length>limit)throw Error('변환 크기 초과');
+    const check=await sharp(data,{animated:true,limitInputPixels:maxPixels}).metadata();
+    if(!check.pages||check.pageHeight!==h)throw RangeError('움직이는 그림 크기 초과');
+    return {file:digest(data)+'.webp',w,h,data};
+  }
   const image=sharp(input,{limitInputPixels:maxPixels,animated:frames>1});
   if(frames===1)image.rotate();
   const {data,info:out}=await image.resize({width:1440,height:16380,fit:'inside',withoutEnlargement:true}).webp({quality:86,effort:3}).toBuffer({resolveWithObject:true});
@@ -153,7 +175,7 @@ async function run(dir){
   let good=0,bad=0,blocked=0;
   // First collect the small pages in order, then do slow image work. This
   // prevents a long conversion from holding up every other article.
-  const queue=[...allowed].filter(([no])=>process.env.ONLY_MISSING!=='true'||!posts[no])
+  const queue=[...allowed].filter(([no])=>process.env.ONLY_MISSING!=='true'||!posts[no]||posts[no].blocks.some(b=>b.large))
     .sort((a,b)=>order(a[1])-order(b[1]));
   const ready=[];
   for(const [i,[no,id]] of queue.entries()){

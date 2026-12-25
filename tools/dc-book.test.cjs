@@ -48,3 +48,15 @@ test('실제 WebP로 크기 및 중복 재사용 확인',async t=>{
   await images(extra,one,dir,async()=>{throw Error('Input image exceeds pixel limit')});
   assert.ok(extra.blocks[0].file&&extra.blocks[1].original&&extra.blocks[1].large);
 });
+test('긴 그림을 나눠 처리한 뒤 순서와 프레임 간격 유지',async()=>{
+  const sharp=require('sharp');
+  const frames=await Promise.all(['board','tasks','manual','macro'].map(id=>
+    sharp(path.join(__dirname,'../art/guides',id+'.webp')).resize(140,80,{fit:'fill'}).ensureAlpha().raw().toBuffer()));
+  const delay=[200,300,400,500];
+  const input=await sharp(Buffer.concat(frames),{raw:{width:140,height:320,channels:4,pageHeight:80}}).webp({delay}).toBuffer();
+  const out=await encode(input,9000);
+  const meta=await sharp(out.data,{animated:true}).metadata();
+  assert.equal(meta.pages,4);
+  assert.equal(meta.pageHeight,out.h);
+  assert.deepEqual(meta.delay,delay);
+});

@@ -1065,6 +1065,7 @@ function render(animate=true,resetScroll=false){
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
+  if(content.querySelector('.toc'))import('./record/card.js').then(m=>m.mount(content)).catch(err=>console.warn('최근 집계',err));
   if(initial&&canMove()){
     content.querySelector('.toc')?.classList.add('intro');
     revealRows('.expanded .cover-choice,.guide-list .result,.channels a',35);

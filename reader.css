@@ -78,14 +78,11 @@ html.phone-open{overflow:hidden}
 @container (max-width:990px){#phone-screen .dc-article{--ratio:.8}}
 @container (max-width:780px){#phone-screen .dc-article{--ratio:.72}}
 @container (max-width:610px){
-  #phone-screen .map-view{--ratio:.67}
   #phone-screen .food-view{--ratio:.78}
 }
 @container (max-width:390px){
-  #phone-screen .map-view{--ratio:.54}
   #phone-screen .dc-article{--ratio:.6}
 }
-@container (max-width:325px){#phone-screen .map-view{--ratio:.46}}
 .phone-note,.dialer{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;position:relative}
 .dialer{
   padding:20px clamp(15px,5vw,32px);color:#fff;

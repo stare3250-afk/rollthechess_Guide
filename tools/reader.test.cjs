@@ -41,7 +41,10 @@ assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/2636403
 button('mode');assert.ok(screen.child.hidden);
 button('mode');assert.ok(!screen.child.hidden);
 button('size');assert.ok(dialog.classList.contains('wide'));
-button('home');assert.match(screen.innerHTML,/패키지 효율 계산기/);
+ctx.recent.push('package','board');button('home');
+assert.equal(screen.innerHTML.match(/패키지 효율 계산기/g).length,1);
+assert.ok(screen.innerHTML.indexOf('공략을 폰에서 열기')<screen.innerHTML.indexOf('최근 본 공략'));
+assert.match(screen.innerHTML,/보드 색칠 가이드/);
 button('close');assert.ok(!dialog.open);
 assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(screen.child.hidden);
 button('mode');assert.match(screen.child.src,/2859655$/);

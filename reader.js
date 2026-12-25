@@ -41,6 +41,8 @@ function startPhone(){
     const value=phoneClock();
     dock.querySelector('time').textContent=value;
     dialog.querySelector('time').textContent=value;
+    const face=screen.querySelector('.dialer time');
+    if(face)face.textContent=value;
   }
   clock();
   dock.hidden=false;
@@ -84,10 +86,12 @@ function startPhone(){
     actions.hidden=true;
     source.removeAttribute('href');
     fit(false);
+    const pinned=catalog.shortcuts.map(([id])=>id);
+    const history=recording?recent.filter(id=>!pinned.includes(id)):[];
     screen.innerHTML=`<section class="dialer"><time>${phoneClock()}</time><h3>바로가기</h3>
-      ${links(catalog.shortcuts.map(([id])=>byId.get(id)))}
-      ${recent.length&&recording?`<h3>최근 본 공략</h3>${links(recent.map(id=>byId.get(id)))}`:''}
+      ${links(pinned.map(id=>byId.get(id)))}
       <button class="phone-pref" data-phone="auto" type="button" role="switch" aria-checked="${auto}">공략을 폰에서 열기<span></span></button>
+      ${history.length?`<h3>최근 본 공략</h3>${links(history.map(id=>byId.get(id)))}`:''}
     </section>`;
   }
   function summary(g){
@@ -112,7 +116,7 @@ function startPhone(){
       if(!show&&!frame.hasAttribute('src')){
         const url=phoneFrame(current);
         const desktop=url.startsWith('https://gall.dcinside.com/');
-        frame.className=desktop?'dc-article':current.id==='story-map'?'map-view':current.id==='food'?'food-view':'';
+        frame.className=desktop?'dc-article':current.id==='food'?'food-view':'';
         fit((desktop||current.id==='food'||current.id==='story-map')&&window.innerWidth>700);
         frame.src=url;
       }

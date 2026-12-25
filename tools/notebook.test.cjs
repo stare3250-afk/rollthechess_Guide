@@ -1,0 +1,69 @@
+'use strict';
+// Exercise the notebook without opening external links or changing a reader's storage.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict');
+const read=name=>fs.readFileSync(path.resolve(__dirname,'..',name),'utf8');
+const db=new Map();
+const elements=new Map();
+const store={
+  getItem:k=>db.get(k)??null,
+  setItem:(k,v)=>db.set(k,v),
+  removeItem:k=>db.delete(k)
+};
+const element=()=>({
+  handlers:{},value:'',style:{setProperty(){},removeProperty(){}},
+  classList:{add(){},remove(){}},focus(){},setAttribute(){},removeAttribute(){},
+  querySelector:()=>null,querySelectorAll:()=>[],addEventListener(k,f){this.handlers[k]=f}
+});
+function setup(storage){
+  const document={...element(),documentElement:{dataset:{}},querySelector(k){
+    if(!elements.has(k))elements.set(k,element());
+    return elements.get(k);
+  }};
+  const window=element();
+  document.querySelector('#tabs').querySelectorAll=()=>Array.from({length:4},element);
+  const env={document,window,location:{hash:'#home'},localStorage:storage,sessionStorage:store,
+    matchMedia:()=>({matches:true}),setTimeout:()=>0,clearTimeout(){}};
+  vm.createContext(env);
+  vm.runInContext(read('catalog.js')+'\n'+read('app.js'),env);
+  return code=>vm.runInContext(code,env);
+}
+const run=setup(store),list=()=>Array.from(run('recent'));
+const click=(id,type='click',button=0)=>elements.get('#content').handlers[type]({
+  type,button,target:{closest:()=>id?{dataset:{guide:id}}:null}
+});
+const dispatch=selector=>{
+  const control={setAttribute(){},remove(){}};
+  run('document').handlers.click({target:{closest:s=>s===selector?control:null}});
+};
+assert.match(run('home()'),/추천 공략/);
+assert.doesNotMatch(run('home()'),/최근 본 공략/);
+assert.equal((run('home()').match(/class="entry"/g)||[]).length,10);
+assert.equal((run('all("")').match(/data-guide=/g)||[]).length,run('guides.length'));
+assert.equal((run('beginner()').match(/class="number"/g)||[]).length,14);
+assert.match(run('results("평농")'),/data-guide="farm"/);
+click(null);click('removed');click('macro','auxclick',2);
+assert.deepEqual(list(),[]);
+click('tasks');click('macro','auxclick',1);click('board');click('abyss');click('macro');
+assert.deepEqual(list(),['macro','abyss','board']);
+assert.match(run('home()'),/최근 본 공략/);
+db.set(run('key'),JSON.stringify(['tasks','manual','board','macro']));
+run('readSaved()');
+assert.equal(run('pinShelf()').match(/data-guide=/g).length,3);
+assert.doesNotMatch(run('pinShelf()'),/data-guide="tasks"/);
+assert.equal(run('bookmarkPage()').match(/data-guide=/g).length,4);
+dispatch('[data-record]');click('farm');
+assert.deepEqual(list(),['macro','abyss','board']);
+assert.doesNotMatch(run('home()'),/최근 본 공략/);
+run('readHistory()');assert.equal(run('recording'),false);
+dispatch('[data-record]');click('farm');
+assert.deepEqual(list(),['farm','macro','abyss']);
+dispatch('[data-clear-recent]');
+assert.deepEqual(list(),[]);assert.equal(run('saved.size'),4);
+assert.equal(db.has(run('historyKey')),false);
+db.set(run('historyKey'),'["board","board","deleted","tasks"]');
+run('readHistory()');assert.deepEqual(list(),['board','tasks']);
+const blocked=()=>{throw Error('storage disabled')};
+const fallback=setup({getItem:blocked,setItem:blocked,removeItem:blocked});
+click('tasks');assert.deepEqual(Array.from(fallback('recent')),['tasks']);
+console.log('목차, 검색, 책갈피, 최근 글 정렬·중복·끄기·삭제, 저장소 차단 검사 통과');

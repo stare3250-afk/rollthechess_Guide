@@ -38,19 +38,112 @@ function updateCount(){
 function channelList(){
   return `<div class="channels">${official.map(c=>`<a class="ch-${c.icon}" ${ext(c.url)}>${svg(c.icon)}<span>${esc(c.title)}</span>${svg('out')}</a>`).join('')}</div>`;
 }
+// Keep history separate from bookmarks. Only known guide IDs are stored.
+const historyKey='rollthechess.recent.1';
+const preferenceKey='rollthechess.record.1';
+const previewLimit=3;
+let recent=[],recording=true;
+function readHistory(){
+  try{
+    recording=localStorage.getItem(preferenceKey)!=='off';
+    const ids=JSON.parse(localStorage.getItem(historyKey)||'[]');
+    recent=Array.isArray(ids)?[...new Set(ids)].filter(id=>byId.has(id)).slice(0,previewLimit):[];
+  }catch{ /* Storage can be disabled. Keep using this tab's copy. */ }
+}
+readHistory();
+function refreshHistory(){
+  const panel=content.querySelector('.recent-slot');
+  if(!panel)return;
+  const focused=panel.querySelector('a:focus')?.dataset.guide;
+  const anchor=content.querySelector('.subject-index');
+  const was=anchor?.getBoundingClientRect().top;
+  panel.innerHTML=recentList();
+  if(focused)panel.querySelector('[data-guide="'+focused+'"]')?.focus({preventScroll:true});
+  // When a home shortcut opens in a new tab, keep the open topic under the pointer.
+  if(anchor&&was<tabs.getBoundingClientRect().bottom+60)
+    window.scrollBy({top:anchor.getBoundingClientRect().top-was,behavior:'instant'});
+}
+function recordVisit(e){
+  if(!recording||e.defaultPrevented||(e.type==='auxclick'&&e.button!==1))return;
+  const id=e.target.closest('a[data-guide]')?.dataset.guide;
+  if(!byId.has(id)||recent[0]===id)return;
+  recent=[id,...recent.filter(other=>other!==id)].slice(0,previewLimit);
+  try{localStorage.setItem(historyKey,JSON.stringify(recent));}catch{}
+  // Let the link finish its native click before reordering any visible rows.
+  setTimeout(refreshHistory,0);
+}
+content.addEventListener('click',recordVisit);
+content.addEventListener('auxclick',recordVisit);
+const guideLink=g=>`data-guide="${g.id}" ${ext(g.url)}`;
+function pictureFor(g){
+  if(g.topics.includes('tools'))return 'tools';
+  if(g.topics.some(t=>t==='start'||t==='daily'||t==='story'))return 'start';
+  return 'lab';
+}
+function pinShelf(){
+  const picks=saved.size?[...saved].reverse().slice(0,previewLimit):catalog.suggestions;
+  return `<div class="shelf-head"><h2>${svg('mark')}${saved.size?'내 책갈피':'추천 공략'}</h2>
+    <a href="#saved">${saved.size?'모두 보기':'내 책갈피'}${svg('next')}</a></div>
+    <div class="pins count-${picks.length}">${picks.map(id=>{
+      const g=byId.get(id),pic=pictureFor(g);
+      return `<article class="pin ${pic}">
+        <a ${guideLink(g)} title="${esc(g.title)}">
+          <span class="pin-image"><img src="./art/${pic}.webp" alt=""></span>
+          <strong>${esc(g.title)}</strong>
+        </a>
+        <button type="button" class="ribbon" data-id="${id}" title="${markLabel(g)}" aria-label="${markLabel(g)}" aria-pressed="${saved.has(id)}">${svg('mark')}</button>
+      </article>`;
+    }).join('')}</div>`;
+}
+function recentList(){
+  if(!recording||!recent.length)return '';
+  return `<section class="recent"><div class="shelf-head">
+      <h2>${svg('clock')}최근 본 공략</h2>
+      <button type="button" data-clear-recent>기록 지우기</button></div>
+    ${recent.map(id=>{
+      const g=byId.get(id),topic=g.topics[0];
+      const color=['start','daily','story'].includes(topic)?0:['hero','growth','tools'].includes(topic)?1:2;
+      return `<a class="recent-item shade-${color}" ${guideLink(g)}>
+        <span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong>${svg('out')}</a>`;
+    }).join('')}</section>`;
+}
+function subjectIndex(){
+  return `<section class="subject-index">
+    <div class="shelf-head"><h2>${svg('home')}주제별 목차</h2></div>
+    <div class="subjects">${indexGroups.map((g,i)=>`
+      <button class="subject ${g.picture}" type="button" data-subject="${i}" aria-expanded="false" aria-controls="subject-${i}">
+        <strong>${esc(g.name)}</strong><span>${esc(g.caption)}</span>${svg('next')}
+      </button>
+      <div class="entries ${g.picture}" id="subject-${i}" hidden>
+        ${g.rows.map(([title,desc,to])=>{
+          const internal=to.startsWith('#');
+          return `<a class="entry" ${internal?`href="${esc(to)}"`:guideLink(byId.get(to))}>
+            <span class="entry-name">${esc(title)}</span><span class="dots"></span>
+            <span class="desc">${esc(desc)}</span>${svg(internal?'next':'out')}</a>`;
+        }).join('')}
+      </div>`).join('')}</div>
+    </section>`;
+}
 function home(){
-  return `<div class="toc">${indexGroups.map((g,i)=>`
-    <section class="chapter ${g.picture}" style="--order:${i}">
-      <h2 class="photo"><img src="./art/${g.picture}.webp" alt=""><span>${esc(g.name)}</span></h2>
-      <div class="entries">${g.rows.map(([title,desc,to])=>{
-        const internal=to.startsWith('#');
-        return `<a class="entry" ${internal?`href="${to}"`:ext(byId.get(to).url)}>
-          <span class="entry-name">${esc(title)}</span><span class="dots"></span>
-          <span class="desc">${esc(desc)}</span>${svg(internal?'next':'out')}</a>`;
-      }).join('')}</div>
-    </section>`).join('')}
-    <section class="links"><h2>공식 사이트</h2>${channelList()}</section>
-  </div>`;
+  return `<div class="toc"><section class="pin-shelf">${pinShelf()}</section>
+    <div class="recent-slot">${recentList()}</div>${subjectIndex()}</div>`;
+}
+function changeSubject(button){
+  stopTurn();
+  const open=button.getAttribute('aria-expanded')==='false';
+  const wrap=button.closest('.subjects');
+  for(const other of wrap.querySelectorAll('[data-subject]')){
+    const active=other===button&&open;
+    other.setAttribute('aria-expanded',String(active));
+    other.nextElementSibling.hidden=!active;
+  }
+  const panel=button.nextElementSibling;
+  if(open){
+    pulse(panel,[{opacity:.45,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],195);
+    if(button.getBoundingClientRect().top<tabs.getBoundingClientRect().bottom||
+      panel.getBoundingClientRect().bottom>window.innerHeight)
+      button.scrollIntoView({block:'start',behavior:canMove()?'smooth':'instant'});
+  }
 }
 function markLabel(g){
   return esc(g.title + (saved.has(g.id)?' 책갈피 해제':' 책갈피 추가'));
@@ -58,7 +151,7 @@ function markLabel(g){
 function item(g,n=0){
   const num = n && n<=14 ? `<span class="number">${String(n).padStart(2,'0')}</span>`:'';
   return `<div class="result">
-    <a ${ext(g.url)}>${num}<div><strong>${esc(g.title)}</strong>
+    <a ${guideLink(g)}>${num}<div><strong>${esc(g.title)}</strong>
       <small>${esc(g.summary)}</small></div>${svg('out')}</a>
     <button class="save" type="button" data-id="${g.id}" aria-label="${markLabel(g)}" title="${markLabel(g)}" aria-pressed="${saved.has(g.id)}">${svg('mark')}</button>
   </div>`;
@@ -102,8 +195,17 @@ function all(topic){
     list.map(g=>item(g)).join('');
 }
 function bookmarkPage(){
-  return heading('책갈피',saved.size,'mark')+(saved.size?
-    `<p class="hint">이 브라우저에 저장한 공략이에요.</p>`+Array.from(saved).reverse().map(id=>item(byId.get(id))).join(''):
+  return heading('책갈피',saved.size,'mark')+
+    `<div class="history-settings">
+      <div><strong>최근 본 공략 기록</strong>
+        <p>이 브라우저에만 최근 3개를 저장해요. 끄면 새 기록을 남기지 않아요.</p>
+      </div>
+      <button type="button" data-record role="switch" aria-label="최근 본 공략 기록" aria-checked="${recording}">
+        <span></span>
+      </button>
+      ${recent.length?'<button type="button" data-clear-recent>기록 지우기</button>':''}
+    </div>`+(saved.size?
+    Array.from(saved).reverse().map(id=>item(byId.get(id))).join(''):
     empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기'));
 }
 
@@ -252,7 +354,7 @@ function animateView(mode,outgoing,active){
       {transform:'translateY(-3px) rotate(-9deg) scale(1.15)',offset:.45},
       {transform:'none'}],360);
   }else if(mode==='results'||mode==='filter'){
-    const rows=content.querySelectorAll('.result,.channels,.empty,.chapter,.simple');
+    const rows=content.querySelectorAll('.result,.channels,.empty,.pin,.simple');
     for(const [i,row] of Array.from(rows).slice(0,7).entries()){
       row.animate([{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
         {duration:180,delay:i*16,fill:'backwards',easing:'ease-out'});
@@ -349,6 +451,30 @@ function render(animate=true,resetScroll=false){
   if(mode)animateView(mode,outgoing,nav[idx]);
 }
 document.addEventListener('click',e=>{
+  const subject=e.target.closest('[data-subject]');
+  if(subject){changeSubject(subject);return;}
+  const toggle=e.target.closest('[data-record]');
+  if(toggle){
+    stopTurn();
+    recording=!recording;
+    toggle.setAttribute('aria-checked',String(recording));
+    let msg=recording?'최근 본 공략을 기록해요.':'새 열람 기록을 남기지 않아요.';
+    try{localStorage.setItem(preferenceKey,recording?'on':'off');}catch{msg='이 탭에서만 설정을 유지해요.';}
+    notify(msg);
+    return;
+  }
+  const clear=e.target.closest('[data-clear-recent]');
+  if(clear){
+    stopTurn();
+    recent=[];
+    let msg='최근 본 공략 기록을 지웠어요.';
+    try{localStorage.removeItem(historyKey);}catch{msg='이 탭의 기록만 지웠어요.';}
+    refreshHistory();
+    clear.remove();
+    (content.querySelector('[data-record]')||content.querySelector('[data-subject]'))?.focus({preventScroll:true});
+    notify(msg);
+    return;
+  }
   const save=e.target.closest('[data-id]');
   if(save){
     stopTurn();
@@ -357,7 +483,17 @@ document.addEventListener('click',e=>{
     if (adding)saved.add(id);else saved.delete(id);
     let msg=adding?'책갈피에 담았어요.':'책갈피에서 뺐어요.';
     try {localStorage.setItem(key,JSON.stringify([...saved]));} catch {msg='이 탭에서만 책갈피가 유지돼요.';}
-    if(location.hash==='#saved'&&!query.value.trim()){
+    const shelf=save.closest('.pin-shelf');
+    if(shelf){
+      if(adding)bookmarkFlight(save);
+      const index=[...shelf.querySelectorAll('.ribbon')].indexOf(save);
+      shelf.innerHTML=pinShelf();
+      updateCount();
+      const controls=shelf.querySelectorAll('.ribbon');
+      const active=shelf.querySelector('[data-id="'+id+'"]')||controls[Math.min(index,controls.length-1)];
+      active?.focus({preventScroll:true});
+      pulse(active,[{transform:'translateY(-4px)'},{transform:'none'}],240);
+    }else if(location.hash==='#saved'&&!query.value.trim()){
       const previous=savedPositions();
       const index=[...content.querySelectorAll('.save')].indexOf(save);
       render(false);
@@ -386,7 +522,14 @@ document.addEventListener('click',e=>{
   if(location.hash===a.hash){e.preventDefault();query.value='';render(true,true);}
 });
 window.addEventListener('hashchange',()=>{query.value='';render(true,true);});
-window.addEventListener('storage',e=>{if(e.key===key||e.key===null){readSaved();render(false);}});
+window.addEventListener('storage',e=>{
+  if(e.key===historyKey||e.key===preferenceKey||e.key===null)readHistory();
+  if(e.key===key||e.key===null){readSaved();render(false);}
+  else if(e.key===historyKey||e.key===preferenceKey){
+    if(page?.name==='saved')render(false);
+    else refreshHistory();
+  }
+});
 query.addEventListener('input',()=>render(false));
 $('#search').addEventListener('submit',e=>{e.preventDefault();query.blur();render(true,true);});
 function clearInput(){query.value='';render(false);query.focus();}

@@ -56,10 +56,13 @@ function validate(data){
   const order=Object.keys(sections).flatMap(k=>guides.filter(g=>g.section===k));
   requireThat(order.length>=14&&order.every((g,i)=>i<14?g.no===i+1:!g.no),'01~14 순서 또는 번호 없는 구역 확인');
   requireThat(ids.has('beginner')&&topics.hero&&topics.growth,'입문 원문 또는 사도·육성 연결 누락');
+  const picks=data.suggestions;
+  requireThat(Array.isArray(picks)&&picks.length===3&&new Set(picks).size===3&&picks.every(id=>ids.has(id)),'추천 공략 3개를 확인하세요.');
   const html=text(path.join(root,'index.html'));
   for(const c of official)requireThat(slug(c.icon)&&html.includes('id="i-'+c.icon+'"'),'아이콘 누락 '+c.title);
   const routes=new Set(['#begin','#all','#saved','#official','#topic/build',...Object.keys(topics).map(t=>'#topic/'+t)]);
   for(const group of indexGroups){
+    requireThat(validText(group.caption)&&group.rows.length,'주제별 목차 설명 또는 글 누락 '+group.name);
     requireThat(validText(group.name)&&slug(group.picture)&&fs.existsSync(path.join(root,'art',group.picture+'.webp')),'목차 이미지 확인 '+group.name);
     for(const [title,desc,to] of group.rows)
       requireThat(validText(title)&&validText(desc)&&(ids.has(to)||routes.has(to)),'목차 연결 확인 '+title);

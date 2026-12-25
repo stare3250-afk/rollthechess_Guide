@@ -28,7 +28,8 @@ for(const mutate of [
 }
 for(const mutate of [
   a=>a.indexGroups[0].rows[0][2]='#topic/none',a=>a.indexGroups[0].picture='missing',
-  a=>a.guides.reverse(),a=>a.guides[0].no=13
+  a=>a.guides.reverse(),a=>a.guides[0].no=13,
+  a=>a.suggestions[0]='missing',a=>a.suggestions[0]=a.suggestions[1],a=>a.indexGroups[0].caption=''
 ]){
   const a=parse(src);
   mutate(a);

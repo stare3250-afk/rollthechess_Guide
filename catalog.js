@@ -23,9 +23,11 @@ const catalog = {
     "etc": "기타 공략"
   },
 
+  "suggestions": ["tasks", "macro", "board"],
   "indexGroups": [
     {
       "name": "뉴비 공략",
+      "caption": "리세 · 매일 할 일",
       "picture": "start",
       "rows": [
         [
@@ -47,6 +49,7 @@ const catalog = {
     },
     {
       "name": "볼갤 유틸",
+      "caption": "스킬 · 계산기",
       "picture": "tools",
       "rows": [
         [
@@ -68,6 +71,7 @@ const catalog = {
     },
     {
       "name": "기타 공략",
+      "caption": "육성 · 전투 · 교단",
       "picture": "lab",
       "rows": [
         [

@@ -26,7 +26,7 @@ const catalog = {
 
   "statuses": {"pay":"season","currency":"caution","spell":"caution","card-level":"caution"},
   "suggestions": ["tasks", "macro", "board"],
-  "shortcuts": [["food-web","음식 취향표"],["recommend","사도 추천"],["package","패키지 계산기"],["story-map","스토리맵"]],
+  "shortcuts": [["food-web","음식 취향표"],["recommend","사도 추천"],["helper","트릭컬 도우미"],["story-map","스토리맵"]],
   "indexGroups": [
     {
       "id": "newbie",
@@ -105,7 +105,7 @@ const catalog = {
         ],
         [
           "볼갤 유틸",
-          "PC 클라이언트 · 패키지 계산기",
+          "트릭컬 도우미 · PC 클라이언트",
           "#topic/tools/common",
           "utilities"
         ],
@@ -150,6 +150,7 @@ const catalog = {
     {"id":"story-map","parent":"story","audience":"common","title":"스토리 가이드맵","topics":["story","tools"],"summary":"에피소드 감상 순서 확인하기 · Ember","tags":"스토리맵 스토리 순서 세계관 스토리 지도 스맵","url":"https://ember5521.github.io/trickcal-story-guide-ember/"},
     {"id":"treasure","audience":"common","imageX":51,"title":"사도별 애장품 편지","topics":["story","hero"],"summary":"사도 이름으로 편지 원문과 영상 찾기","tags":"애장품 공략 사도 애장 감상 편지 영상","url":"https://gall.dcinside.com/rollthechess/3877086"},
     {"id":"utilities","audience":"common","imageX":2,"title":"유틸 모음","topics":["tools"],"summary":"트릭컬 도우미와 스킬 가이드 모음","tags":"유틸리티 도구 도우미","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=3147896"},
+    {"id":"helper","parent":"utilities","audience":"common","title":"트릭컬 도우미","topics":["tools"],"summary":"연회장 대화 검색 · 팀 빌더 · 카드 도감","tags":"트릭컬도우미 8.3 안드로이드 앱 연회장 초성 검색 팀빌더 카드도감","url":"https://m.dcinside.com/board/rollthechess/3202523"},
     {"id":"package","parent":"utilities","audience":"common","title":"패키지 효율 계산기","topics":["tools","money"],"summary":"패스·은총·주간 패키지 비교","tags":"패키지계산기 패키지효율 과금 효율표 가성비 패계 패키지계산","url":"https://hn01182-hue.github.io/trickcal-calc/"},
     {"id":"pc-arca","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 아카 피씨판","title":"PC 클라 관련 글","summary":"아카라이브 원문","url":"https://arca.live/b/trickcal/190545385"},
     {"id":"pc-freeze","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 PC 클라이언트 화면 멈춤 해결 방법 프리징 렉 먹통 정지 오류 디시 피씨판","title":"PC 클라 화면 멈춤 해결법","summary":"트릭컬 갤러리 원문","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3989589"},

@@ -67,7 +67,7 @@ assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(scree
 button('mode');assert.match(screen.child.src,/2859655$/);
 button('close');assert.ok(click('food'));assert.match(screen.child.src,/\/preview\?gid=1717213993/);
 button('close');
-for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca','pick']){
+for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca','package','pick']){
   assert.equal(ctx.phoneFrame(ctx.byId.get(id)),'');
   assert.equal(click(id),false);
   assert.equal(click(id,{directory:true}),false);

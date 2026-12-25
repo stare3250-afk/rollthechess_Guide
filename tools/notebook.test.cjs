@@ -106,7 +106,10 @@ for(const [,id,body] of shortcuts.matchAll(/<a data-guide="([a-z-]+)"([^>]*>[\s\
   assert.deepEqual(images,[image,...(id==='recommend'?['star.webp','star.webp']:[])]);
   for(const image of images)assert.ok(fs.statSync(path.resolve(__dirname,'../art/shortcuts',image)).size>0);
 }
-for(const k of ['recommend','story-map','package','food-web'])assert.ok(linked(run('home()')).includes(k));
+assert.deepEqual(linked(shortcuts),['food-web','recommend','helper','story-map']);
+for(const k of linked(shortcuts))assert.ok(linked(run('home()')).includes(k));
+assert.ok(shortcuts.includes('href="https://m.dcinside.com/board/rollthechess/3202523"'));
+assert.ok(linked(run('results("트릭컬 도우미")')).includes('helper'));
 assert.match(shortcuts,/href="https:\/\/lsbim\.github\.io\/foods\/"/);
 for(const id of ['food-web','food'])assert.ok(linked(run('results("음식 취향")')).includes(id));
 assert.ok(linked(run('results("사도 선호 음식표")')).includes('food-web'));

@@ -364,7 +364,7 @@ watchRelease();
 const shortcutArt={
   'food-web':{file:'food.webp',hint:'사도별 선호 음식'},
   recommend:{file:'recommend.webp',hint:'리세마라 추천표'},
-  package:{file:'package.webp',hint:'구매 효율 비교'},
+  helper:{file:'helper.webp',hint:'연회장 검색 · 팀 빌더'},
   'story-map':{file:'story-map.png',hint:'에피소드 감상 순서'}
 };
 function shortcutIcon(id){

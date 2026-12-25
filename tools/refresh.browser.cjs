@@ -187,7 +187,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   // Search a pickup by member, open its row, and jump to both record views.
   await returned.locator('#mobile-search').tap();
   const query=returned.locator('#query');
-  for(const [term,id] of [['ㄹㅅ','macro'],['ㅍㅋㅈ','package'],['음취표','food-web'],['패계','package']]){
+  for(const [term,id] of [['ㄹㅅ','macro'],['ㅍㅋㅈ','package'],['음취표','food-web'],['트릭컬도우미','helper'],['패계','package']]){
     await query.fill(term);
     assert.ok(await returned.locator('[data-guide="'+id+'"]').first().isVisible(),term);
     assert.equal(await returned.locator('[data-schedule]').count(),0,term);

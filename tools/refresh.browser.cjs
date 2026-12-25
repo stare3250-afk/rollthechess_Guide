@@ -82,7 +82,12 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   const rect=selector=>returned.locator(selector).boundingBox();
   const feed=await rect('.home-feed'),tools=await rect('.quick-links'),bar=await rect('#tabs');
   assert.ok(feed.y+feed.height<=tools.y);
-  assert.equal(bar.y+bar.height,820);
+  // The fixed tabs sit inside the 3px bottom edge of the notebook cover.
+  assert.equal(bar.y+bar.height,returned.viewportSize().height-3);
+  const rings=await rect('.book .rings');
+  assert.ok(rings && rings.width>0 && rings.x+rings.width<=tools.x);
+  assert.ok(tools.y+tools.height<=bar.y);
+  assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),returned.viewportSize().width);
   assert.equal(await returned.locator('.quick-links a[target="_blank"]').count(),4);
   await returned.locator('[data-lounge="note"]').tap();
   assert.ok(await returned.locator('#home-news .note').isVisible());

@@ -5,7 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
-const files=new Map(['index.html','app.js','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
+const files=new Map(['index.html','app.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
   'butter.js','mobile.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
@@ -42,6 +42,11 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await first.goto(home);
   await first.waitForFunction(()=>navigator.serviceWorker.controller||
     navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'));
+  await first.clock.setFixedTime(new Date('2030-12-31T10:59:59+09:00'));
+  await first.evaluate(()=>window.guideAgenda.update([
+    {id:'1',pick:true,title:'모집',start:'2030-12-24T13:00',end:'2030-12-31T10:59'}
+  ]));
+  await first.locator('#content .ag-ticket').waitFor();
   release++;
   const page=await context.newPage();
   let loads=0;
@@ -103,6 +108,25 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     await returned.locator('#motion').tap();
   }
   await returned.setViewportSize({width:390,height:820});
+  // A cached page must roll over Korean deadlines even on a device in another timezone.
+  await returned.clock.setFixedTime(new Date('2030-12-31T10:59:59+09:00'));
+  await returned.evaluate(()=>window.guideAgenda.update([
+    {id:'1',pick:true,title:'모집',start:'2030-12-24T13:00',end:'2030-12-31T10:59'},
+    {id:'2',title:'새해 출석',start:'2030-12-30T04:00',end:'2031-01-01T03:59'}
+  ]));
+  assert.ok(await returned.locator('#content .ag-mini').isVisible());
+  await returned.locator('#content .ag-mini').tap();
+  await returned.locator('#agenda [data-filter="pick"]').tap();
+  assert.equal(await returned.locator('.ag-item').count(),1);
+  assert.equal(await returned.locator('.ag-item').getAttribute('target'),'_blank');
+  await returned.clock.setFixedTime(new Date('2030-12-31T11:00:00+09:00'));
+  await returned.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  assert.equal(await returned.locator('.ag-item').count(),0);
+  await returned.locator('#agenda [data-filter="all"]').tap();
+  await returned.locator('#agenda [data-date="2031-01-01"]').tap();
+  assert.equal(await returned.locator('.ag-item strong').innerText(),'새해 출석');
+  await returned.locator('#agenda [data-close]').tap();
+
   await returned.locator('[data-lounge="note"]').tap();
   assert.ok(await returned.locator('#home-news .note').isVisible());
   assert.equal(await returned.locator('.record-picked:visible').count(),3);

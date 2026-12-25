@@ -222,6 +222,7 @@ function setupLounge(){
     const slot=content.querySelector('.lounge-slot');
     if(!slot||!changed)return;
     const focused=slot.querySelector(':focus')?.dataset.lounge;
+    window.guideAgenda?.update(lounge.events);
     slot.innerHTML=loungeMarkup(lounge);
     if(focused)slot.querySelector('[data-lounge="'+focused+'"]')?.focus({preventScroll:true});
   }
@@ -296,6 +297,7 @@ function quickLinks(){
 function home(){
   return `<div class="toc">
     ${quickLinks()}
+    ${window.guideAgenda?.home(lounge?.events)||''}
     <a class="starter" href="#begin">
       <span class="starter-art"><img src="./art/guides/beginner.webp" alt="" width="504" height="252"></span>
       <span class="starter-copy"><small>처음 시작했다면?</small><strong>뉴비 필독 <em>가이드</em></strong></span>
@@ -1296,7 +1298,7 @@ $('#search').addEventListener('submit',e=>{e.preventDefault();query.blur();rende
 function clearInput(){query.value='';render(false);query.focus();}
 $('#reset').addEventListener('click',clearInput);
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open)return;
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open||$('#agenda')?.open)return;
   if(e.target.closest?.('details.reading input'))return;
   if(e.key==='/'&&document.activeElement!==query){e.preventDefault();if(mobile?.matches)setMobileSearch(true);query.focus();query.select();}
   if(e.key==='Escape'&&mobile?.matches&&searchToggle.getAttribute('aria-expanded')==='true'){e.preventDefault();closeMobileSearch();return;}

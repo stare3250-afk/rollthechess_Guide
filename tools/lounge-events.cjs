@@ -1,0 +1,61 @@
+'use strict';
+const previous='https://raw.githubusercontent.com/stare3250-afk/rollthechess_Guide/lounge-data/weekly.json';
+const date=/(?:(\d{4})\s*(?:년|[./])\s*)?(\d{1,2})\s*(?:월|[./])\s*(\d{1,2})일?\s*(?:\([일월화수목금토]\))?\s*/;
+const time=/([01]?\d|2[0-3]):([0-5]\d)/;
+const period=new RegExp(date.source+'(?:'+time.source+'|(?:정기\\s*)?점검\\s*(?:종료\\s*)?(?:이후|후))\\s*[~～]\\s*'+date.source+time.source+'(?!\\d)');
+const asTime=(h,m)=>'T'+h.padStart(2,'0')+':'+m;
+const day=86400000;
+function parseEvent(post,article,calendar){
+  if(!/진행\s*이벤트/.test(article.board)||!article.title)return;
+  const lines=article.text.replace(/[\u200B-\u200D\uFEFF]/g,'').split('\n').map(t=>t.trim()).filter(Boolean);
+  const idx=lines.findIndex(t=>/기간|일시/.test(t)&&!/(보상|수령|교환|당첨|발표|배송)/.test(t)&&
+    (/^(?:[^\w가-힣]*|1[.)]\s*)(?:이벤트|픽업|진행|모집|참여|판매|응모|접수)?\s*(?:진행|모집)?\s*(?:기간|일시)/.test(t)||period.test(t)));
+  if(idx<0)return;
+  const match=lines.slice(idx,idx+3).join(' ').match(period);
+  if(!match)return;
+  const [,sy,sm,sd,sh,si,ey,em,ed,eh,ei]=match;
+  const first=calendar(sm,sd,post.date,sy);
+  // Do not guess the maintenance completion time. Unverified starts wait until the next day.
+  const start=sh?first+asTime(sh,si):new Date(Date.parse(first)+day).toISOString().slice(0,10)+'T00:00';
+  const end=calendar(em,ed,first,ey)+asTime(eh,ei);
+  if(start>end||Date.parse(end.slice(0,10))-Date.parse(first)>100*day)return;
+  const subject=article.title.replace(/^\s*\[이벤트\]\s*/,'').replace(/\s*\(.*?~[^)]*\).*$/,'')
+    .replace(/\s*\(수정\)\s*$/,'').replace(/\s*(?:진행\s*)?(?:예정\s*)?안내\s*$/,'').trim();
+  const pick=/픽업\s*사도|사도\s*(?:모집\s*)?픽업/.test(subject);
+  const name=lines.join(' ').match(/(?:신규\s*)?(?:엘다인\s*)?사도\s*["“‘']([^"”’']{1,24})["”’']\s*픽업/);
+  const title=pick?(name?.[1]||(/특별/.test(subject)?'특별 선택 픽업':subject)):subject;
+  if(!title||title.length>90)return;
+  return {id:post.id,title,pick,start,end};
+}
+async function collectEvents(page,{boardRows,readArticle,posted,calendar,tidy},ms=Date.now()){
+  const now=new Date(ms+9*3600000).toISOString().slice(0,16);
+  const entries=new Map();
+  try{
+    const result=await page.request.get(previous,{timeout:6500});
+    if(result.ok()){
+      for(const row of (await result.json()).events||[]){
+        if(/^\d{1,12}$/.test(row?.id)&&row.end>=now)entries.set(row.id,row);
+      }
+    }
+  }catch(e){console.warn('이전 일정 조회 실패',e.message);}
+  try{
+    const rows=await boardRows(page,13);
+    const seen=new Set();
+    for(const row of rows){
+      if(seen.size>=10)break;
+      if(row.pinned||!/^\d{1,12}$/.test(row.id)||seen.has(row.id)||!row.title||/당첨자|종료 안내|결과 발표/.test(row.title))continue;
+      try{
+        const published=posted(tidy(row.date),ms);
+        if(Date.parse(now.slice(0,10))-Date.parse(published)>45*day)continue;
+        seen.add(row.id);
+        const article=await readArticle(page,row);
+        const entry=parseEvent({id:row.id,date:published},article,calendar);
+        if(!entry)continue;
+        if(entry.end>=now)entries.set(row.id,entry);
+        else entries.delete(row.id);
+      }catch(e){console.warn('일정 해석 보류',row.id,e.message);}
+    }
+  }catch(e){console.warn('이벤트 목록 조회 실패',e.message);}
+  return [...entries.values()].sort((a,b)=>a.end.localeCompare(b.end)||a.id.localeCompare(b.id)).slice(0,60);
+}
+module.exports={parseEvent,collectEvents};

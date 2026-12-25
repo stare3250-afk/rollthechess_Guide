@@ -9,3 +9,5 @@
 | 패키지 계산기 | `package.webp` | [mediate1082/Trickcal-Icons · 상자_3단계 엘리프 상자.webp](https://github.com/mediate1082/Trickcal-Icons/blob/main/inventory/상자_3단계%20엘리프%20상자.webp) |
 | 스토리맵 | `story-map.png` | [Triple3T/trickcaltool · StoryButton.png](https://github.com/Triple3T/trickcaltool/blob/main/public/mainlobby/StoryButton.png) |
 | 사도 추천의 별 두 개 | `star.webp` | [mediate1082/trickcal-guide · star3.webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/common_icons/star3.webp) |
+| 픽업 일정 | `crepe.webp` | [mediate1082/trickcal-guide · 초상화_크레페(맛들림).webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_크레페(맛들림).webp) |
+| 픽업 일정 | `chloe.webp` | [mediate1082/trickcal-guide · 초상화_클로에.webp](https://github.com/mediate1082/trickcal-guide/blob/main/assets/icons/chara_image/초상화_클로에.webp) |

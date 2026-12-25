@@ -104,26 +104,31 @@ function summarize(kind,post,article) {
   const title=tidy(article.title);
   return {...post,title,points};
 }
-async function collect(page,kind){
-  await page.goto(root+boards[kind][0]+'?order=new',{waitUntil:'domcontentloaded'});
+async function boardRows(page,number){
+  await page.goto(root+number+'?order=new',{waitUntil:'domcontentloaded'});
   const rows=page.locator('tr[class*="board_detail"]');
   await rows.first().waitFor({state:'visible'});
-  const list=await rows.evaluateAll(items=>items.map(row=>{
+  return rows.evaluateAll(items=>items.map(row=>{
     const a=row.querySelector('a[href*="/board/detail/"]');
     return {pinned:row.className.includes('board_fix'),id:a?.pathname.split('/').pop(),
       title:a?.innerText,date:row.cells[2]?.innerText};
   }));
-  const {post,related}=select(list,kind);
+}
+async function readArticle(page,post){
   await page.goto(root+'detail/'+post.id,{waitUntil:'domcontentloaded'});
   const viewer=page.locator('div[class*="wrap_content"] .nng-viewer').first();
   await viewer.waitFor({state:'visible'});
-  const article=await viewer.evaluate(el=>{
+  return viewer.evaluate(el=>{
     const wrap=el.closest('div[class*="wrap_content"]');
     const paragraphs=[...el.querySelectorAll('p')];
     return {board:wrap.firstElementChild.innerText,title:wrap.querySelector('strong[class*="feed_title"]')?.innerText,
       text:paragraphs.length?paragraphs.map(p=>p.innerText).join('\n'):el.innerText,
       bold:paragraphs.filter(p=>p.querySelector('b,strong')).map(p=>p.innerText)};
   });
+}
+async function collect(page,kind){
+  const {post,related}=select(await boardRows(page,boards[kind][0]),kind);
+  const article=await readArticle(page,post);
   return {...summarize(kind,post,article),related};
 }
 async function main(file){
@@ -146,8 +151,13 @@ async function main(file){
       }
       console.log(kind,data[kind].date,data[kind].id,data[kind].points.length+'개');
     }
+    // A missing event board must not block the patch and developer note feed.
+    const {collectEvents}=require('./lounge-events.cjs');
+    page.setDefaultTimeout(8500);
+    data.events=await collectEvents(page,{boardRows,readArticle,posted,calendar,tidy});
+    console.log('일정',data.events.length+'개');
     writeFileSync(file,JSON.stringify(data,null,2)+'\n');
   }finally{await browser.close();}
 }
 if (require.main===module) main(process.argv[2]).catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={select,summarize,highlights,collect};
+module.exports={select,summarize,highlights,collect,calendar};

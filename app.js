@@ -275,10 +275,21 @@ function watchRelease(){
   document.addEventListener('visibilitychange',onHome);
 }
 watchRelease();
+const shortcutArt={
+  food:{file:'food.webp',hint:'사도별 선호 음식'},
+  recommend:{file:'recommend.webp',hint:'리세마라 추천표'},
+  package:{file:'package.webp',hint:'구매 효율 비교'},
+  'story-map':{file:'story-map.png',hint:'에피소드 감상 순서'}
+};
 function quickLinks(){
   return `<nav class="quick-links" aria-label="자주 쓰는 자료">${catalog.shortcuts.map(([id,label])=>{
-    const g=byId.get(id);
-    return `<a ${guideLink(g)} title="${esc(g.title)}">${esc(label)}${svg('out')}</a>`;
+    const g=byId.get(id),art=shortcutArt[id];
+    const stars=id==='recommend'
+      ? '<span class="quick-stars">'+'<img src="./art/shortcuts/star.webp" alt="">'.repeat(2)+'</span>' : '';
+    const icon=art ? `<span class="quick-art" aria-hidden="true"><img src="./art/shortcuts/${art.file}" alt="">${stars}</span>` : '';
+    return `<a ${guideLink(g)} title="${esc(g.title)}" aria-label="${esc(label)}">
+      ${icon}<span class="quick-label">${esc(label)}${art?`<small>${esc(art.hint)}</small>`:''}</span>${svg('out')}
+    </a>`;
   }).join('')}</nav>`;
 }
 function home(){

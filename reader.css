@@ -1,14 +1,55 @@
-/* The closed phone and the open reader share the same case and camera. */
-.quick-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
-.quick-links a{
-  display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;
-  border:1px solid #c9d9cd;border-radius:9px;background:#f0f7ec;color:#24654e;
-  font:400 1.03rem/1.25 var(--pop);transition:transform .18s,background .15s
+/* Home shortcuts use a fixed hit area while the artwork responds to a press. */
+.quick-links{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(9px,1.15vw,16px);margin-top:17px;container-type:inline-size
 }
-.quick-links a:nth-child(even){background:#f6f2fc;color:#674b97;border-color:#dad0ea}
-.quick-links a:hover{background:#fff1c7;transform:translateY(-2px)}
-.quick-links a:active{transform:scale(.97)}
-.quick-links .icon{width:.92em;height:.92em;stroke-width:2.5}
+.quick-links a{
+  --tint:#fff0ea;--line:#eac1ae;--accent:#a74232;
+  position:relative;display:flex;align-items:center;justify-content:center;gap:clamp(8px,1cqi,14px);
+  min-height:88px;padding:10px 19px 10px 7px;color:var(--accent);
+  border:1px solid var(--line);border-radius:13px;
+  background:linear-gradient(160deg,#ffffff80,transparent 70%),var(--tint);
+  box-shadow:inset 0 0 0 2px #ffffff87,0 3px 0 var(--line);
+  transition:box-shadow .16s,border-color .16s
+}
+.quick-links [data-guide="recommend"]{--tint:#f3edff;--line:#d4c2ec;--accent:#694297}
+.quick-links [data-guide="package"]{--tint:#e5f7ee;--line:#b1d9c9;--accent:#1e6b53}
+.quick-links [data-guide="story-map"]{--tint:#eaf4ff;--line:#bad4ef;--accent:#345f94}
+.quick-links .icon{position:absolute;right:9px;top:9px;width:14px;height:14px;stroke-width:2.4;opacity:.75}
+.quick-label{font:400 clamp(1.04rem,1.93cqi,1.22rem)/1.3 var(--pop);letter-spacing:-.025em;white-space:nowrap}
+.quick-label small{display:block;margin-top:4px;color:var(--pencil);font:650 .83rem/1.3 var(--body)}
+.quick-art{
+  position:relative;flex:none;width:clamp(55px,6.4cqi,68px);aspect-ratio:1;
+  pointer-events:none;transition:transform .22s cubic-bezier(.2,.8,.28,1.45)
+}
+.quick-art>img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #6b3a2c22)}
+[data-guide="recommend"] .quick-art>img{border-radius:50%;background:#fff9e9;box-shadow:0 0 0 2px white}
+[data-guide="package"] .quick-art>img{border-radius:50%}
+[data-guide="food"] .quick-art>img{padding:4%}
+[data-guide="story-map"] .quick-art>img{transform:scale(1.12)}
+.quick-stars{display:flex;position:absolute;bottom:-8%;left:10%;width:80%;justify-content:center;filter:drop-shadow(0 1px 1px #86531055)}
+.quick-stars img{width:50%;height:auto}
+.quick-stars img:first-child{transform:rotate(-14deg)}
+.quick-stars img:last-child{transform:scaleX(-1) rotate(-14deg)}
+.quick-links a:focus-visible{border-color:var(--accent)}
+@media(hover:hover) and (pointer:fine){
+  .quick-links a:hover{border-color:var(--accent);box-shadow:inset 0 0 0 2px white,0 3px 0 var(--line),0 6px 12px #32446114}
+  html[data-motion="on"] .quick-links a:hover .quick-art{transform:translateY(-2px) rotate(-5deg) scale(1.08)}
+}
+.quick-links a:is(:active,.pressed){box-shadow:inset 0 2px 5px var(--line),0 1px 0 var(--line)}
+html[data-motion="on"] .quick-links a:is(:active,.pressed) .quick-art{transform:scale(.92);transition-duration:.1s}
+@container (max-width:840px){
+  .quick-links a{flex-direction:column;gap:7px;padding:9px 3px 10px}
+  .quick-art{width:clamp(46px,8.3cqi,57px)}
+  .quick-label{font-size:clamp(.84rem,4.9cqi,1.05rem)}
+  .quick-label small{display:none}
+  .quick-links .icon{top:7px;right:7px;width:12px;height:12px}
+}
+@media(max-width:700px){
+  .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 8px;margin-top:13px}
+}
+
+/* The closed phone and the open reader share the same case and camera. */
 .handset{
   --rim:#543b45;--case:#493138;--silver:#d6ebef;
   --glass:linear-gradient(155deg,#929bb2,#7d869e 50%,#60687f);
@@ -189,8 +230,6 @@ html.phone-open{overflow:hidden}
   body{padding-bottom:100px}
 }
 @media(max-width:700px){
-  .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px}
-  .quick-links a{font-size:.93rem}
   #phone-dock{width:44px;height:70px;right:9px;border-radius:9px;bottom:max(10px,env(safe-area-inset-bottom))}
   #phone-dock time{font-size:10px}#phone-dock .phone-glass{padding-inline:2px}
   #phone-dock i:before{width:7px;height:3px}

@@ -71,7 +71,15 @@ assert.equal(artIds(run('subjectIndex()')).length,10);
 assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>/);
 assert.equal(run('illustration({id:"no-image"})'),'');
 const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
-assert.equal(linked(run('quickLinks()')).length,4);
+const shortcuts=run('quickLinks()');
+assert.deepEqual(linked(shortcuts),Array.from(run('catalog.shortcuts.map(([id])=>id)')));
+for(const [,id,body] of shortcuts.matchAll(/<a data-guide="([a-z-]+)"([^>]*>[\s\S]*?)<\/a>/g)){
+  const label=run('catalog.shortcuts.find(([id])=>id==="'+id+'")[1]');
+  assert.ok(body.includes('aria-label="'+label+'"')&&body.includes('>'+label+'<'));
+  const images=Array.from(body.matchAll(/<img src="\.\/art\/shortcuts\/([\w.-]+)" alt="">/g),m=>m[1]);
+  assert.deepEqual(images,[id+(id==='story-map'?'.png':'.webp'),...(id==='recommend'?['star.webp','star.webp']:[])]);
+  for(const image of images)assert.ok(fs.statSync(path.resolve(__dirname,'../art/shortcuts',image)).size>0);
+}
 for(const k of ['recommend','story-map','package','food'])assert.ok(linked(run('home()')).includes(k));
 assert.ok(linked(run('results("음식 취향")')).includes('food'));
 assert.ok(linked(run('results("2관 보드")')).includes('board-two'));

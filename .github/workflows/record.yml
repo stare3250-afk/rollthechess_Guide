@@ -1,0 +1,57 @@
+name: 트릭컬 최근 집계
+
+on:
+  schedule:
+    - cron: '31 10 * * *' # 매일 한국 시간 19:31
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/record.yml', 'record/*.cjs']
+
+permissions:
+  contents: write
+concurrency:
+  group: record-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: 수집 규칙 검사
+        run: node --test record/collect.test.cjs
+      - name: 최근 시즌의 픽률과 조합 확인
+        env:
+          TZ: Asia/Seoul
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.62.1
+          NODE_PATH="$RUNNER_TEMP/node_modules" node record/collect.cjs "$RUNNER_TEMP/latest.json"
+      - name: 바뀐 집계만 데이터 브랜치에 게시
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref=refs/heads/record-data
+          previous=$(git ls-remote --heads origin "$ref")
+          parents=()
+          if [[ -n "$previous" ]]; then
+            git fetch -q --no-tags --depth=1 origin "$ref"
+            parents=(-p FETCH_HEAD)
+            git show FETCH_HEAD:latest.json > "$RUNNER_TEMP/previous.json"
+            node record/collect.cjs --check "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/latest.json"
+            if cmp -s "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/latest.json"; then
+              echo "변경 없음"
+              exit 0
+            fi
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w "$RUNNER_TEMP/latest.json")
+          tree=$(printf '100644 blob %s\tlatest.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m '최근 시즌 집계 갱신')
+          git -c credential.helper='!gh auth git-credential' push origin "$commit:$ref"

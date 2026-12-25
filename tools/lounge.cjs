@@ -1,6 +1,5 @@
 'use strict';
 // Only the public, rendered Naver Lounge boards. Never read comments or profiles.
-const { createHash } = require('node:crypto');
 const { writeFileSync } = require('node:fs');
 const { setTimeout: pause } = require('node:timers/promises');
 const root = 'https://game.naver.com/lounge/Trickcal/board/';
@@ -103,8 +102,7 @@ function summarize(kind,post,article) {
   const points=highlights(kind,lines,article.bold.map(tidy));
   // Keep the article link even when the publisher uses an image instead of headings.
   const title=tidy(article.title);
-  const digest=createHash('sha256').update(lines.join('\n')).digest('hex');
-  return {...post,title,points,digest};
+  return {...post,title,points};
 }
 async function collect(page,kind){
   await page.goto(root+boards[kind][0]+'?order=new',{waitUntil:'domcontentloaded'});
@@ -121,8 +119,10 @@ async function collect(page,kind){
   await viewer.waitFor({state:'visible'});
   const article=await viewer.evaluate(el=>{
     const wrap=el.closest('div[class*="wrap_content"]');
+    const paragraphs=[...el.querySelectorAll('p')];
     return {board:wrap.firstElementChild.innerText,title:wrap.querySelector('strong[class*="feed_title"]')?.innerText,
-      text:el.innerText,bold:[...el.querySelectorAll('p')].filter(p=>p.querySelector('b,strong')).map(p=>p.innerText)};
+      text:paragraphs.length?paragraphs.map(p=>p.innerText).join('\n'):el.innerText,
+      bold:paragraphs.filter(p=>p.querySelector('b,strong')).map(p=>p.innerText)};
   });
   return {...summarize(kind,post,article),related};
 }

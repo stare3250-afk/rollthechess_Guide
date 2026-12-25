@@ -22,9 +22,9 @@ test('보스 수치와 편의 기능을 우선하고 패키지를 제외',()=>{
     '◎ 캐시 상점 ▶ 특별 패키지 추가'];
   assert.deepEqual(highlights('patch',text,[]),['테스트 보스 방어 10% 감소 → 스킬 20% 증가','가·나 자동 진행 추가','테스트 정규 시즌 시작']);
   const article={board:'⭐️업데이트',title,text:text.join('\n'),bold:[]};
-  const read=t=>summarize('patch',patch,{...article,text:t}).digest;
-  assert.equal(read(article.text),read(article.text+'\n​\n'));
-  assert.notEqual(read(article.text),read(article.text.replace('10%','15%')));
+  const read=t=>summarize('patch',patch,{...article,text:t});
+  assert.deepEqual(read(article.text),read(article.text+'\n​\n다른 부가 문구'));
+  assert.notDeepEqual(read(article.text),read(article.text.replace('10%','15%')));
   assert.throws(()=>summarize('note',patch,article),/불일치/);
   assert.throws(()=>summarize('patch',patch,{...article,text:''}),/로딩/);
   assert.throws(()=>select([],'note'),/비어/);

@@ -1,19 +1,38 @@
-/* The cover control shares the search row on compact pages. */
-#theme-toggle{
+/* The cover controls share the search row on compact pages. */
+:is(#theme-toggle,#sound-toggle){
   position:absolute;top:14px;right:16px;z-index:2;display:grid;place-items:center;
   width:39px;height:39px;border-radius:50%;border:2px solid #5f7681;
   color:#464153;background:#fffcf1;box-shadow:0 2px #7396a3,inset 0 -3px #dfdcca
 }
-#theme-toggle::after{content:"";position:absolute;inset:-3px}
-#theme-toggle .icon{width:21px;height:21px;stroke-width:1.95}
+:is(#theme-toggle,#sound-toggle)::after{content:"";position:absolute;inset:-3px}
+:is(#theme-toggle,#sound-toggle) .icon{width:21px;height:21px;stroke-width:1.95}
+#sound-toggle{right:64px}
+#sound-toggle[aria-pressed=true] .mute,#sound-toggle[aria-pressed=false] .waves{display:none}
 #theme-toggle .sun,html[data-theme=dark] #theme-toggle .moon{display:none}
 html[data-theme=dark] #theme-toggle .sun{display:block}
+@media(min-width:701px){
+  .cover .scene{right:max(3.5%,88px);width:calc(45% - 54px)}
+}
+@media(min-width:1001px) and (max-width:1200px){
+  [data-view=home] .cover .scene{right:78px;width:calc(28% - 28px)}
+}
 @media(max-width:700px){
-  #theme-toggle{position:relative;inset:auto;flex:none;margin-right:7px}
-  .book:has(.lobby:is([data-mode=double],[data-mode=group],[data-art=chloe])) #theme-toggle{width:35px;height:35px}
-  .cover:has(#mobile-search[aria-expanded=true]) #theme-toggle{display:none}
-  [data-view=begin] #theme-toggle{margin-left:auto}
+  :is(#theme-toggle,#sound-toggle){position:relative;inset:auto;flex:none;margin-right:7px}
+  .book:has(.lobby:is([data-mode=double],[data-mode=group],[data-art=chloe])) :is(#theme-toggle,#sound-toggle){width:35px;height:35px}
+  .cover:has(#mobile-search[aria-expanded=true]) :is(#theme-toggle,#sound-toggle){display:none}
+  [data-view=begin] #sound-toggle{margin-left:auto}
   [data-view=begin] #mobile-title{margin-left:auto}
+}
+
+@media(max-width:425px){
+  .cover .scene{visibility:hidden}
+}
+@media(max-width:374px){
+  [data-view=begin] #mobile-title{font-size:16px}
+  .cover :is(#theme-toggle,#sound-toggle,#mobile-search){width:34px;height:34px}
+}
+@media(max-width:349px){
+  [data-view=begin] #mobile-title small{display:none}
 }
 
 /* Moonlit notebook */
@@ -32,7 +51,7 @@ html[data-theme=dark] body{--check:#7b99c412;background-color:var(--binding)}
 html[data-theme=dark] :focus-visible{outline-color:var(--sub)}
 html[data-theme=dark] .book .rings{filter:brightness(.7) saturate(.8)}
 html[data-theme=dark] .paper::after{border-color:#ea8e8355;background:linear-gradient(90deg,#060c1b33,transparent)}
-html[data-theme=dark] #theme-toggle,html[data-theme=dark] .cover #mobile-search,
+html[data-theme=dark] :is(#theme-toggle,#sound-toggle),html[data-theme=dark] .cover #mobile-search,
 html[data-theme=dark][data-view=home] .cover #mobile-search[aria-expanded=false]{
   background:var(--button-bg);color:var(--ink);border:1.5px solid var(--border);
   box-shadow:0 2px 2px #0b112c99,inset 0 -3px #ffffff0f

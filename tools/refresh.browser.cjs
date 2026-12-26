@@ -6,18 +6,18 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','apostles.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css','guide-scenes.js','guide-scenes.css',
-  'butter.js','mobile.css','desktop-home.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
+  'butter.js','effects.js','mobile.css','desktop-home.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides','scenes','board'].flatMap(dir=>
+  const art=new Map(['effects.wav','art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides','scenes','board'].flatMap(dir=>
     fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png|mp4)$/.test(n)).map(n=>'art/'+dir+'/'+n)
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
     if(art.has(name)){
-      const type={'.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.mp4':'video/mp4'}[path.extname(name)];
+      const type={'.wav':'audio/wav','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.mp4':'video/mp4'}[path.extname(name)];
       res.writeHead(200,{'Content-Type':type}).end(art.get(name));return;
     }
     if(!files.has(name)){res.writeHead(404).end();return;}
@@ -49,6 +49,10 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   const palette=tab=>tab.locator('html').getAttribute('data-theme');
   assert.equal(await palette(first),'dark');
   assert.equal(await first.locator('html').evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+  const sound=first.getByRole('button',{name:'효과음',exact:true});
+  assert.equal(await sound.getAttribute('aria-pressed'),'true');
+  await sound.click();
+  assert.equal(await sound.getAttribute('aria-pressed'),'false');
   await first.getByRole('button',{name:'라이트 모드로 전환'}).click();
   assert.equal(await palette(first),'light');
   await first.waitForFunction(()=>navigator.serviceWorker.controller||
@@ -150,6 +154,10 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await page.goto(home);
   // An explicit selection wins over the OS, even on a fresh visit.
   assert.equal(await palette(page),'light');
+  const restoredSound=page.locator('#sound-toggle');
+  assert.equal(await restoredSound.getAttribute('aria-pressed'),'false');
+  await restoredSound.click();
+  assert.equal(await restoredSound.getAttribute('aria-pressed'),'true');
   await page.locator('.record-toggle').waitFor();
   assert.equal(await page.locator('body').getAttribute('data-test-release'),'2');
   assert.equal(loads,1);
@@ -305,6 +313,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   // Search a pickup by member, open its row, and jump to both record views.
   await returned.locator('#mobile-search').tap();
   assert.ok(await returned.locator('#theme-toggle').isHidden());
+  assert.ok(await returned.locator('#sound-toggle').isHidden());
   assert.ok(await returned.locator('#mobile-agenda').isHidden());
   const query=returned.locator('#query');
   for(const [term,id] of [['ㄹㅅ','macro'],['ㅍㅋㅈ','package'],['음취표','food-web'],['트릭컬도우미','helper'],['패계','package']]){
@@ -371,8 +380,9 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     }));
     assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.ok(await returned.locator('#mobile-search').isVisible());
-    const calendar=await rect('#mobile-agenda'),theme=await rect('#theme-toggle');
-    assert.ok(calendar.x>title.x+title.width && calendar.x+calendar.width<=theme.x);
+    const calendar=await rect('#mobile-agenda'),sound=await rect('#sound-toggle'),theme=await rect('#theme-toggle');
+    assert.ok(calendar.x>title.x+title.width && calendar.x+calendar.width<=sound.x);
+    assert.ok(sound.x+sound.width<=theme.x);
     assert.ok(theme.x+theme.width<=(await rect('#mobile-search')).x);
   }
   assert.match(await returned.locator('.lobby-label').innerText(),/D-6/);

@@ -50,7 +50,7 @@ html[data-theme=light] .book:has(#content>.pve-page) .scene img{
 .book:has(#content>.pve-page) #search:focus-within{border-color:var(--r-mid)}
 .book:has(#content>.pve-page) :focus-visible{outline-color:var(--r-mid)}
 html[data-theme=light]:has(#content>.pve-page) body{--check:#6c41ad12;background-color:#eee9f9}
-html[data-theme=light] .book:has(#content>.pve-page) :is(#theme-toggle,#mobile-search){
+html[data-theme=light] .book:has(#content>.pve-page) :is(#sound-toggle,#theme-toggle,#mobile-search){
   background:#fdfaff;color:#55378c;border-color:#9677be;box-shadow:0 2px #b29bcf,inset 0 -3px #ede4fa
 }
 @media(min-width:701px){

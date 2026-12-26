@@ -133,6 +133,12 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await page.locator('#tabs a[href="#all"]').click();
   await page.locator('.guide-covers').waitFor();
   assert.equal(documentChecks,beforeSearch);
+  await page.locator('.expanded [data-cover=contents]').click();
+  await page.locator('.activity-list [data-topic=garden]').click();
+  await page.waitForURL(/#all\/contents\/garden$/);
+  assert.deepEqual(await page.locator('#content .activity-list [data-guide]').evaluateAll(rows=>rows.map(a=>a.dataset.guide)),['garden','upgrade']);
+  await page.locator('#content [data-cover=contents][aria-current]').click();
+  await page.locator('#content .guide-covers.expanded').waitFor();
   // Require a moving frame from a fresh player each time, not just the
   // presence of a transient overlay (which may be the fallback cover).
   const expectCutIn=async (tab,width,total=4)=>{
@@ -482,7 +488,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.starter').tap();
   await returned.locator('.study-jump').waitFor();
   assert.equal(await returned.locator('.study-jump button').count(),8);
-  assert.equal(await returned.locator('.study-tile').count(),22);
+  assert.equal(await returned.locator('.study-tile').count(),21);
+  assert.equal(await returned.locator('.study-tile a[href="#all/contents/garden"]').count(),1);
   assert.equal(await returned.locator('.study-tile .number').count(),14);
   assert.equal(await returned.locator('.study-jump button').nth(4).innerText(),'아티팩트 / 스펠');
   assert.equal(await returned.locator('#part-4 [data-guide=card-level]').count(),1);

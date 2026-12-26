@@ -74,12 +74,6 @@ const catalog = {
           "사도 배분 · 심해 대격돌",
           "#topic/battle/advanced",
           "frontier"
-        ],
-        [
-          "교단 성장",
-          "캬롯의 정원 업그레이드",
-          "#topic/base/advanced",
-          "upgrade"
         ]
       ]
     },
@@ -136,13 +130,13 @@ const catalog = {
     {"id":"food","parent":"tasks","audience":"common","title":"사도별 음식 취향표","topics":["daily","hero","tools"],"summary":"여러 사도의 취향을 성격별·음식별로 비교","tags":"음식취향표 연회장 호감도 식성 요리 선물 캐릭터 좋아하는 음식 음취표 사도별 음식 취향표 구글 시트","url":"https://docs.google.com/spreadsheets/d/1OF0Qh0SsgUacdMjDND6B3Cxm-oXiwwI83RlluGcj4DY/edit?gid=1717213993#gid=1717213993"},
     {"id":"daily-shop","audience":"common","imageX":51,"title":"일일 상점 구매 가이드","topics":["daily","money"],"summary":"데일리·캐시 상점 구매 예시와 무료 품목","tags":"구매 일상 루틴 상점 리셋 데일리 상점 캐시 상점","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2630189","section":"routine","no":10,"basis":"2025.10.26"},
     {"id":"tips","audience":"newbie","imageX":53,"title":"뉴비 주의사항","topics":["start"],"summary":"모카롱·골드 던전과 보드 개방 시 주의점","tags":"실수 주의사항 초보 모카롱 골드던전 2관 3관","url":"https://gall.dcinside.com/rollthechess/2416083","section":"tips","no":11,"basis":"2025.09.21"},
-    {"id":"adventure","audience":"newbie","imageX":25,"title":"모험회 뉴비 가이드","topics":["daily","base"],"summary":"본부·생산 랩에 필요한 재료와 파견 사도","tags":"뉴비 파견 연구 생산랩 본부 재료","url":"https://gall.dcinside.com/rollthechess/2340920","section":"tips","no":12},
+    {"id":"adventure","audience":"contents","imageX":25,"title":"모험회 뉴비 가이드","topics":["base"],"summary":"본부·생산 랩에 필요한 재료와 파견 사도","tags":"뉴비 파견 연구 생산랩 본부 재료 일일 숙제","url":"https://gall.dcinside.com/rollthechess/2340920","section":"tips","no":12},
     {"id":"spell","audience":"newbie","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle"],"summary":"프론티어 스펠 구매와 밴 설정","tags":"프티 아티팩트 카드 밴 카드관리","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13,"basis":"2025.10.12"},
     {"id":"artifact","audience":"advanced","imageX":39,"title":"심해 탐사 감투·단도 세팅","topics":["battle"],"summary":"심해 탐사에서 사용한 카드 밴 설정 예시","tags":"감투 단도 카드 밴 카드관리 아티팩트 풍갑 감투·단도 잘 뽑는 법","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
     {"id":"card-level","audience":"newbie","title":"카드 강화 우선순위","topics":["growth","battle"],"section":"spells","summary":"와일드카드 사용 예시 · 공속 추천은 덱에 따라 달라요","tags":"카드 뭐 업글 카드업글 카드강화 카드업그레이드 카드레벨업 카드렙작 카드작 카드추천 카드 우선순위 아티작 스펠작 와카 와일드카드 아티팩트 스펠 프티 프론티어 멋진선배님 사기진작 블랑셰의유리파랑새 카드 뭐부터 올려","basis":"2026.10.11","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3828929"},
-    {"id":"garden","audience":"newbie","imageX":51,"title":"캬롯의 정원이란?","topics":["base"],"summary":"식물 확장과 응원 사도, 햇살의 관계","tags":"당근 캐롯 캬롯 식물 햇살 응원사도 정원확장","url":"https://gall.dcinside.com/rollthechess/4027973","section":"growth"},
-    {"id":"upgrade","audience":"advanced","imageX":75,"title":"캬롯의 정원 업그레이드 순서","topics":["base","growth"],"summary":"햇살 효율 기준 연구·슬롯 확장 순서","tags":"당근 캐롯 업글 차원연구실 응원사도 햇살 슬롯","url":"https://gall.dcinside.com/rollthechess/3632970","section":"growth"},
-    {"id":"farm","audience":"common","imageX":0,"title":"평일농장 상점 구매 우선순위","topics":["base","money"],"summary":"농장·펫·카드 상점별 추천 품목","tags":"농장 구매 효율 평농 펫상점 카드상점","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3918604","section":"growth"},
+    {"id":"garden","audience":"contents","imageX":51,"title":"캬롯의 정원이란?","topics":["base"],"summary":"식물 확장과 응원 사도, 햇살의 관계","tags":"당근 캐롯 캬롯 식물 햇살 응원사도 정원확장 정원 기본 기초 입문 뉴비","url":"https://gall.dcinside.com/rollthechess/4027973","section":"growth"},
+    {"id":"upgrade","audience":"contents","imageX":75,"title":"캬롯의 정원 업그레이드 순서","topics":["base"],"summary":"햇살 효율 기준 연구·슬롯 확장 순서","tags":"당근 캐롯 업글 차원연구실 응원사도 햇살 슬롯 정원 심화 육성 성장","url":"https://gall.dcinside.com/rollthechess/3632970","section":"growth"},
+    {"id":"farm","audience":"contents","imageX":0,"title":"평일농장 상점 구매 우선순위","topics":["base"],"summary":"농장·펫·카드 상점별 추천 품목","tags":"농장 구매 효율 평농 펫상점 카드상점 재화 상점","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3918604","section":"growth"},
     {"id":"frontier","audience":"advanced","imageX":41,"title":"프론티어 사도·아티팩트 배분","topics":["battle","hero"],"summary":"어사이드 A2 이상 기준 · 니펠 예시 포함","tags":"프티 템분배 아이템 픽 프론티어 프티 주요 픽 및 템 분배 아티팩트 니펠","url":"https://gall.dcinside.com/rollthechess/3806227","section":"battle"},
     {"id":"abyss","audience":"advanced","imageX":45,"title":"심해 대격돌 조합과 운영","topics":["battle"],"summary":"고래 대난투 조합과 고학년 밴 설정","tags":"심해 대격돌 보스 고래 대난투 심해해역","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3801273","section":"battle"},
     {"id":"pay","audience":"common","imageX":46,"title":"3주년 핵과금 가이드","topics":["money"],"summary":"3주년 당시 패키지와 재화 구성","tags":"패키지 지출 현질 3주년 핵과금 가이드","url":"https://gall.dcinside.com/rollthechess/3737942","section":"etc","basis":"3주년"},
@@ -158,7 +152,15 @@ const catalog = {
     {"id":"pc-freeze","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 PC 클라이언트 화면 멈춤 해결 방법 프리징 렉 먹통 정지 오류 디시 피씨판 구글 플레이 게임즈 엔비디아 수직동기화 D3D11","title":"PC 클라 화면 멈춤 해결법","summary":"Google Play Games에서 NVIDIA Fast Sync를 쓴 사례","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3989589"},
     {"id":"pc-shortcut","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 PC에서 피시클라 피씨클라 컴퓨터 데스크톱 피씨판 구플런처 구플런쳐 구글 플레이 게임즈 Google Play Games 런처 런쳐 바탕화면 바로가기 바로실행 직접실행 단축 아이콘","title":"트릭컬 바로 실행하기","summary":"구글 플레이 게임즈 런처를 건너뛰는 바로가기 만들기","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3966462"},
     {"id":"pve","audience":"pve","imageX":47,"title":"보스 PvE 공략","topics":["battle"],"summary":"프론티어·차원 대충돌·대충돌 2.0·심해 대격돌","tags":"피브이이 조합 덱추천 차원 대충돌 프티 프론티어 시즌 기록 보스 PvE","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347028"},
-    {"id":"headquarters","audience":"common","imageX":47,"title":"교단 본부 공략","topics":["base"],"summary":"연구·생산 재료표와 제작 수집품 목록","tags":"교단 본부 생산 연구 수집품 피규어 포스터 인형 베개 키링","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347025"}
+    {"id":"headquarters","audience":"contents","imageX":47,"title":"교단 본부 공략","topics":["base"],"summary":"연구·생산 재료표와 제작 수집품 목록","tags":"교단 본부 생산 연구 수집품 피규어 포스터 인형 베개 키링 교단 제작","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347025"}
+  ],
+
+  "contentCover": {"id":"contents","label":"콘텐츠","name":"콘텐츠별 공략","picture":"field","cover":"pickups/fairy.jpg","caption":"정원 · 모험회 · 농장 · 본부"},
+  "contentMenus": [
+    {"id":"garden","name":"캬롯의 정원","ids":["garden","upgrade"]},
+    {"id":"adventure","name":"모험회","ids":["adventure"]},
+    {"id":"farm","name":"평일농장","ids":["farm"]},
+    {"id":"headquarters","name":"교단 본부","ids":["headquarters"]}
   ],
 
   "pveCover": {"id":"pve","label":"보스","name":"보스 PvE","picture":"shade-4","cover":"bosses/cover","caption":"프론티어 · 대충돌"},

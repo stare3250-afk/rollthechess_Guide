@@ -28,8 +28,15 @@ const guides=searchableGuides.filter(g=>g.id!=='pve');
 const byId=new Map(catalog.guides.map(g=>[g.id,g]));
 const inlineLinks=new Map(catalog.guides.filter(g=>g.inline).map(g=>[g.parent,g]));
 const guideId=id=>byId.get(id)?.inline?byId.get(id).parent:id;
+const contentMenus=catalog.contentMenus.map(menu=>({
+  ...menu, rows:menu.ids.map(id=>byId.get(id)).filter(Boolean)
+})).filter(menu=>menu.rows.length);
+const contentByGuide=new Map(contentMenus.flatMap(menu=>menu.rows.map(g=>[g.id,menu])));
+const contentPath=id=>'#all/contents'+(id?'/'+id:'');
+// One link per activity in the introductory index, even with several articles.
 const study=Object.entries(sections).map(([key,title])=>({
-  key,title, ids:guides.filter(g=>g.section===key).map(g=>g.id)
+  key,title, ids:guides.filter(g=>g.section===key&&
+    (!contentByGuide.has(g.id)||contentByGuide.get(g.id).rows.find(row=>row.section===key)===g)).map(g=>g.id)
 })).filter(s=>s.ids.length);
 // Only guide entries belong to the category counts. A saved episode
 // or letter still has its own stable ID, history entry and destination.
@@ -61,7 +68,7 @@ if(byId.has('pve'))for(const old of catalog.legacyBosses){
   byId.set(old.id,{...old,parent:'pve',part:true,short:old.title,topics:['battle'],audience:'pve'});
 }
 const directoryGroups=[...indexGroups];
-directoryGroups.splice(2,0,catalog.pveCover);
+directoryGroups.splice(2,0,catalog.contentCover,catalog.pveCover);
 const audiences=new Map(directoryGroups.map(group=>[group.id,group]));
 const forAudience=(id,list=guides)=>id?list.filter(g=>g.audience===id):list;
 const hasTopic=(g,id)=>id==='external'?!!sourceKind(g):!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
@@ -547,9 +554,17 @@ function item(g,n=0,showAudience=false,includePanel=true){
 }
 const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''}${esc(title)}</h2>${num===undefined?'':`<span>${num}개</span>`}</div>`;
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
+function contentShortcut(menu){
+  return `<div class="result content-shortcut"><a href="${contentPath(menu.id)}">
+    <span class="thumb">${illustration(menu.rows[0])}</span>
+    <div><strong>${esc(menu.name)}</strong><small>콘텐츠별 공략 · ${menu.rows.length}편</small></div>${svg('next')}
+  </a></div>`;
+}
 function mobileStudy(){
   const tile=id=>{
     const g=byId.get(id);
+    const menu=contentByGuide.get(id);
+    if(menu?.rows.length>1)return `<div class="study-tile">${contentShortcut(menu)}</div>`;
     const related=guides.filter(child=>child.parent===id);
     const notes=guideNotes(g,related.filter(isGuideNote));
     const links=related.filter(child=>!isGuideNote(child)).map(child=>{
@@ -574,13 +589,17 @@ function beginner(){
     `<div class="legacy-note">관련 도구는 각 공략 아래에서 열 수 있어요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
     study.map((s,i)=>{
-      const rows=s.ids.flatMap(id=>[byId.get(id),...guides.filter(g=>g.parent===id)]);
-      return `<div id="part-${i}" tabindex="-1">${group(s.title,guideRows(rows,true,true),i)}</div>`;
+      const rows=s.ids.map(id=>{
+        const menu=contentByGuide.get(id);
+        if(menu?.rows.length>1)return contentShortcut(menu);
+        return guideRows([byId.get(id),...guides.filter(g=>g.parent===id)],true,true);
+      }).join('');
+      return `<div id="part-${i}" tabindex="-1">${group(s.title,rows,i)}</div>`;
     }).join('')+
     (byId.has('beginner')?group('갤러리 원문',item(byId.get('beginner')),1):'');
 }
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],sourceKind(g),...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
-  g.audience==='pve'?'보스':g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
+  g.audience==='pve'?'보스':g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':g.audience==='contents'?'콘텐츠 컨텐츠 '+contentByGuide.get(g.id).name:'공통 공용'].join(' '));
 const terms = new Map(searchableGuides.map(g=>[g.id,searchText(g)]));
 for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(link));
 function bossMatch(g,text){
@@ -791,6 +810,7 @@ function empty(title,msg,label,to='#all'){
 // The directory card and its destination share a still. Keep the separate
 // home-page illustrations defined in the catalog.
 function guideArt(group){
+  if(group.id==='contents')return './art/'+group.cover;
   return './art/'+(['newbie','advanced'].includes(group.id)?'scenes/'+group.id:group.cover)+'.webp';
 }
 function filmBanner(id,count){
@@ -804,9 +824,9 @@ function filmBanner(id,count){
         <div><h2>${esc(g.name)}</h2><span class="r-count">${count}편</span></div>
         <p>${esc(g.caption)}</p>
       </div>
-      <button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
+      ${id==='contents'?'':`<button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3Q4 1 6 2L17 9Q18.5 10 17 11L6 18Q4 19 4 17Z"/></svg>
-      </button>
+      </button>`}
     </div>
   </div>`;
 }
@@ -818,19 +838,43 @@ function guideCovers(topic,audience){
       const active=audience===g.id;
       const pool=forAudience(g.id);
       const count=g.id==='pve'?pveCount([...pveModes.values()].flatMap(m=>m.groups)):pool.length;
-      const keep=topic&&pool.some(guide=>hasTopic(guide,topic));
+      const keep=g.id!=='contents'&&topic&&pool.some(guide=>hasTopic(guide,topic));
       const href=active?'#all':listRoute(keep?topic:'',g.id);
       const label=active?g.name+' 접기':g.name;
+      const title=compact&&g.id!=='pve'?g.label:g.name;
+      const caption=g.id==='contents'
+        ?contentMenus.map(m=>`<span>${esc(m.name)}</span>`).join('')
+        :esc(g.caption);
       return `<a class="cover-choice ${g.picture}" data-cover="${g.id}" href="${href}"
           aria-label="${esc(label)}" ${active?'aria-current="page"':''}>
           <span class="cover-photo"><img src="${guideArt(g)}" alt="" decoding="async"></span>
-          <span class="cover-copy"><strong>${esc(g.name)}<span class="cover-count">${count}개</span></strong><span>${esc(g.caption)}</span></span>
+          <span class="cover-copy"><strong>${esc(title)}<span class="cover-count">${count}개</span></strong><span>${caption}</span></span>
           <span class="cover-arrow">${svg('next')}</span>
         </a>`;
     }).join('')}
   </nav>`;
 }
+function contentPage(current){
+  const selected=contentMenus.find(m=>m.id===current);
+  const entries=selected?[selected]:contentMenus;
+  const tab=(id,label)=>`<a data-topic="${id}" href="${contentPath(id)}"${id===(selected?.id||'')?' aria-current="page"':''}>${esc(label)}</a>`;
+  const count=forAudience('contents').length;
+  return guideCovers('','contents')+`<section class="guide-list activity-list">
+    <div class="return-head"><a href="#all">${svg('next')}분류 선택</a>
+      <span>${selected?esc(selected.name)+' · '+selected.rows.length+'편':contentMenus.length+'개 콘텐츠'}</span>
+    </div>
+    ${filmBanner('contents',count)}
+    <nav class="jump" aria-label="콘텐츠 선택">${tab('','전체')}${contentMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
+    ${entries.map(m=>{
+      const items=guideRows(m.rows,false);
+      if(m.rows.length===1)return items;
+      return `<section class="activity-set" aria-label="${esc(m.name)}">
+        <h3>${esc(m.name)} <small>${m.rows.length}편</small></h3>${items}</section>`;
+    }).join('')}
+  </section>`;
+}
 function all(topic,audience='',mode='',boss=''){
+  if(audience==='contents')return contentPage(mode);
   if(audience==='pve')return guideCovers('','pve')+pvePage(mode,boss);
   const build=topic==='build';
   if(!build&&!Object.hasOwn(topics,topic))topic='';
@@ -1789,6 +1833,9 @@ content.addEventListener('error',e=>{
 },true);
 function render(animate=true,resetScroll=false){
   // Keep previously shared links pointing to the original study section.
+  if(/^#topic\/base(?:\/(?:newbie|advanced|common|contents))?$/.test(location.hash)){
+    history.replaceState(history.state,'',contentPath(location.hash.endsWith('/advanced')?'garden':''));
+  }
   if(/^#all\/pve\/archive(?:\/|$)/.test(location.hash)){
     history.replaceState(history.state,'',location.hash.replace('#all/pve/archive','#all/pve/clash2'));
   }

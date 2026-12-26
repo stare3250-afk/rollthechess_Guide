@@ -45,7 +45,10 @@ const nav={
   forward(){mobile.emit('popstate',{state:stack[++pos]})}
 };
 mobile.history=nav;
+ctx.contentByGuide=new Map(data.contentMenus.flatMap(m=>m.ids.map(id=>[id,{rows:m.ids.map(k=>ctx.byId.get(k))}])));
 vm.createContext(ctx);vm.runInContext(read('reader.js'),ctx);
+assert.deepEqual(ctx.phoneRelated(ctx.byId.get('garden')).map(g=>g.id),['upgrade']);
+assert.deepEqual(ctx.phoneRelated(ctx.byId.get('upgrade')).map(g=>g.id),['garden']);
 assert.equal(ctx.phoneFrame(ctx.byId.get('tasks'),false),'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403#container');
 const button=phone=>dialog.emit('click',{target:{closest:()=>({...element(),dataset:{phone}})}});
 function click(id,options={}){

@@ -1280,3 +1280,76 @@ body time[data-revision]:not([hidden]){
 [data-guide=board-route] { --aim:50% 35% }
 [data-guide=board-crit] { --aim:50% 50% }
 [data-guide=board-route] .guide-photo, [data-guide=board-crit] .guide-photo { background:#c0da73 }
+
+/* Full-width activity index between the skill levels and specialist guides. */
+.field,.activity-list {
+  --color:#13627e;--tint:#dff3f8;--tape:#8fd3e6;--tilt:1.5deg;--crop:69% 58%;
+  --garden-ink:#265f43;--garden-bg:#eef8e9;--garden-line:#c9e2bb
+}
+html[data-theme=dark] :is(.field,.activity-list) {
+  --color:#95e3ff;--tint:#1d435b;--tape:#76b7d2;
+  --garden-ink:#b1edb1;--garden-bg:#1b3437;--garden-line:#395952
+}
+#content .expanded .cover-choice.field {
+  grid-column:1/-1;grid-template-columns:37% minmax(0,1fr) auto;gap:10px
+}
+#content .expanded .field .cover-photo {
+  grid-column:1;aspect-ratio:auto;height:clamp(90px,9.6vw,123px)
+}
+#content .expanded .field .cover-copy{grid-column:2;padding:12px}
+#content .expanded .field .cover-copy>span span{white-space:nowrap}
+#content .expanded .field .cover-copy>span span+span::before{content:" · "}
+#content .expanded .field .cover-arrow{margin-top:0}
+#content .guide-covers.compact:has(.field){grid-template-columns:repeat(5,minmax(0,1fr))}
+#content:has(>.pve-page) .guide-covers.compact:has(.field){grid-template-columns:repeat(5,minmax(0,1fr))}
+#content .compact .field .cover-photo{--crop:69% 51%}
+#content .film-banner[data-film=contents]{--wash:#164566;--spot:55%}
+#content [data-film=contents] .film-art{right:31%}
+#content [data-film=contents] .film-art img{object-position:67% 51%}
+#content [data-film=contents] .film-title p{max-width:26em;word-break:keep-all;text-wrap:balance;line-height:1.5}
+#content .activity-list .jump{border:0;padding:0 0 12px;gap:6px}
+#content .activity-list .jump a{justify-content:center;min-height:42px}
+#content .activity-list .jump a[aria-current]{color:var(--color);background:var(--tint);border-color:var(--color)}
+.activity-set{border:1px solid var(--garden-line);border-radius:12px;background:var(--garden-bg);padding:0 12px;margin:1px 0 6px}
+.activity-set h3{display:flex;align-items:center;gap:8px;padding:11px 6px 10px;font:400 1.12rem/1.4 var(--pop);color:var(--garden-ink);border-bottom:1px solid var(--garden-line)}
+.activity-set h3 small{font:700 .86rem/1.3 var(--body)}
+#content .activity-set .result{border-color:var(--garden-line)}
+#content .activity-set .result:last-child{border:0}
+.activity-set .result strong{font-size:1.1rem}
+.activity-set .result small{font-size:.93rem}
+.activity-set .result .save{margin-right:-9px}
+#content .activity-list>.result strong{font-size:1.18rem}
+@media(min-width:701px) and (max-width:1050px){
+  #content .guide-covers.compact{gap:6px}
+  #content .compact .cover-choice{justify-content:center;gap:6px;padding:4px}
+  #content .compact .cover-copy strong{font-size:clamp(.84rem,1.8vw,1rem)}
+  #content .compact .cover-photo{width:38%;height:45px}
+}
+@media(max-width:700px){
+  #content .guide-covers.compact{gap:clamp(4px,1.45vw,8px)}
+  #content .compact .cover-copy strong{font-size:clamp(.69rem,3.25vw,.97rem);letter-spacing:-.04em}
+  #content .compact .cover-photo{height:clamp(33px,9.5vw,59px)}
+  #content .expanded .cover-choice.field{grid-template-columns:29% minmax(0,1fr) auto;gap:8px}
+  #content .expanded .field .cover-photo{height:clamp(72px,10svh,88px)}
+  #content .expanded .field .cover-copy{padding:7px 0 4px}
+  #content .expanded .field .cover-copy strong{font-size:clamp(15px,4.35vw,19px);gap:4px}
+  #content .expanded .field .cover-copy>span{font-size:clamp(.72rem,3.15vw,.88rem);line-height:1.55;text-wrap:balance}
+  #content .expanded .field .cover-copy>span span:nth-child(3)::before{content:"";display:block}
+  #content .expanded .field .cover-count{font-size:.69rem;padding:2px 4px}
+  #content [data-film=contents] .film-title p{max-width:16em}
+  #content .activity-list .jump{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #content .activity-list .jump a{min-height:40px;font-size:clamp(.8rem,3.4vw,.95rem);padding:4px}
+  #content .activity-list .jump a:nth-child(2){grid-column:span 2}
+  .activity-set{padding:0 8px}
+  .activity-set h3{font-size:1rem;padding-left:2px}
+  .activity-set .result .save{margin-right:-6px}
+  .activity-set .result strong,#content .activity-list>.result strong{font-size:clamp(.95rem,4.1vw,1.1rem)}
+  .activity-set .result small{font-size:.85rem}
+  .activity-set .result a>.icon{display:none}
+  #content .activity-list>.result>a>.icon{display:none}
+}
+@media(max-width:365px){
+  #content .expanded .field .cover-count{display:none}
+  #content .expanded .field .cover-copy>span{font-size:.68rem}
+  #content:has(>.pve-page) .compact .cover-copy strong{font-size:.68rem}
+}

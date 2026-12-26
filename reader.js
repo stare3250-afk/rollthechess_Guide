@@ -18,6 +18,10 @@ function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.u
   return '';
 }
 function phoneRelated(g){
+  if(g.audience==='contents'){
+    const menu=contentByGuide.get(g.id);
+    if(menu?.rows.length>1)return menu.rows.filter(row=>row!==g);
+  }
   if(g.id==='beginner')return studyIds.map(id=>byId.get(id));
   if(g.id==='rank')return collections.get('level')?.rows.filter(row=>row.title.includes('랭크'))||[];
   if(collections.has(g.id))return [...collections.get(g.id).rows,...guides.filter(x=>x.parent===g.id)];

@@ -169,7 +169,8 @@ const catalog = {
     {"id":"headquarters","audience":"contents","imageX":47,"title":"교단 본부 공략","topics":["base"],"summary":"연구·생산 재료표와 제작 수집품 목록","tags":"교단 본부 생산 연구 수집품 피규어 포스터 인형 베개 키링 교단 제작","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347025"},
     {"id":"adventure-materials","audience":"contents","title":"모험회 재료별 파견 사도","topics":["base"],"summary":"플라스틱·납·기판·유리 등 한 재료를 집중해서 모을 때의 파견 예시","tags":"모험회 재료 파밍 사도 추천 빵주 엘레나 나이아 루포 코페 실비아 혼모노 철사 점토 연구","url":"https://gall.dcinside.com/rollthechess/4041975","checked":"2026-12-26"},
     {"id":"lab-gold","audience":"contents","title":"생산 랩에서 남는 돌로 골드 상자 얻기","topics":["base","money"],"summary":"돌이 남을 때 톱니바퀴 20개로 반복 제작 업적 달성 · 목재 가공 판매는 손해","tags":"교단 본부 생산랩 제작 골드 수급 무한 업적 톱니 바퀴 잉여 재료 판매 골드상자 쌀먹","url":"https://gall.dcinside.com/rollthechess/4041193","checked":"2026-12-26"},
-    {"id":"xmas-packs-2026","audience":"common","title":"크리스마스 패키지 효율 비교","topics":["money"],"summary":"2026.12.31 10:59 판매 종료 · 왕사탕·보따리·깜짝상자 등 작성자 기준 비교","tags":"크리스마스 가성비 캐시 상점 패키지효율 과금 크레페 2주차 선물 로비","url":"https://gall.dcinside.com/rollthechess/4041748","checked":"2026-12-26"}
+    {"id":"xmas-packs-2026","audience":"common","title":"크리스마스 패키지 효율 비교","topics":["money"],"summary":"2026.12.31 10:59 판매 종료 · 왕사탕·보따리·깜짝상자 등 작성자 기준 비교","tags":"크리스마스 가성비 캐시 상점 패키지효율 과금 크레페 2주차 선물 로비","url":"https://gall.dcinside.com/rollthechess/4041748","checked":"2026-12-26"},
+    {"id":"letter-designs","parent":"treasure","audience":"common","title":"사도 편지지와 펜으로 보는 거주지·종족","topics":["story","hero"],"summary":"친밀도 30에 받는 편지의 배경과 펜 8종 비교 · 미스틱 편지지는 AI 보정본","tags":"애장품 사도별 편지 호감도 30레벨 만렙 교주 정보 거주지 활동지 종족 깃털펜 잉크 미스틱 아일라 모나티엄 시스트 히르니르","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4043162","checked":"2026-12-26"}
   ],
 
   "contentCover": {"id":"contents","label":"콘텐츠","name":"콘텐츠별 공략","picture":"field","cover":"pickups/fairy.jpg","caption":"정원 · 모험회 · 농장 · 본부"},

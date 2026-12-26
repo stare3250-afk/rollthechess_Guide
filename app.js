@@ -1120,7 +1120,7 @@ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,rel
 for(const type of ['blur','resize'])window.addEventListener(type,clearPress);
 window.addEventListener('pagehide',clearTouch);
 
-// The sheet contains 24 frames, each 96 x 84 CSS pixels.
+// The tap sheet is row-major, sampled at the recording's 30 fps.
 function tapSpark(host,x,y){
   tapEffect?.remove();
   const fx=document.createElement('span');
@@ -1128,8 +1128,11 @@ function tapSpark(host,x,y){
   fx.setAttribute('aria-hidden','true');
   fx.style.left=x+'px';
   fx.style.top=y+'px';
-  const strip=document.createElement('span');
-  fx.append(strip);
+  const sheet=document.createElement('span');
+  const cols=5,rows=4;
+  sheet.style.width=cols*100+'%';
+  sheet.style.height=rows*100+'%';
+  fx.append(sheet);
   host.append(fx);
   // A newly opened phone scales in from the corner. Keep the feedback in
   // viewport coordinates above its backdrop, even during that transform.
@@ -1147,15 +1150,16 @@ function tapSpark(host,x,y){
     // Do not skip the whole burst while the reader opens on a slow frame.
     elapsed+=Math.min(50,now-(previous??now));
     previous=now;
-    const next=Math.floor(elapsed*24/424);
-    if(next>=24){
+    const next=Math.floor(elapsed*30/1000);
+    if(next>=cols*rows){
       fx.remove();
       tapEffect=null;
       return;
     }
     if(next!==frame){
       frame=next;
-      strip.style.transform='translateY('+(-84*frame)+'px)';
+      const col=frame%cols,row=Math.floor(frame/cols);
+      sheet.style.transform=`translate(${-100*col/cols}%,${-100*row/rows}%)`;
     }
     requestAnimationFrame(advance);
   }

@@ -339,21 +339,21 @@ function tapFeedback(reduce){
   assert.equal(marker.style.left,'103px');
   assert.equal(marker.style.top,'243px');
   // The sprite must advance on both settings even without Element.animate.
-  const transforms=new Set();
-  for(let i=0;i<24;i++){
-    ui('tick('+Math.ceil(i*424/24)+')');
-    transforms.add(marker.child.style.transform);
+  assert.equal(marker.child.style.width,'500%');
+  assert.equal(marker.child.style.height,'400%');
+  for(let i=0;i<20;i++){
+    ui('tick('+Math.ceil(i*1000/30)+')');
+    assert.equal(marker.child.style.transform,`translate(${-20*(i%5)}%,${-25*Math.floor(i/5)}%)`);
   }
-  assert.equal(transforms.size,24);
   assert.equal(!!marker.style.transform,reduce);
   win.handlers.resize();
   assert.equal(ui('tapEffect'),marker);
-  ui('tick(424)');
+  ui('tick(667)');
   assert.ok(marker.removed);
   assert.equal(ui('tapEffect'),null);
   respond(event);
   const first=phone.marker;
-  ui('tick(500)');
+  ui('tick(700)');
   respond(event);
   ui('tick(920);tick(960)');
   assert.ok(first.removed);

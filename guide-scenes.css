@@ -22,7 +22,7 @@
 .film-title::before{content:"";position:absolute;height:1px;width:60%;left:20%;top:-12%;background:linear-gradient(90deg,transparent,#f8e0b3,transparent)}
 .film-title>div{display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.3cqw,12px)}
 #content .film-title h2{
-  display:block;white-space:nowrap;font:800 clamp(19px,5.5cqw,31px)/1.4 "Noto Serif CJK KR","AppleMyungjo",Batang,serif;
+  display:block;white-space:nowrap;font:700 clamp(19px,5.5cqw,31px)/1.4 var(--title);
   letter-spacing:-.066em;color:#fff5dd;-webkit-text-stroke:.012em;text-shadow:0 2px 3px #08061561
 }
 .film-title .r-count{font:600 clamp(11px,2.8cqw,14px)/1.3 var(--body);color:#f9d397;padding-top:5px;white-space:nowrap;letter-spacing:-.04em}
@@ -93,8 +93,8 @@
 .prism .fx-stage:before{content:'';position:absolute;inset:-5% 5% -4% 6%;border:1px solid var(--hot);transform:skew(-21deg);z-index:-1}
 .fx-deck{display:flex;align-items:center;gap:9px;color:white}
 .prism .fx-deck{position:absolute;left:7%;top:89%;background:var(--dark);border-left:4px solid var(--hot);padding:1.7cqw 8cqw 2cqw 4cqw;clip-path:polygon(0 0,100% 0,calc(100% - 5cqw) 100%,0 100%);box-shadow:inset 0 -3px var(--hot);z-index:1}
-.fx-letter{font:900 clamp(24px,7cqw,53px)/1.25 var(--pop);-webkit-text-stroke:.032em;letter-spacing:-.055em}
-.fx-tag{position:absolute;left:7%;bottom:103%;display:flex;align-items:center;gap:10px;font:900 clamp(11px,3cqw,20px)/1.25 system-ui;color:var(--trace);letter-spacing:.24em}
+.fx-letter{font:700 clamp(24px,7cqw,53px)/1.25 var(--title);-webkit-text-stroke:.032em;letter-spacing:-.055em}
+.fx-tag{position:absolute;left:7%;bottom:103%;display:flex;align-items:center;gap:10px;font:900 clamp(11px,3cqw,20px)/1.25 var(--body);color:var(--trace);letter-spacing:.24em}
 .fx-tag i{width:2em;height:.68em;transform:skew(-28deg);background:repeating-linear-gradient(90deg,var(--hot) 0 26%,transparent 26% 37%)}
 .fx-tag b{height:1px;width:23cqw;background:linear-gradient(90deg,var(--hot),transparent)}
 .fx-divider{display:flex;align-items:center;color:var(--hot)}
@@ -111,7 +111,7 @@
 .theater .fx-box:after{inset:auto 0 0}
 .theater .fx-glass{background:radial-gradient(ellipse,transparent 58%,#1508118a),linear-gradient(123deg,#ffac64aa,transparent 28% 84%,#ffe4b83b);mix-blend-mode:screen}
 .theater .fx-deck{position:absolute;inset:auto 0 0;bottom:-30%;height:34%;justify-content:center;flex-direction:column;gap:3px;color:#fff4d9}
-.theater .fx-letter{font:900 clamp(24px,6.6cqw,47px)/1.35 "Noto Serif CJK KR","AppleMyungjo",Batang,serif;letter-spacing:.055em;text-shadow:0 2px 2px #161324}
+.theater .fx-letter{font:700 clamp(24px,6.6cqw,47px)/1.35 var(--title);letter-spacing:.055em;text-shadow:0 2px 2px #161324}
 .theater .fx-divider{width:53%;justify-content:center;gap:14px}
 .theater .fx-divider:before,.theater .fx-divider:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#ffe9b6)}
 .theater .fx-divider:after{transform:scaleX(-1)}

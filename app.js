@@ -222,19 +222,27 @@ function illustration(g,eager=false){
   if(g?.imageX==null)return '';
   return `<img class="guide-art" src="./art/guides/${g.id}.webp${g.id==='board'?'?v=49':''}" alt="" style="--focus:${g.imageX}%" loading="${eager?'eager':'lazy'}" decoding="async">`;
 }
+const homeHints={
+  tasks:'성물함 수령부터 모험회 파견까지',
+  board:'황크 효과와 관문별 비용',
+  macro:'매크로 다운로드와 사용법'
+};
 function pinShelf(){
   const pinned=[...saved].reverse().slice(0,previewLimit);
   const picks=[...pinned,...catalog.suggestions.filter(id=>!saved.has(id))].slice(0,previewLimit);
   const mixed=pinned.length>0&&pinned.length<picks.length;
   if(!picks.length)return '';
   return `<div class="shelf-head"><h2>${svg('mark')}${mixed?'책갈피 · 추천 공략':saved.size?'내 책갈피':'추천 공략'}</h2>
-    <a href="${mobile?.matches&&!saved.size?'#all':'#saved'}">${mixed?'내 책갈피':saved.size?'모두 보기':mobile?.matches?'전체 보기':'내 책갈피'}${svg('next')}</a></div>
+    <a href="${!saved.size?'#all':'#saved'}">${mixed?'내 책갈피':saved.size?'모두 보기':'전체 보기'}${svg('next')}</a></div>
     <div class="pins count-${picks.length}">${picks.map(id=>{
       const g=byId.get(id);
+      const title='<strong>'+esc(g.title)+'</strong>';
+      const hint=homeHints[id]||g.summary;
+      const copy=mobile?.matches?title:`<div class="entry-copy">${title}${hint?'<small>'+esc(hint)+'</small>':''}</div>`;
       return `<article class="pin ${ribbonTheme(g)}">
         <a ${guideLink(g)} title="${esc(g.title)}">
           <span class="pin-image">${illustration(g,true)||shortcutIcon(id)||supplement(g)||svg('home')}</span>
-          <strong>${esc(g.title)}</strong>${stamps(g,true)}
+          ${copy}${stamps(g,true)}
         </a>
         <button type="button" class="ribbon" data-id="${id}" title="${markLabel(g)}" aria-label="${markLabel(g)}" aria-pressed="${saved.has(id)}">${svg('mark')}</button>
       </article>`;
@@ -412,18 +420,26 @@ function home(){
   const schedule=window.guideAgenda?.home(lounge?.events,compact)||'';
   const guide=byId.get('lunch');
   const lunch=guide&&window.guideAgenda?.lunch?window.guideAgenda.lunch(guideLink(guide)):'';
+  const intro=compact?'<small>뭐부터 해야 돼?</small><strong>뉴비 필독 <em>가이드</em></strong>':
+    '<strong><em>뉴비 필독</em> 가이드</strong><small>리세부터 일일 숙제까지 순서대로</small>';
+  const arrow=compact?'<span class="starter-arrow">'+svg('next')+'</span>':
+    '<svg aria-hidden="true" class="pencil-arrow" viewBox="0 0 49 29" fill="none"><path d="M3 18Q22 9 45 13M29 3Q36 8 45 13Q39 17 31 25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.7"/><path d="M5 18Q15 12 40 15M32 4L45 13L31 23" stroke="currentColor" opacity=".4" stroke-width="2"/></svg>';
   const starter=`<a class="starter" href="#begin">
-      <span class="starter-art"><img src="./art/guides/beginner.webp" alt="" width="504" height="252"></span>
-      <span class="starter-copy"><small>${compact?'뭐부터 해야 돼?':'처음 시작했다면?'}</small><strong>뉴비 필독 <em>가이드</em></strong></span>
-      <span class="starter-arrow">${svg('next')}</span>
-    </a>`;
+    <span class="starter-art"><img src="./art/guides/beginner.webp" alt="" width="504" height="252"></span>
+    <span class="starter-copy">${intro}</span>
+    ${arrow}
+  </a>`;
   const shelf=`<section class="pin-shelf">${pinShelf()}</section>`;
-  const feed=`<aside class="home-feed" aria-label="소식과 전투 기록">
-      <section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>
-      <div id="home-stats"></div>
-    </aside>`;
-  // Keep reading and keyboard focus in the same order as the visible cards.
-  const sections=[schedule,quickLinks(),starter,shelf,lunch,feed];
+  const news=`<section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>`;
+  const stats='<div id="home-stats"></div>';
+  // Keep DOM and keyboard order in sync with each layout.
+  const sections=compact?[
+    schedule,quickLinks(),starter,shelf,lunch,
+    `<aside class="home-feed" aria-label="소식과 전투 기록">${news}${stats}</aside>`
+  ]:[
+    `<div class="guide-column">${starter}${quickLinks()}${shelf}${news}</div>`,
+    `<aside class="home-feed" aria-label="일정과 전투 기록">${schedule}${lunch}${stats}</aside>`
+  ];
   return `<div class="toc">
     ${sections.join('\n    ')}
     <div class="recent-slot">${recentList()}</div>

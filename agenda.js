@@ -167,7 +167,7 @@ window.guideAgenda=(()=>{
     return `<span class="lobby-group" data-size="${others.length}">${group}</span>${main}`;
   }
   const more=`<small>전체 일정 ${ico('next')}</small>`;
-  // One deadline list powers both the mobile lobby and the full calendar.
+  // The desktop and mobile banners share their schedule with the full calendar.
   let compact=false,featuredId='';
   function highlights(){
     const picks=events.filter(e=>e.pick);
@@ -215,7 +215,7 @@ window.guideAgenda=(()=>{
       `<button type="button" class="lobby-art" ${action}>${lobbyArt(entry)}</button>`;
     return `<div class="lobby" data-mode="${mode}" data-art="${entry?.art||'cover'}"${sceneAttr(entry)}>
       <div class="lobby-sky" aria-hidden="true"><i></i><b></b><em></em></div>
-      <h1 class="game-title"><img src="./art/trickcal-logo.webp" width="600" height="325" alt="트릭컬" fetchpriority="high"><span>갤러리 <em>공략 모음</em></span></h1>
+      ${compact?'<h1 class="game-title"><img src="./art/trickcal-logo.webp" width="600" height="325" alt="트릭컬" fetchpriority="high"><span>갤러리 <em>공략 모음</em></span></h1>':''}
       <div class="lobby-info">
         <button type="button" class="lobby-deadline" ${agenda} data-event="${entry?eventKey(entry):''}" aria-label="${escape(entry?.title||'교주 수첩')} · ${when} · 이벤트와 픽업 일정 열기">
           <span class="lobby-label">${caption} ${entry?tag(entry):''}</span>
@@ -241,12 +241,13 @@ window.guideAgenda=(()=>{
     const next=id?items.findIndex(e=>e.id===id):(current+step+items.length)%items.length;
     if(next<0||next===current)return;
     const old=el.querySelector('.lobby');
-    const moving=document.documentElement.dataset.motion==='on'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const moving=compact&&document.documentElement.dataset.motion==='on'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scene=moving&&old?.dataset.race?getComputedStyle(old,'::before').background:'';
     featuredId=items[next].id;
     const focus=el.contains(document.activeElement);
     const fromPage=document.activeElement?.classList?.contains('lobby-page');
-    el.innerHTML=lobby();
+    // Keep the desktop calendar button in place when switching pickups.
+    old.outerHTML=lobby();
     if(moving){
       const banner=el.querySelector('.lobby');
       banner.dataset.slide=(id?next-current:step)<0?'prev':'next';
@@ -284,22 +285,13 @@ window.guideAgenda=(()=>{
       switchPickup(el,null,dx<0?1:-1);
   },{passive:true});
   const eventKey=e=>e.id+'-'+e.end;
-  function ticket(e){
-    const mode=modeOf(e);
-    const art=e.members?'<span class="ticket-art" aria-hidden="true">'+lobbyArt(e)+'</span>':calendar(e);
-    return `<button type="button" class="ag-perf" data-mode="${mode}" data-event="${eventKey(e)}"${sceneAttr(e)}
-        aria-label="${labelOf(e)} · ${escape(e.title)} · ${until(e.end)}까지" aria-haspopup="dialog" aria-controls="agenda">
-      <span class="ag-banner"><span class="ag-flag">${ico('star')} ${labelOf(e)}</span>${tag(e)}</span>
-      <strong>${headline(e)}</strong><span class="ag-till">${until(e.end)}까지</span>${art}
-    </button>`;
-  }
   function summary(){
     if(compact)return lobby();
     if(!events.length)return '';
     const picks=highlights();
     const event=picks[0].pick&&events.find(e=>!e.pick);
     return `<div class="ag-ticket">
-      <div class="ag-banners">${picks.map(ticket).join('')}</div>
+      ${lobby()}
       <button type="button" class="ag-foot" aria-haspopup="dialog" aria-controls="agenda">
         ${ico('date')}${event?'<span>'+escape(event.label||event.short||event.title)+'</span>'+tag(event):'이벤트 · 픽업 일정'}${more}
       </button>

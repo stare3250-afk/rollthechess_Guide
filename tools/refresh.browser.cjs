@@ -73,7 +73,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.ok(await lunch.locator('a[data-guide="lunch"]').isVisible());
   }
   await lunch.locator('summary').click();
-  // PC displays each announcement once, including simultaneous pickups.
+  // The desktop banner cycles between pickups above a persistent calendar link.
   await first.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
   await first.evaluate(()=>window.guideAgenda.update([]));
   const friends=first.locator('.butter-stage .crayon-friends');
@@ -85,9 +85,14 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     await sheet.decode();
     if(sheet.naturalWidth!==3*sheet.naturalHeight)throw Error('Expected three crayon portraits');
   });
-  assert.ok(await friends.evaluate(row=>row.parentElement.clientHeight-row.offsetHeight>=204));
-  assert.equal(await first.locator('.ag-banners .ag-perf').count(),2);
-  assert.equal(await first.locator('.ag-perf[data-mode=single] img').count(),1);
+  assert.ok(await friends.evaluate(row=>{
+    const canvas=row.parentElement.querySelector('canvas');
+    return row.parentElement.clientHeight-row.offsetHeight>=140&&
+      (canvas.hidden||canvas.getBoundingClientRect().top>=row.getBoundingClientRect().bottom-1);
+  }));
+  const banner=first.locator('.home-feed .lobby');
+  assert.equal(await banner.locator('.lobby-options button').count(),2);
+  assert.equal(await banner.locator('.lobby-art img').count(),1);
   const scene=async (banner,race,file)=>{
     assert.equal(await banner.getAttribute('data-race'),race);
     const src=await banner.evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
@@ -96,24 +101,27 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
       const img=new Image();img.src='./art/pickups/'+file;await img.decode();
     },file);
   };
-  await scene(first.locator('.ag-perf[data-mode=single]'),'미스틱','moon.jpg');
-  await scene(first.locator('.ag-perf[data-mode=group]'),'요정','fairy.jpg');
+  await scene(banner,'미스틱','moon.jpg');
   const checkEpithet=async label=>{
     assert.equal(await label.textContent(),'(맛들림)');
     assert.ok(await label.evaluate(el=>parseFloat(getComputedStyle(el).paddingInlineStart)>=3));
   };
-  await checkEpithet(first.locator('.ag-perf[data-mode=single] .ag-epithet'));
-  const groupTicket=first.locator('.ag-perf[data-mode=group]');
-  assert.equal(await groupTicket.locator('img').count(),5);
-  await groupTicket.click();
+  await checkEpithet(banner.locator('.ag-epithet'));
+  await banner.locator('.lobby-page').click();
+  await scene(banner,'요정','fairy.jpg');
+  assert.equal(await banner.locator('.lobby-art img').count(),5);
+  assert.ok(await first.locator('.ag-foot').isVisible());
+  await banner.locator('.lobby-deadline').click();
   assert.match(await first.locator('#agenda .ag-item:focus').innerText(),/클로에/);
   await first.locator('#agenda [data-close]').click();
   await first.evaluate(()=>window.guideAgenda.update([{
     id:'123',pick:true,title:'더블 픽업',members:['클로에','바롱'],start:'2026-12-25T10:00',end:'2026-12-31T10:59'
   }]));
-  assert.equal(await first.locator('.ag-banners .ag-perf').count(),3);
-  assert.equal(await first.locator('.ag-perf[data-mode=double] img').count(),2);
-  await scene(first.locator('.ag-perf[data-mode=double]'),'요정','fairy.jpg');
+  assert.equal(await banner.locator('.lobby-options button').count(),3);
+  await banner.locator('[data-pick="123"]').click();
+  assert.equal(await banner.getAttribute('data-mode'),'double');
+  assert.equal(await banner.locator('.lobby-art img').count(),2);
+  await scene(banner,'요정','fairy.jpg');
   await first.locator('.ag-foot').click();
   assert.equal(await first.locator('#agenda .ag-item[data-agenda-item^="123-"]').count(),1);
   await first.locator('#agenda [data-close]').click();
@@ -123,11 +131,12 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     id:String(i+1),pick:true,title:name,members:['클로에',name],featured:name,
     start:'2030-12-24T13:00',end:'2030-12-31T10:59'
   }))));
-  const tickets=first.locator('.ag-banners .ag-perf');
-  await scene(tickets.nth(0),'미스틱','moon.jpg');
-  await scene(tickets.nth(1),'미스틱','moon.jpg');
-  await scene(tickets.nth(2),'용족','dragon.jpg');
-  assert.equal(await tickets.nth(3).evaluate(el=>getComputedStyle(el,'::before').backgroundImage),'none');
+  for(const [id,race,file] of [['1','미스틱','moon.jpg'],['2','미스틱','moon.jpg'],['3','용족','dragon.jpg']]){
+    await banner.locator('[data-pick="'+id+'"]').click();
+    await scene(banner,race,file);
+  }
+  await banner.locator('[data-pick="4"]').click();
+  assert.equal(await banner.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),'none');
   await first.evaluate(()=>window.guideAgenda.update([
     {id:'1',pick:true,title:'모집',start:'2030-12-24T13:00',end:'2030-12-31T10:59'}
   ]));

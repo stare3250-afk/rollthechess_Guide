@@ -58,15 +58,19 @@ assert.doesNotMatch(run('home()'),/최근 본 공략/);
 const front=run('home()');
 assert.doesNotMatch(front,/대상별 목차|data-subject|class="entry"/);
 assert.match(front,/class="starter" href="#begin"[\s\S]*?art\/guides\/beginner\.webp/);
-assert.ok(front.indexOf('quick-links')<front.indexOf('class="starter"'));
+assert.ok(front.indexOf('class="starter"')<front.indexOf('quick-links'));
+assert.equal((front.match(/class="entry-copy"/g)||[]).length,3);
 assert.ok(front.indexOf('class="starter"')<front.indexOf('pin-shelf'));
 assert.ok(front.indexOf('pin-shelf')<front.indexOf('home-stats'));
-// A saved link replaces a recommendation in the same shelf, above lunch at every size.
+// The desktop reading order follows the two columns. Mobile retains the original feed.
 run(`window.guideAgenda={home:()=>'<section class="ag-home"></section>',lunch:()=>'<details class="lunch-note"></details>'}`);
-const homeOrder=/ag-home[\s\S]*?quick-links[\s\S]*?class="starter"[\s\S]*?pin-shelf[\s\S]*?lunch-note[\s\S]*?home-feed[\s\S]*?recent-slot/;
-assert.match(run('home()'),homeOrder);
+const desktopOrder=/guide-column[\s\S]*?class="starter"[\s\S]*?quick-links[\s\S]*?pin-shelf[\s\S]*?home-news[\s\S]*?home-feed[\s\S]*?ag-home[\s\S]*?lunch-note[\s\S]*?home-stats[\s\S]*?recent-slot/;
+const mobileOrder=/ag-home[\s\S]*?quick-links[\s\S]*?class="starter"[\s\S]*?pin-shelf[\s\S]*?lunch-note[\s\S]*?home-feed[\s\S]*?recent-slot/;
+assert.match(run('home()'),desktopOrder);
 const mobileHome=run('mobile.matches=true;home()');
-assert.match(mobileHome,homeOrder);
+assert.match(mobileHome,mobileOrder);
+assert.doesNotMatch(mobileHome,/guide-column|entry-copy|pencil-arrow/);
+assert.match(mobileHome,/뭐부터 해야 돼/);
 for(const name of ['pin-shelf','lunch-note','home-feed'])assert.equal(mobileHome.split('class="'+name+'"').length,2);
 run('mobile.matches=false;delete window.guideAgenda');
 assert.equal((front.match(/href="#begin"/g)||[]).length,1);

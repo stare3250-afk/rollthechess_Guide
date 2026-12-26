@@ -5,12 +5,12 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
-const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css',
+const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css','guide-scenes.js','guide-scenes.css',
   'butter.js','mobile.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides'].flatMap(dir=>
+  const art=new Map(['art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides','scenes'].flatMap(dir=>
     fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png|mp4)$/.test(n)).map(n=>'art/'+dir+'/'+n)
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
@@ -144,6 +144,25 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.equal(await tab.locator('.pve-page .boss-line').count(),total);
     assert.ok(await tab.locator('.book').isVisible());
   };
+  for(const [id,effect] of [['newbie','photo'],['advanced','prism'],['common','theater']]){
+    const cover=page.locator('.expanded [data-cover='+id+']');
+    const scene=page.locator('.study-curtain.'+effect);
+    for(const replay of [false,true]){
+      await (replay?page.locator('.film-play'):cover).click();
+      await scene.waitFor();
+      if(id!=='common'){
+        await page.waitForFunction(()=>{
+          const v=document.querySelector('.study-curtain video');
+          return v?.muted&&v.playsInline&&v.videoWidth>0&&v.currentTime>.06;
+        });
+      }
+      await scene.waitFor({state:'detached'});
+      assert.equal(new URL(page.url()).hash,'#all/'+id);
+      await page.locator('[data-film='+id+']').waitFor();
+    }
+    await page.goBack();
+    await cover.waitFor();
+  }
   const entry=page.locator('[data-cover=pve][href="#all/pve"]');
   await entry.click();
   await expectCutIn(page,1248);
@@ -154,6 +173,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await expectCutIn(page,1248);
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('.compact [data-cover=advanced]').click();
+  await page.locator('[data-film=advanced]').waitFor();
+  await page.locator('.study-curtain').waitFor({state:'detached'});
   await page.locator('.compact [data-cover=pve][href="#all/pve"]').click();
   await expectCutIn(page,1248);
   await page.locator('.pve-modes a[href$=clash2]').click();

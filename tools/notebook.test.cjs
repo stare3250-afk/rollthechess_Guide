@@ -156,6 +156,17 @@ assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용
 assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','pve','common']);
 assert.match(covers,/보스 PvE<span class="cover-count">49개/);
 assert.match(pvePage(),/class="r-count">49편/);
+assert.match(pvePage(),/data-film="pve"/);
+assert.match(pvePage(),/film-play clasp-replay/);
+for(const id of ['newbie','advanced','common']){
+  const count=run('forAudience('+JSON.stringify(id)+').length');
+  const html=run('all("",'+JSON.stringify(id)+')');
+  assert.ok(html.includes('data-film="'+id+'"'));
+  assert.ok(html.includes('class="r-count">'+count+'편'));
+  assert.match(html,/film-play scene-replay/);
+  assert.equal((html.match(/class="film-banner"/g)||[]).length,1);
+  if(id!=='common')assert.ok(html.includes('art/scenes/'+id+'.webp'));
+}
 assert.match(pvePage('frontier','r41'),/공략 준비 중/);
 assert.deepEqual(linked(pvePage('frontier','r41')),[]);
 assert.match(pvePage('frontier','meow'),/data-year="2025"/);

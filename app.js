@@ -604,11 +604,7 @@ function pvePage(key,part){
   const modeLink=(key,title)=>`<a href="#all/pve/${key}"${active(mode===key)}>${title}</a>`;
   const count=[...pveModes.values()].reduce((n,m)=>n+pveCount(m.groups),0);
   return `<section class="guide-list pve-page" data-mode="${mode}" data-section="${section}" data-label="${esc(label)}">
-    <div class="heading rift"><div class="aperture" aria-hidden="true"></div><span class="impact-scene"><img src="./art/bosses/cover.webp" class="duel" alt="주먹을 맞대는 에르핀(왕도)과 흑뉴아"></span>
-    <div class="r-lines" aria-hidden="true"></div><div class="r-flares" aria-hidden="true">✦<i>✧</i></div>
-    <div class="r-title"><div class="r-code" aria-hidden="true"><i></i> R41 <span></span></div><h2>보스 PvE</h2></div>
-    <span class="r-count">${count}편</span>
-    <button type="button" class="clasp-replay" aria-label="보스 PvE 진입 연출 다시 보기" title="진입 연출 다시 보기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.8a.9.9 0 0 1 1.4-.75l8.1 5.2a.9.9 0 0 1 0 1.5l-8.1 5.2A.9.9 0 0 1 4 13.2Z"/></svg><span>연출 보기</span></button></div>
+    ${filmBanner('pve',count)}
     <nav class="pve-modes" aria-label="보스 콘텐츠">
       ${modeLink('frontier','프론티어')}${modeLink('clash','<span>차원 </span>대충돌')}${modeLink('clash2','<span>차원 </span>대충돌 2.0')}${modeLink('abyss','심해 대격돌')}
     </nav>
@@ -732,6 +728,29 @@ function results(text){
 function empty(title,msg,label,to='#all'){
   return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="${esc(to)}">${esc(label)}</a></div>`;
 }
+// The directory card and its destination share a still. Keep the separate
+// home-page illustrations defined in the catalog.
+function guideArt(group){
+  return './art/'+(['newbie','advanced'].includes(group.id)?'scenes/'+group.id:group.cover)+'.webp';
+}
+function filmBanner(id,count){
+  const g=audiences.get(id);
+  const replay=id==='pve'?'clasp-replay':'scene-replay';
+  const alt=id==='pve'?'주먹을 맞대는 에르핀(왕도)과 흑뉴아':'';
+  return `<div class="film-banner" data-film="${id}">
+    <div class="heading film-frame">
+      <div class="film-art"><img src="${guideArt(g)}" alt="${alt}"></div>
+      <div class="film-title">
+        <div><h2>${esc(g.name)}</h2><span class="r-count">${count}편</span></div>
+        <p>${esc(g.caption)}</p>
+      </div>
+      <button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3Q4 1 6 2L17 9Q18.5 10 17 11L6 18Q4 19 4 17Z"/></svg>
+      </button>
+    </div>
+  </div>`;
+}
+
 function guideCovers(topic,audience){
   const compact=Boolean(topic||audience);
   return `<nav class="guide-covers ${compact?'compact':'expanded'}" aria-label="공략 분류">
@@ -744,7 +763,7 @@ function guideCovers(topic,audience){
       const label=active?g.name+' 접기':g.name;
       return `<a class="cover-choice ${g.picture}" data-cover="${g.id}" href="${href}"
           aria-label="${esc(label)}" ${active?'aria-current="page"':''}>
-          <span class="cover-photo"><img src="./art/${g.cover}.webp" alt="" decoding="async"></span>
+          <span class="cover-photo"><img src="${guideArt(g)}" alt="" decoding="async"></span>
           <span class="cover-copy"><strong>${esc(g.name)}<span class="cover-count">${count}개</span></strong><span>${esc(g.caption)}</span></span>
           <span class="cover-arrow">${svg('next')}</span>
         </a>`;
@@ -767,7 +786,9 @@ function all(topic,audience='',mode='',boss=''){
   const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
-  const top=`<div class="list-head">${heading(name,list.length,'list')}
+  const top=audience?`<div class="return-head"><a href="#all">${svg('next')}분류 선택</a>
+    ${topic?`<span>${esc(name)} · ${list.length}편</span>`:''}</div>`+filmBanner(audience,pool.length):
+    `<div class="list-head">${heading(name,list.length,'list')}
     <a href="#all">분류 선택${svg('next')}</a></div>`;
   const topicNav=`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
     `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
@@ -990,7 +1011,7 @@ function applyMotion(choice){
   if(next===motionEnabled)return;
   clearTouch();
   stopTurn();
-  if(!next)stopClasp();
+  if(!next){stopClasp();window.guideScenes?.stop();}
   motionEnabled=next;
   if(!next)clashFilm.reset();else if(content.querySelector(bossEntry))clashFilm.prepare();
   showMotionSetting();
@@ -1267,7 +1288,7 @@ window.addEventListener('pagehide',stopClasp);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClasp()});
 document.addEventListener('keydown',e=>{if(bossFX&&['Escape','Tab','Enter',' '].includes(e.key)){if(e.key!=='Tab')e.preventDefault();stopClasp();}});
 reducedMotion?.addEventListener?.('change',()=>{
-  if(!bossMotion()){stopClasp();clashFilm.reset();}
+  if(!bossMotion()){stopClasp();clashFilm.reset();window.guideScenes?.stop();}
   else if(content.querySelector(bossEntry))clashFilm.prepare();
 });
 
@@ -1708,6 +1729,7 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
+  window.guideScenes?.prepare();
   if(content.querySelector('.guide-covers a[data-cover=pve]:not([aria-current])'))clashFilm.prepare();else clashFilm.reset();
   updateBackTop();
   if(content.querySelector('.toc')){
@@ -1742,7 +1764,7 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   if(mode)animateView(mode,outgoing,nav[idx],origin);
 }
 document.addEventListener('click',e=>{
-  if(interceptBossTap(e))return;
+  if(interceptBossTap(e)||window.guideScenes?.click(e))return;
   respondToClick(e);
   const schedule=e.target.closest('[data-schedule]');
   if(schedule){
@@ -1839,7 +1861,7 @@ document.addEventListener('click',e=>{
 // release animation. A newer navigation always supersedes this one.
 let queryHash='';
 window.addEventListener('hashchange',async()=>{
-  if(onBossHash())return;
+  if(onBossHash()||window.guideScenes?.onHash())return;
   // A new search can already have rendered between the URL change and this event.
   if(queryHash===location.hash&&query.value.trim()&&document.activeElement===query)return;
   if(mobile?.matches)setMobileSearch(false);

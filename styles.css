@@ -300,6 +300,8 @@ html[data-motion="on"] .expanded .cover-choice:is(.tracking,:focus-visible):not(
   position:fixed;pointer-events:none;z-index:15;width:96px;height:84px;
   transform:translate(-50%,-50%);overflow:hidden;contain:strict;user-select:none
 }
+.tap-spark[popover]{inset:auto;margin:0;border:0;padding:0;background:transparent}
+.tap-spark::backdrop{background:transparent;pointer-events:none}
 .tap-spark>span{
   display:block;width:100%;height:2400%;
   background:url('./art/ink-tap.webp') center/100% 100% no-repeat

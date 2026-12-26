@@ -368,7 +368,13 @@ function watchRelease(){
   if(!controlled)check();
   window.addEventListener('pageshow',e=>{if(e.persisted)check();});
   window.addEventListener('hashchange',onHome);
-  document.addEventListener('visibilitychange',onHome);
+  // A tab can stay on a guide list through several releases. Only recheck
+  // when it returns to the foreground, never in the middle of a cut-in.
+  document.addEventListener('visibilitychange',()=>{
+    if(/^#(?:all|topic)(?:\/|$)/.test(location.hash)){
+      if(!$('.study-curtain,.boss-hit'))check();
+    }else onHome();
+  });
 }
 watchRelease();
 
@@ -1042,9 +1048,12 @@ function releaseTouch(e){
   held.el.classList.remove('pressed');
   held=null;
 }
-function clearTouch(){
+function clearPress(){
   clearHover();
   releaseTouch();
+}
+function clearTouch(){
+  clearPress();
   tapEffect?.remove();
   tapEffect=null;
 }
@@ -1106,7 +1115,10 @@ window.addEventListener('pointermove',e=>{
     e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)releaseTouch(e);
 },{passive:true});
 for(const type of ['pointerup','pointercancel'])window.addEventListener(type,releaseTouch,{passive:true});
-for(const type of ['blur','pagehide','resize'])window.addEventListener(type,clearTouch);
+// Opening the reader can resize the viewport or move focus into an iframe.
+// Release the press but let the short marker finish at its original location.
+for(const type of ['blur','resize'])window.addEventListener(type,clearPress);
+window.addEventListener('pagehide',clearTouch);
 
 // One clipped strip. Each click restarts at frame zero without a timer or a canvas.
 function tapSpark(host,x,y){
@@ -1119,8 +1131,20 @@ function tapSpark(host,x,y){
   const strip=document.createElement('span');
   fx.append(strip);
   host.append(fx);
+  // A newly opened phone scales in from the corner. Keep the feedback in
+  // viewport coordinates above its backdrop, even during that transform.
+  if(host!==document.body&&fx.showPopover){
+    fx.popover='manual';
+    try{fx.showPopover();}catch{fx.removeAttribute('popover');}
+  }
   tapEffect=fx;
   const end=()=>{fx.remove();if(tapEffect===fx)tapEffect=null;};
+  if(reducedMotion?.matches||!strip.animate){
+    // Keep a short, stationary tap marker when the OS requests less motion.
+    strip.style.transform='translateY(-37.5%)';
+    setTimeout(end,220);
+    return;
+  }
   const motion=strip.animate([{transform:'translateY(0)'},{transform:'translateY(-100%)'}],
     {duration:424,easing:'steps(24, end)',fill:'forwards'});
   motion.onfinish=motion.oncancel=end;
@@ -1294,18 +1318,21 @@ reducedMotion?.addEventListener?.('change',()=>{
 });
 
 function respondToClick(e){
-  if(!canMove()||!unmodified(e)||e.button>0)return;
-  // Wait for a completed click so scrolling, dragging the phone and cancelled taps stay quiet.
+  if(!motionEnabled||e.button>0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  // The reader handles the original link in #content before this event
+  // reaches document. Its preventDefault() only replaces navigation.
+  const reader=e.defaultPrevented&&e.target.closest('a[data-guide]')&&$('#phone[open]');
+  if(e.defaultPrevented&&!reader)return;
   const el=e.target.closest(touchTargets);
-  const large=el?.matches('.expanded .cover-choice');
   if(!el&&!e.detail)return;
+  const large=el?.matches('.expanded .cover-choice');
   const rect=el?.getBoundingClientRect();
   const x=e.detail?e.clientX:rect.left+rect.width*(large ? .87 : .5);
   const y=e.detail?e.clientY:rect.top+rect.height*(large ? .82 : .5);
-  if(!reducedMotion?.matches&&!e.target.closest('input,textarea,select,[contenteditable],.phone-resize,video,.study-curtain,.boss-hit')){
-    tapSpark(e.target.closest('dialog[open]')||document.body,x,y);
+  if(!e.target.closest('input,textarea,select,[contenteditable],.phone-resize,video,.study-curtain,.boss-hit')){
+    tapSpark(reader||$('dialog[open]')||document.body,x,y);
   }
-  if(!el)return;
+  if(!el||reader||!canMove())return;
   if(!large){
     if(el.matches('.starter,.pin a,.result a,.channels a,.recent-item'))
       pulse(el,[{scale:'.975'},{scale:'1.012',offset:.58},{scale:'1'}],240);

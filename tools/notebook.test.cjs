@@ -319,6 +319,32 @@ function motionPreferences(){
   assert.equal(limited('motionEnabled'),true);
 }
 motionPreferences();
+// The in-page reader prevents navigation before the click reaches document.
+function tapFeedback(){
+  const ui=setup(store,store,true);
+  const doc=ui('document'),win=ui('window');
+  doc.createElement=()=>({...element(),append(child){this.child=child;},remove(){this.removed=true;}});
+  const phone=doc.querySelector('#phone[open]');
+  phone.append=marker=>{phone.marker=marker;};
+  const link={matches:()=>false,getBoundingClientRect:()=>({})};
+  const event={detail:1,clientX:103,clientY:243,button:0,defaultPrevented:true,
+    target:{closest:s=>s==='a[data-guide]'||s===ui('touchTargets')?link:null}};
+  const respond=ui('respondToClick');
+  respond({...event,ctrlKey:true});
+  assert.equal(ui('tapEffect'),null);
+  respond(event);
+  const marker=phone.marker;
+  assert.equal(marker.style.left,'103px');
+  assert.equal(marker.style.top,'243px');
+  assert.ok(marker.child.style.transform); // Static under reduced motion.
+  win.handlers.resize();
+  assert.equal(ui('tapEffect'),marker);
+  ui('applyMotion("off")');
+  assert.ok(marker.removed);
+  respond(event);
+  assert.equal(ui('tapEffect'),null);
+}
+tapFeedback();
 async function feedback(){
   const ui=setup(store);
   const win=ui('window'),content=elements.get('#content');

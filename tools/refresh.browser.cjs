@@ -135,24 +135,34 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(documentChecks,beforeSearch);
   // Require a moving frame from a fresh player each time, not just the
   // presence of a transient overlay (which may be the fallback cover).
-  const expectCutIn=async (tab,width)=>{
+  const expectCutIn=async (tab,width,total=4)=>{
     await tab.waitForFunction(w=>{
       const video=document.querySelector('.boss-hit.playing video');
       return video?.videoWidth===w&&video.muted&&video.playsInline&&video.currentTime>.06&&video.currentTime<.8;
     },width);
     await tab.locator('.boss-hit').waitFor({state:'detached'});
-    assert.equal(await tab.locator('.pve-page .boss-line').count(),4);
+    assert.equal(await tab.locator('.pve-page .boss-line').count(),total);
     assert.ok(await tab.locator('.book').isVisible());
   };
   const entry=page.locator('[data-cover=pve][href="#all/pve"]');
   await entry.click();
   await expectCutIn(page,1248);
   await page.goBack();
+  // The desktop ribbon controls deliberate cover clicks, including re-entry.
+  await page.emulateMedia({reducedMotion:'reduce'});
   await entry.click();
   await expectCutIn(page,1248);
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('.compact [data-cover=advanced]').click();
   await page.locator('.compact [data-cover=pve][href="#all/pve"]').click();
   await expectCutIn(page,1248);
+  await page.locator('.pve-modes a[href$=clash2]').click();
+  await page.locator('.clash2-picks').waitFor();
+  assert.equal(await page.locator('.pve-page .boss-line').count(),7);
+  await page.locator('.clash2-picks a[href$=youngchun]').click();
+  await page.locator('.pve-page[data-section=youngchun] .clasp-replay').click();
+  await expectCutIn(page,1248,3);
+  assert.equal(new URL(page.url()).hash,'#all/pve/clash2/youngchun');
   await page.locator('#tabs a[href="#home"]').click();
   await page.locator('body[data-test-release="3"] .record-toggle').waitFor();
   await page.waitForLoadState('load');

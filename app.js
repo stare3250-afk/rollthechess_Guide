@@ -424,7 +424,7 @@ function saveButton(g){
 function collectionPanel(id){
   const set=collections.get(id);
   if(!set)return '';
-  if(id==='pve')return `<nav class="pve-links" aria-label="보스 PvE 바로가기">${[...pveModes].slice(0,3).map(([key,mode])=>
+  if(id==='pve')return `<nav class="pve-links" aria-label="보스 PvE 바로가기">${[...pveModes].map(([key,mode])=>
     `<a href="#all/pve/${key}">${mode.name}${svg('next')}</a>`).join('')}</nav>`;
   return `<details class="reading ${id==='level'?'shade-0':'shade-1'}" data-collection="${id}">
     <summary>${svg('list')}${set.label} <b>${set.rows.length}${set.unit}</b>${svg('next')}</summary>
@@ -535,7 +535,7 @@ function bossMatch(g,text){
 }
 // Both the phone index and the notebook resolve the same saved IDs.
 const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mode,{
-  name:{frontier:'프론티어',clash:'대충돌',abyss:'심해 대격돌',archive:'이전 시즌'}[mode],
+  name:{frontier:'프론티어',clash:'대충돌',clash2:'대충돌 2.0',abyss:'심해 대격돌'}[mode],
   groups:groups.map(({id,name,art,ids})=>({id,name,art,rows:ids.map(key=>byId.has(key)&&(catalog.pveInfo[key]||byId.get(key))).filter(Boolean)}))
 }]));
 const pveCount=groups=>groups.reduce((count,group)=>count+group.rows.length,0);
@@ -593,7 +593,7 @@ content.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&e.target.matches('.pve-find input')){e.preventDefault();e.target.closest('.pve-page').querySelector('[data-seek]').click();}
 });
 function pvePage(key,part){
-  const mode=pveModes.has(key)?key:'frontier';
+  const mode=key==='archive'?'clash2':pveModes.has(key)?key:'frontier';
   const {name,groups}=pveModes.get(mode);
   const common=groups.find(g=>g.id==='common');
   const section=groups.find(g=>g.id===part)?.id||common?.id||'';
@@ -607,10 +607,15 @@ function pvePage(key,part){
     <div class="heading rift"><div class="aperture" aria-hidden="true"></div><span class="impact-scene"><img src="./art/bosses/cover.webp" class="duel" alt="주먹을 맞대는 에르핀(왕도)과 흑뉴아"></span>
     <div class="r-lines" aria-hidden="true"></div><div class="r-flares" aria-hidden="true">✦<i>✧</i></div>
     <div class="r-title"><div class="r-code" aria-hidden="true"><i></i> R41 <span></span></div><h2>보스 PvE</h2></div>
-    <span class="r-count">${count}편</span></div>
+    <span class="r-count">${count}편</span>
+    <button type="button" class="clasp-replay" aria-label="보스 PvE 진입 연출 다시 보기" title="진입 연출 다시 보기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.8a.9.9 0 0 1 1.4-.75l8.1 5.2a.9.9 0 0 1 0 1.5l-8.1 5.2A.9.9 0 0 1 4 13.2Z"/></svg><span>연출 보기</span></button></div>
     <nav class="pve-modes" aria-label="보스 콘텐츠">
-      ${modeLink('frontier','프론티어')}${modeLink('clash','차원 대충돌')}${modeLink('abyss','심해 대격돌')}${modeLink('archive','이전 시즌')}
+      ${modeLink('frontier','프론티어')}${modeLink('clash','<span>차원 </span>대충돌')}${modeLink('clash2','<span>차원 </span>대충돌 2.0')}${modeLink('abyss','심해 대격돌')}
     </nav>
+    ${mode==='clash2'?`<nav class="clash2-picks" aria-label="차원 대충돌 2.0 보스별 공략">
+      <a href="#all/pve/clash2"${active(!section)}>전체 <small>${pveCount(groups)}</small></a>
+      ${groups.map(g=>`<a href="#all/pve/clash2/${g.id}"${active(section===g.id)}>${esc(g.name)} <small>${g.rows.length}</small></a>`).join('')}
+    </nav>`:''}
     <div class="r-sections">
     ${bosses.length?`<nav class="pve-portraits" aria-label="${name} 보스별 공략">
       <a href="#all/pve/${mode}"${active(!section||section===common?.id)}><span class="orb plain">${svg('list')}</span><span>${common?'공통':'전체'}</span><small>${common?common.rows.length:pveCount(groups)}</small></a>
@@ -1101,6 +1106,9 @@ function tapRing(el,x,y,large){
 // Keep the short clips in memory, but never reuse an ended player. Preparing
 // one detached video on the directory avoids buffering during the punches.
 const bossEntry='a[data-cover="pve"][href="#all/pve"],a[data-guide="pve"][href="#all/pve"]';
+// As for desktop page turns, the notebook ribbon controls a deliberate
+// cover click. Inline media does not require the Web Animations API.
+const bossMotion=()=>motionEnabled&&!(mobile?.matches&&reducedMotion?.matches);
 const clashFilm=(()=>{
   const clips=new Map();
   let standby;
@@ -1117,8 +1125,8 @@ const clashFilm=(()=>{
     }
   }
   function reset(){release(standby);standby=null;}
-  function prepare(){
-    if(!canMove()||reducedMotion?.matches)return;
+  function prepare(replay=false){
+    if(!replay&&!bossMotion())return;
     const src='./art/bosses/clasp-'+(mobile?.matches?'phone':'wide')+'.mp4';
     if(standby?.src===src)return;
     reset();
@@ -1139,8 +1147,8 @@ const clashFilm=(()=>{
       return true;
     }).catch(()=>false);
   }
-  function take(){
-    prepare();
+  function take(replay){
+    prepare(replay);
     const clip=standby;standby=null;
     return clip;
   }
@@ -1157,22 +1165,26 @@ function stopClasp(){
   clashFilm.release(run.clip);
   // Avoid competing with the video decoder and impact frames for layout
   // and painting. A newer route always owns its own content.
-  if(location.hash!=='#all/pve')return;
+  if(location.hash!==run.hash)return;
+  if(run.replay){
+    run.replay.focus({preventScroll:true});
+    return;
+  }
   query.value='';
   if(mobile?.matches)setMobileSearch(false);
   render(false,true);
 }
-function enterBoss(origin){
-  if(!canMove()||reducedMotion?.matches||document.hidden)return;
+function enterBoss(origin,replay=null){
+  if((!replay&&!bossMotion())||document.hidden)return;
   const layer=document.createElement('div');
   layer.className='boss-hit';
   layer.setAttribute('aria-hidden','true');
   layer.style.setProperty('--origin',Math.round(origin-innerHeight*.495)+'px');
-  const run=bossFX={layer,started:false};
+  const run=bossFX={layer,started:false,hash:location.hash,replay};
   document.body.append(layer);
   const finish=()=>{if(run===bossFX)stopClasp();};
   const start=still=>{
-    if(run!==bossFX||run.started||location.hash!=='#all/pve')return;
+    if(run!==bossFX||run.started||location.hash!==run.hash)return;
     run.started=true;
     clearTimeout(run.limit);
     if(still){
@@ -1183,9 +1195,10 @@ function enterBoss(origin){
     run.limit=setTimeout(finish,still?470:1150);
   };
   // The cover flash keeps navigation usable on blocked media or slow data.
-  run.limit=setTimeout(()=>start(true),420);
+  // Explicit replays from deep links may need to download the clip first.
+  run.limit=setTimeout(()=>start(true),replay?1300:420);
   try{
-    const clip=run.clip=clashFilm.take();
+    const clip=run.clip=clashFilm.take(!!replay);
     clip.ready.then(ready=>{
       if(run!==bossFX||run.started)return;
       const {video}=clip;
@@ -1199,6 +1212,12 @@ function enterBoss(origin){
   }catch{start(true);}
 }
 function interceptBossTap(e){
+  const replay=e.target.closest('.clasp-replay');
+  if(replay){
+    e.preventDefault();
+    if(!bossFX)enterBoss(innerHeight*.495,replay);
+    return true;
+  }
   const a=e.target.closest(bossEntry);
   if(bossFX){
     if(bossFX.layer.contains(e.target)||a){
@@ -1221,7 +1240,7 @@ function interceptBossTap(e){
 }
 function onBossHash(){
   const hash=location.hash;
-  const interrupted=Boolean(bossFX&&hash!=='#all/pve');
+  const interrupted=Boolean(bossFX&&hash!==bossFX.hash);
   if(interrupted)stopClasp();
   if(bossReturn?.instant&&hash==='#all/pve'){
     bossReturn.instant=false;
@@ -1229,7 +1248,7 @@ function onBossHash(){
     return true;
   }
   // History forward from either cover grid has no click event of its own.
-  if(hash==='#all/pve'&&!bossFX&&content.querySelector('.guide-covers [data-cover=pve]:not([aria-current])')){
+  if(hash==='#all/pve'&&!bossFX&&!reducedMotion?.matches&&content.querySelector('.guide-covers [data-cover=pve]:not([aria-current])')){
     enterBoss(innerHeight*.495);
     if(bossFX)return true;
   }
@@ -1247,7 +1266,10 @@ function onBossHash(){
 window.addEventListener('pagehide',stopClasp);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClasp()});
 document.addEventListener('keydown',e=>{if(bossFX&&['Escape','Tab','Enter',' '].includes(e.key)){if(e.key!=='Tab')e.preventDefault();stopClasp();}});
-reducedMotion?.addEventListener?.('change',()=>{if(reducedMotion.matches){stopClasp();clashFilm.reset();}else if(content.querySelector(bossEntry))clashFilm.prepare()});
+reducedMotion?.addEventListener?.('change',()=>{
+  if(!bossMotion()){stopClasp();clashFilm.reset();}
+  else if(content.querySelector(bossEntry))clashFilm.prepare();
+});
 
 function respondToClick(e){
   if(!canMove()||!unmodified(e)||e.button>0)return;
@@ -1644,6 +1666,9 @@ content.addEventListener('error',e=>{
 },true);
 function render(animate=true,resetScroll=false){
   // Keep previously shared links pointing to the original study section.
+  if(/^#all\/pve\/archive(?:\/|$)/.test(location.hash)){
+    history.replaceState(history.state,'',location.hash.replace('#all/pve/archive','#all/pve/clash2'));
+  }
   const oldCards=location.hash==='#topic/cards'||location.hash.startsWith('#topic/cards/');
   if(oldCards)history.replaceState(history.state,'','#begin');
   const [route,topic='',audience='',boss='']=location.hash.slice(1).split('/');

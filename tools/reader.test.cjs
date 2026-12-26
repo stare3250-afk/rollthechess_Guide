@@ -33,7 +33,7 @@ const bosses=data.bosses.map(g=>({...g,parent:'pve',part:true}));
 for(const g of bosses)ctx.byId.set(g.id,g);
 ctx.collections.set('pve',{rows:bosses,label:'보스별 공략',hint:'2025년 모음글'});
 ctx.pveModes=new Map(Object.entries(data.pveMenus).map(([id,groups])=>[id,{
-  name:{frontier:'프론티어',clash:'대충돌',abyss:'심해 대격돌',archive:'이전 시즌'}[id],
+  name:{frontier:'프론티어',clash:'대충돌',clash2:'대충돌 2.0',abyss:'심해 대격돌'}[id],
   groups:groups.map(g=>({...g,rows:g.ids.map(key=>ctx.byId.get(key))}))
 }]));
 let pos=0;
@@ -79,6 +79,8 @@ assert.match(screen.innerHTML,/보스별 공략/);
 assert.match(screen.innerHTML,/프론티어 · 공통/);
 assert.match(screen.innerHTML,/프론티어 · 니펠/);
 assert.match(screen.innerHTML,/대충돌 · 크르브르스/);
+assert.match(screen.innerHTML,/대충돌 2\.0 · 냥만 타워/);
+assert.match(screen.innerHTML,/대충돌 2\.0 · 흑화 영춘/);
 assert.doesNotMatch(screen.innerHTML,/흑뉴아 마그맛/);
 button('mode');assert.match(screen.child.src,/2347028$/);
 button('mode');assert.ok(click('pve-3933378',{inPhone:true}));

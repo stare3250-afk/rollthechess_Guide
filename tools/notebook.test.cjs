@@ -168,11 +168,19 @@ assert.equal(linked(pveResults('clash','','크레용사용')).length,4);
 assert.equal(linked(pvePage('clash')).length,15);
 assert.equal(linked(pveResults('clash','','',true)).length,10);
 assert.equal(linked(pvePage('abyss')).length,9);
-assert.equal(linked(pvePage('archive')).length,7);
+assert.equal(linked(pvePage('clash2')).length,7);
+assert.deepEqual(linked(pvePage('archive')),linked(pvePage('clash2')));
+assert.equal(linked(pvePage('clash2','tower')).length,4);
+assert.equal(linked(pvePage('clash2','youngchun')).length,3);
+assert.equal(linked(pveResults('clash2','','대충돌 v2')).length,7);
+assert.equal(linked(run('results("대충돌 2.0 영춘")')).length,3);
+assert.equal(linked(run('results("대충돌2 냥만타워")')).length,4);
+assert.doesNotMatch(pvePage('clash2'),/이전 시즌/);
+assert.match(run('results("보스 PvE")'),/href="#all\/pve\/clash2"/);
 for(const [mode,groups] of Object.entries(run('catalog.pveMenus'))){
   for(const g of groups)assert.deepEqual(linked(pvePage(mode,g.id)).sort(),Array.from(g.ids).sort());
 }
-const bossPosts=['frontier','clash','abyss','archive'].flatMap(mode=>linked(pveResults(mode,''))).filter(id=>id.startsWith('pve-'));
+const bossPosts=['frontier','clash','clash2','abyss'].flatMap(mode=>linked(pveResults(mode,''))).filter(id=>id.startsWith('pve-'));
 assert.deepEqual(bossPosts.sort(),Array.from(run('catalog.bosses.map(g=>g.id)')).sort());
 run('saved.add("pve-4041280")');
 assert.deepEqual(linked(run('bookmarkPage()')),['pve-4041280']);

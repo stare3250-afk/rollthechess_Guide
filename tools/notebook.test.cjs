@@ -170,7 +170,10 @@ for(const id of ['newbie','advanced','common']){
 assert.match(pvePage('frontier','r41'),/공략 준비 중/);
 assert.deepEqual(linked(pvePage('frontier','r41')),[]);
 assert.match(pvePage('frontier','meow'),/data-year="2025"/);
-assert.match(pvePage('clash','cerberus'),/class="cut-grid"/);
+const crayon=pvePage('frontier','crayon');
+assert.match(crayon,/<strong>프론티어 크레용사용 패턴 정리<\/strong>/);
+assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
+assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);
 assert.ok(linked(pvePage('frontier','nipel')).includes('pve-3933378'));
 assert.deepEqual(linked(pvePage('constructor','toString')),['frontier','pve-3884893','spell','pve-1246579']);
 assert.deepEqual(linked(pveResults('frontier','common','크브')),[]);
@@ -189,7 +192,17 @@ assert.equal(linked(run('results("대충돌2 냥만타워")')).length,4);
 assert.doesNotMatch(pvePage('clash2'),/이전 시즌/);
 assert.match(run('results("보스 PvE")'),/href="#all\/pve\/clash2"/);
 for(const [mode,groups] of Object.entries(run('catalog.pveMenus'))){
-  for(const g of groups)assert.deepEqual(linked(pvePage(mode,g.id)).sort(),Array.from(g.ids).sort());
+  for(const g of groups){
+    const html=pvePage(mode,g.id);
+    assert.deepEqual(linked(html),Array.from(g.ids));
+    assert.doesNotMatch(html,/class="(?:brief|stats-fold|cut-grid)"/);
+    for(const id of g.ids){
+      const post=run(`catalog.pveInfo["${id}"]||byId.get("${id}")`);
+      assert.ok(html.includes(`<a data-guide="${id}" href="${run('esc')(post.url)}" target="_blank" rel="noopener noreferrer" data-original`));
+      assert.ok(html.includes(`<strong>${run('esc')(post.title)}</strong>`));
+      assert.ok(html.includes(`data-id="${id}"`));
+    }
+  }
 }
 const bossPosts=['frontier','clash','clash2','abyss'].flatMap(mode=>linked(pveResults(mode,''))).filter(id=>id.startsWith('pve-'));
 assert.deepEqual(bossPosts.sort(),Array.from(run('catalog.bosses.map(g=>g.id)')).sort());

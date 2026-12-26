@@ -55,7 +55,7 @@ for(const mutate of [
   a=>delete a.pveCover,a=>a.pveMenus.frontier[0].ids.pop(),a=>a.pveMenus.frontier[1].ids.push('pve-4041280'),
   a=>a.pveMenus.clash[0].ids.push('missing'),a=>a.pveMenus.frontier[1].id='common',
   a=>a.pveMenus.clash.push(a.pveMenus.frontier.pop()),a=>a.pveMenus.frontier.shift(),
-  a=>a.bosses[0].steps=[],a=>a.pveInfo.spell.url=a.guides[0].url,a=>delete a.pveInfo.spell,
+  a=>a.bosses[0].steps=[],a=>a.bosses[0].author="",a=>a.pveInfo.spell.date="2025.02.29",a=>a.pveInfo.spell.url=a.guides[0].url,a=>delete a.pveInfo.spell,
   a=>a.pveMenus.frontier[2].ids=[],a=>a.bosses[0].date='2026.02.30',a=>a.bosses[0].id='pve-2',
   a=>a.bosses[0].url=a.guides[0].url,a=>a.bosses[0].tags='',
   a=>a.chapters[0].url=a.letters[0].url,a=>a.guides.find(g=>g.parent).parent='missing',

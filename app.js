@@ -34,7 +34,7 @@ const study=Object.entries(sections).map(([key,title])=>({
 // Only guide entries belong to the category counts. A saved episode
 // or letter still has its own stable ID, history entry and destination.
 const collections=new Map([
-  ['pve',{label:'보스별 공략',unit:'편',rows:catalog.bosses,placeholder:'보스명·단계·조건 검색',hint:'시즌마다 보스와 요구 능력치가 달라요. 글 작성일과 덱 조건을 확인하세요.'}],
+  ['pve',{label:'보스별 공략',unit:'편',rows:catalog.bosses,placeholder:'보스명·단계·조건 검색',hint:'트릭컬 갤러리 원문 · 새 탭에서 열림'}],
   ['level',{label:'성장 연재',unit:'편',rows:catalog.chapters,placeholder:'지역 또는 목표 검색',hint:'목표 설정부터 침략 40지까지 진행 순서대로 볼 수 있어요.'}],
   ['treasure',{label:'사도별 편지',unit:'건',rows:catalog.letters,placeholder:'사도 이름 검색',hint:'별표는 원문의 구분 표시예요. 시간이 적힌 영상은 해당 구간부터 열려요.'}]
 ]);
@@ -51,10 +51,7 @@ for(const [id,set] of collections){
     const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
       title:letter?row.title+' · 애장품 편지':row.title,
       summary:row.summary||(letter?letterSource(row.url):'뉴비 성장 길라잡이'),tags:row.tags||(letter?'사도별 편지':'성장 연재')};
-    if(id==='pve'){
-      child.description=row.summary;
-      child.summary=child.mode+' · '+child.date+' · '+row.summary;
-    }
+    if(id==='pve')child.summary=[row.mode,row.author,row.date].join(' · ');
     byId.set(row.id,child);
     return child;
   });
@@ -472,7 +469,7 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const num = n && n<=14 ? `<span class="number">${String(n).padStart(2,'0')}</span>`:'';
   const audience=audiences.get(g.audience);
   const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
-  if(g.parent==='pve'&&g.steps)return bossRow(g,true);
+  if(g.parent==='pve'&&g.author)return bossRow(g);
   const art=illustration(g);
   const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplement(g);
   const alternative=inlineLinks.get(g.id);
@@ -530,7 +527,7 @@ function bossMatch(g,text){
   const forced=text.split(/\s+/).map(q=>bossKeys.get(clean(q))).find(Boolean);
   if(forced&&!g.bossArt?.startsWith(forced))return false;
   const year=(g.date||g.basis||'').slice(0,4);
-  const fields=[year&&year+'년',year&&year.slice(2)+'년',g.title,g.tags,g.summary,g.mode,g.date,g.basis,g.kind,g.memo?'일반':'공략'].join(' ');
+  const fields=[year&&year+'년',year&&year.slice(2)+'년',g.title,g.tags,g.author,g.mode,g.date,g.basis,g.memo?'일반':'공략'].join(' ');
   return text.split(/\s+/).map(clean).filter(Boolean).every(t=>matchesWords(fields,t));
 }
 // Both the phone index and the notebook resolve the same saved IDs.
@@ -543,15 +540,20 @@ const bossKeys=new Map(Object.entries({
  r41:['R41','흑뉴아','흑리뉴아'],meow:['MEOW','먀오','미야옹','야옹이'],crayon:['크래용사용','크레용사용','용사용'],nipel:['니펠','니펠죽음','죽음','초죽음'],lily:['릴1리','릴리','릴일리'],cerberus:['크브','크르브르스']
 }).flatMap(([key,names])=>names.map(name=>[clean(name),key])));
 let onlyBossGuides=false;
-function bossRow(g,full=false,opened=false){
+function bossRow(g){
   const year=g.date.slice(0,4);
-  const stamp='<time class="posted" datetime="'+g.date.replaceAll('.','-')+'">'+(year<'2026'?'<b class="year-tag" data-year="'+year+'">'+year+'년</b> '+g.date.slice(5):g.date)+'</time>';
-  const grid=g.grid?'<table class="cut-grid"><caption>능력치 비교 · 단위 만</caption><thead><tr>'+g.grid[0].map(s=>'<th scope="col">'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+g.grid.slice(1).map(r=>'<tr><th scope="row">'+esc(r[0])+'</th>'+r.slice(1).map(s=>'<td>'+esc(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'';
-  const heading=full?g.title:g.headline;
-  const label='<span class="bydate">'+(g.memo?'<span class="note-label">일반</span>':'')+'<span class="flavor">'+esc(g.kind)+'</span>'+stamp+'</span>';
-  const line=g.steps.map(([k,v])=>'<p><b>'+esc(k)+'</b> '+esc(v)+'</p>').join('');
-  return '<div class="result boss-line"><details class="brief"'+(opened?' open':'')+'><summary>'+label+'<strong>'+esc(heading)+'</strong><small>'+esc(g.description||g.summary)+'</small><span class="brief-more" aria-hidden="true">'+svg('next')+'</span></summary>'+
-    '<div class="brief-body">'+grid+line+'<footer><span>트릭컬 갤러리 · '+esc(g.author)+'</span><a '+guideLink(g)+' aria-label="'+esc(heading)+' 디시 원문 열기">원문 보기 '+svg('out')+'</a></footer></div></details>'+saveButton(g)+'</div>';
+  const date=year<'2026'?`<b class="year-tag" data-year="${year}">${year}년</b> ${g.date.slice(5)}`:g.date;
+  const type=g.stat?'통계':g.memo?'일반':'';
+  return `<div class="result boss-line">
+    <a ${guideLink(g)} data-original title="디시 원문 새 탭에서 열기">
+      <div><strong>${esc(g.title)}</strong>
+        <span class="bydate"><span class="boss-source">디시 원문${svg('out')}</span>
+          ${type?`<span class="note-label">${type}</span>`:''}<span>${esc(g.author)}</span>
+          <time class="posted" datetime="${g.date.replaceAll('.','-')}">${date}</time>
+        </span>
+      </div>
+    </a>${saveButton(g)}
+  </div>`;
 }
 function pveResults(mode,section,text='',only=false){
   const {name,groups}=pveModes.get(mode), term=text.trim();
@@ -561,13 +563,11 @@ function pveResults(mode,section,text='',only=false){
   const shown=groups.filter(g=>term||!section||g.id===section).map(g=>({...g,rows:g.rows.filter(row=>(!only||(!row.memo&&!row.stat))&&(!term||bossMatch(row,term)))})).filter(g=>g.rows.length);
   const results=shown.map(group=>{
     const label=group.id==='common'?'프론티어 공통':group.name;
-    const regular=group.rows.filter(g=>!g.stat), history=group.rows.filter(g=>g.stat);
     const relevant=!term&&!!section;
-    const rows=regular.map((g,i)=>bossRow(g,false,relevant&&i===0)).join('');
-    const tail=history.length?'<details class="stats-fold"'+(term?' open':'')+'><summary>시즌 기록 · 순위 통계 <b>'+history.length+'편</b>'+svg('next')+'</summary>'+history.map(g=>bossRow(g)).join('')+'</details>':'';
-    return '<section class="pve-group"><h3'+(relevant?' class="sr"':'')+'>'+esc(label)+' <small>'+group.rows.length+'편</small></h3>'+rows+tail+'</section>';
+    const rows=group.rows.map(bossRow).join('');
+    return '<section class="pve-group"><h3'+(relevant?' class="sr"':'')+'>'+esc(label)+' <small>'+group.rows.length+'편</small></h3>'+rows+'</section>';
   }).join('');
-  return results||'<p class="pve-none">조건에 맞는 글이 없어요.</p>';
+  return results||'<p class="pve-none">검색 결과 없음</p>';
 }
 
 function refreshBoss(page){

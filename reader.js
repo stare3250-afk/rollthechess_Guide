@@ -183,8 +183,8 @@ function startPhone(){
     if(!fromHistory&&nav?.state?.guidePhone)nav.back();
     animate(false,()=>{dialog.close();release();});
   }
-  function links(rows){
-    return rows.map(g=>`<a class="phone-row" ${guideLink(g,true)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}${g.parent==='pve'?`<small class="boss-date">${esc(g.mode)} · ${esc(g.date)}</small>`:''}${phoneStamps(g,true)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
+  function links(rows,original=false){
+    return rows.map(g=>`<a class="phone-row" ${guideLink(g,true)}${original?' data-original':''}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}${g.parent==='pve'?`<small class="boss-date">${esc(g.mode)} · ${esc(g.date)}</small>`:''}${phoneStamps(g,true)}</span>${svg(original||externalGuides.has(g.id)?'out':'next')}</a>`).join('');
   }
   function homeScreen(){
     title.textContent='서마터펀';
@@ -204,7 +204,7 @@ function startPhone(){
       return [...pveModes.values()].map(mode=>mode.groups.map(group=>{
         const rows=group.rows.filter(row=>!text.trim()||bossMatch(row,text));
         const label=group.name===mode.name?mode.name:mode.name+' · '+group.name;
-        return rows.length?`<h4>${esc(label)}</h4>${links(rows)}`:'';
+        return rows.length?`<h4>${esc(label)}</h4>${links(rows,true)}`:'';
       }).join('')).join('');
     }
     const term=clean(text);
@@ -298,7 +298,9 @@ function startPhone(){
   function follow(e){
     if(e.defaultPrevented||e.button!==0||!unmodified(e)||(!auto&&!dialog.open))return;
     const link=e.target.closest('a[data-guide]');
-    const g=byId.get(link?.dataset.guide);
+    // PvE source rows keep native link handling, including shared guide IDs.
+    if(!link||link.dataset.original!==undefined)return;
+    const g=byId.get(link.dataset.guide);
     if(!g||externalGuides.has(g.id)||(g.id==='pve'&&!dialog.open))return;
     e.preventDefault();
     open(g,Boolean(link.closest('.guide-list')));

@@ -97,21 +97,20 @@ function validate(data){
     for(const r of rows){
       requireThat(slug(r.id)&&!ids.has(r.id),'목차 ID 확인 '+r.id);
       if(parent==='pve'){
-        const date=r.date?.replaceAll('.','-');
         requireThat(linkKey(r.url)==='dc/rollthechess/'+r.id.slice(4)&&r.id.startsWith('pve-'),'보스 글 번호 확인 '+r.id);
-        requireThat([r.mode,r.summary,r.tags].every(validText),'보스 분류·요약·검색어 확인 '+r.id);
-        requireThat(/^\d{4}\.\d{2}\.\d{2}$/.test(r.date)&&Number.isFinite(Date.parse(date))&&
-          new Date(date).toISOString().slice(0,10)===date,'보스 글 작성일 확인 '+r.id);
+        requireThat([r.mode,r.tags].every(validText),'보스 분류·검색어 확인 '+r.id);
       }
       ids.add(r.id);
     }
   }
-  for(const g of [...bosses,...Object.values(data.pveInfo)]){
-    requireThat([g.kind,g.headline,g.author,g.summary].every(validText),'실전 노트 제목·작성자·요약 확인 '+g.id);
-    requireThat(Array.isArray(g.steps)&&g.steps.length>0&&g.steps.every(step=>
-      Array.isArray(step)&&step.length===2&&step.every(validText)),'공략 본문 확인 '+g.id);
-    if(g.grid)requireThat(Array.isArray(g.grid)&&g.grid.length>1&&g.grid.every(row=>
-      Array.isArray(row)&&row.length===g.grid[0].length&&row.length>1&&row.every(v=>validText(v)||Number.isFinite(v))),'능력치 표 확인 '+g.id);
+  for(const g of [...bosses,...legacyBosses,...Object.values(data.pveInfo)]){
+    const date=g.date?.replaceAll('.','-');
+    requireThat(/^\d{4}\.\d{2}\.\d{2}$/.test(g.date)&&Number.isFinite(Date.parse(date))&&
+      new Date(date).toISOString().slice(0,10)===date,'보스 글 작성일 확인 '+g.id);
+    if(legacyBosses.includes(g))continue;
+    requireThat([g.title,g.mode,g.tags,g.author].every(validText)&&linkKey(g.url).startsWith('dc/rollthechess/'),
+      '보스 글 원제·분류·검색어·작성자·원문 확인 '+g.id);
+    requireThat(!['steps','grid','headline','summary'].some(key=>key in g),'보스 목록에는 원문 정보만 등록 '+g.id);
   }
   for(const [id,info] of Object.entries(data.pveInfo)){
     requireThat(guides.some(g=>g.id===id&&g.url===info.url)&&info.id===id,'기존 공략의 ID와 원문 확인 '+id);
@@ -139,7 +138,7 @@ function validate(data){
       for(const id of group.ids){
         const row=posts.get(id);
         requireThat(!listed.has(id)&&(row?labels.includes(row.mode):guides.some(g=>g.id===id&&!g.inline&&id!=='pve'&&g.topics.includes('battle'))),'보스 메뉴 중복 또는 잘못된 분류 '+id);
-        if(!row)requireThat(data.pveInfo[id]?.id===id,'기존 공략의 요약 누락 '+id);
+        if(!row)requireThat(data.pveInfo[id]?.id===id,'기존 공략의 원문 정보 누락 '+id);
         listed.add(id);
       }
     }

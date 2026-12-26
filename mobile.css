@@ -450,7 +450,7 @@ html[data-view=home] .toc .pins .pin .ribbon[aria-pressed=true] .icon{stroke:#ff
 
 /* Expandable lunch reminder. */
 html[data-view=home] .toc .lunch-note{
-  --jam:var(--red);--jam-rule:var(--rule-line);color:var(--ink);border-top:1px solid var(--rule-line);margin:0
+  --jam:var(--red);--jam-rule:var(--rule-line);color:var(--ink);border-top:1px solid var(--rule-line);margin:12px 0 0
 }
 html[data-view=home] .toc .lunch-note summary{min-height:0;padding:10px 0;gap:9px}
 html[data-view=home] .toc .lunch-art{width:36px}

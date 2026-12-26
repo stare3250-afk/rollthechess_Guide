@@ -182,7 +182,6 @@ function sourceStamp(g,kind,compact){
 }
 // Use the original publication or a detected edit, never the last fetch.
 const revisions=new Map();
-let indexLoaded=false;
 function recentRevision(date,now=Date.now()){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
   const start=Date.parse(date);
@@ -199,10 +198,6 @@ function currentEntry(id){
   return recentRevision(entry?.date)?entry:null;
 }
 function revisionText(entry){return entry?entry.label+' · '+entry.date.slice(5).replace('-','.'):'';}
-function latestEntries(){
-  return [...revisions].filter(([id])=>byId.has(id)&&currentEntry(id))
-    .sort((a,b)=>b[1].date.localeCompare(a[1].date));
-}
 function refreshRevisions(){
   for(const tag of document.querySelectorAll('time[data-revision]')){
     const entry=currentEntry(tag.dataset.revision);
@@ -210,13 +205,9 @@ function refreshRevisions(){
     tag.dateTime=entry?.date||'';
     tag.textContent=revisionText(entry);
   }
-  const count=$('[data-changes-count]');
-  if(count)count.textContent=indexLoaded?latestEntries().length:'';
-  if($('#desk-panel')?.open&&$('#desk-panel').dataset.panel==='changes')drawChanges();
 }
 window.applyGuideRevisions=(known,posts)=>{
   revisions.clear();
-  indexLoaded=true;
   for(const g of collections.get('pve')?.rows||[])updateEntry(g,g);
   for(const [no,g] of known){
     const post=posts[no];
@@ -224,131 +215,18 @@ window.applyGuideRevisions=(known,posts)=>{
   }
   refreshRevisions();
 };
-// 04:00 Korea time is 19:00 UTC on the previous calendar day.
-const dailyKey='rollthechess.daily.1';
-const chores=new Map([
-  ['reward','성물함 보상 받기'],['dispatch','모험회 보상 받고 다시 파견하기'],
-  ['guild','교단 아르바이트와 생산 확인'],['meal','연회장에서 음식 대접하기'],
-  ['shop','상점 무료 상품 받기'],['candy','왕사탕·별사탕 사용량 확인'],
-  ['missions','일일 미션 보상 받기']
-]);
-const dailyDay=(now=Date.now())=>new Date(now+5*3600000).toISOString().slice(0,10);
-let daily={day:'',done:new Set()},localOnly=false,dailyTimer;
-function readDaily(){
-  const day=dailyDay();
-  if(day!==daily.day)daily={day,done:new Set()};
-  if(localOnly)return;
-  try{
-    const data=JSON.parse(localStorage.getItem(dailyKey));
-    const ids=data?.day===day&&Array.isArray(data.done)?data.done:[];
-    daily.done=new Set(ids.filter(id=>chores.has(id)));
-  }catch(err){if(!(err instanceof SyntaxError))localOnly=true;}
-}
-function checkDaily(id,checked){
-  if(!chores.has(id))return;
-  readDaily();
-  if(checked)daily.done.add(id);else daily.done.delete(id);
-  try{localStorage.setItem(dailyKey,JSON.stringify({day:daily.day,done:[...daily.done]}));localOnly=false;}
-  catch{localOnly=true;}
-  drawDaily();
-}
-function drawDaily(){
-  const total=chores.size,n=daily.done.size;
-  for(const count of document.querySelectorAll('[data-daily-count]'))count.textContent=n+'/'+total;
-  const panel=$('#desk-panel');
-  if(!panel?.open||panel.dataset.panel!=='daily')return;
-  for(const box of panel.querySelectorAll('[data-chore]'))box.checked=daily.done.has(box.dataset.chore);
-  $('#desk-save').textContent=localOnly?'이 탭을 닫으면 기록이 사라져요.':'이 브라우저에 저장돼요.';
-  $('#daily-status').textContent=n===total?'오늘 숙제 끝!':(total-n)+'개 남았어요';
-}
-function syncDesk(){
-  readDaily();
-  drawDaily();
+// Expire individual article badges at midnight in Korea, even on an open page.
+let revisionTimer;
+function syncRevisions(){
   refreshRevisions();
-  clearTimeout(dailyTimer);
-  // Refresh article dates at midnight, then the checklist at 04:00.
-  const now=Date.now(),day=86400000;
-  const wait=Math.min(...[5,9].map(h=>day-((now+h*3600000)%day)));
-  dailyTimer=setTimeout(syncDesk,wait+50);
+  clearTimeout(revisionTimer);
+  const day=86400000;
+  const wait=day-((Date.now()+9*3600000)%day);
+  revisionTimer=setTimeout(syncRevisions,wait+50);
 }
-function dailySheet(){
-  const guide=byId.get('tasks');
-  return `<p>매일 오전 4시 초기화 · 한국 시간</p>
-    <div class="chore-list">${[...chores].map(([id,label])=>`<label><input type="checkbox" data-chore="${id}"><span>${label}</span></label>`).join('')}</div>
-    <div class="chore-bottom"><strong role="status" id="daily-status"></strong>${guide?`<a ${guideLink(guide)}>숙제 공략 ${svg('out')}</a>`:''}</div>
-    <small id="desk-save"></small>`;
-}
-content.addEventListener('change',e=>{
-  const id=e.target.dataset?.chore;
-  if(id)checkDaily(id,e.target.checked);
-});
-window.addEventListener('storage',e=>{if(e.key===dailyKey||e.key===null)syncDesk();});
-window.addEventListener('pageshow',syncDesk);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDesk();});
-syncDesk();
-
-
-const deskDialog=`<dialog id="desk-panel" aria-labelledby="desk-title"></dialog>`;
-function deskTools(){
-  readDaily();
-  return `<div class="desk-tools">
-    <button type="button" data-desk="daily" aria-haspopup="dialog">${svg('note')}오늘 숙제 <b data-daily-count>${daily.done.size}/${chores.size}</b></button>
-    <button type="button" data-desk="changes" aria-haspopup="dialog" title="최근 7일 신규·수정 공략">${svg('clock')}최근 7일 <b data-changes-count>${indexLoaded?latestEntries().length:''}</b></button>
-  </div>`;
-}
-function drawChanges(){
-  const filter=$('#desk-panel [aria-pressed=true]')?.dataset.kind||'전체';
-  const items=latestEntries();
-  for(const b of document.querySelectorAll('#desk-panel [data-kind]')){
-    const n=items.filter(([,r])=>b.dataset.kind==='전체'||b.dataset.kind===r.label).length;
-    b.textContent=b.dataset.kind+' '+n;
-  }
-  const rows=items.filter(([,r])=>filter==='전체'||r.label===filter);
-  $('#desk-list').innerHTML=rows.map(([id,entry])=>{
-    const g=byId.get(id);
-    return `<a data-kind-name="${entry.label}" ${guideLink(g)}><time datetime="${entry.date}">${entry.date.slice(5).replace('-','.')}</time><em>${entry.label}</em><span>${esc(g.title)}${marks[statusOf(g)]?' · '+marks[statusOf(g)]:''}</span>${svg('out')}</a>`;
-  }).join('')||`<p>${indexLoaded?'최근 7일간 해당하는 공략이 없어요.':'공략을 불러오는 중이에요.'}</p>`;
-}
-function openDesk(type,kind='전체'){
-  const panel=$('#desk-panel');
-  panel.dataset.panel=type;
-  const heading=type==='daily'?'오늘 숙제 <b data-daily-count></b>':'최근 7일 공략';
-  const header=`<header><h2 id="desk-title">${heading}</h2><button type="button" data-close-desk aria-label="닫기" autofocus>${svg('cross')}</button></header>`;
-  if(type==='daily'){
-    panel.innerHTML=header+dailySheet();
-    panel.showModal();
-    syncDesk();
-    return;
-  }
-  panel.innerHTML=header+`<p>원문 작성일과 본문 수정 확인일 기준</p>
-    <div class="change-tabs">${['전체','신규','수정'].map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k===kind}">${k}</button>`).join('')}</div>
-    <div id="desk-list"></div><p id="index-error" hidden>날짜 정보를 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>`;
-  drawChanges();
-  panel.showModal();
-  const request=typeof quickBook!=='undefined'?quickBook.load():Promise.resolve({});
-  request.then(()=>{
-    if(!panel.isConnected||!panel.open||panel.dataset.panel!==type)return;
-    $('#index-error').hidden=indexLoaded;
-    if(!indexLoaded)$('#desk-list').innerHTML='';
-  });
-}
-// Close before the reader opens so focus returns to the correct trigger.
-content.addEventListener('click',e=>{
-  const link=e.target.closest('#desk-panel a[data-guide]');
-  if(link)link.closest('dialog').close();
-});
-document.addEventListener('click',e=>{
-  const trigger=e.target.closest('[data-desk]');
-  if(trigger){openDesk(trigger.dataset.desk,trigger.dataset.filter);return;}
-  const panel=e.target.closest('#desk-panel');
-  if(!panel)return;
-  const filter=e.target.closest('[data-kind]');
-  if(filter){
-    panel.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b===filter));
-    drawChanges();
-    $('#desk-list').scrollTop=0;
-  }else if(e.target.closest('[data-close-desk]'))panel.close();
-});
+window.addEventListener('pageshow',syncRevisions);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRevisions();});
+syncRevisions();
 
 function stamps(g,compact=false,showSource=true){
   const kind=sourceKind(g),status=statusOf(g),label=marks[status];
@@ -582,7 +460,7 @@ function home(selection){
     </span>
     <svg aria-hidden="true" class="pencil-arrow" viewBox="0 0 49 29" fill="none"><path d="M3 18Q22 9 45 13M29 3Q36 8 45 13Q39 17 31 25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.7"/><path d="M5 18Q15 12 40 15M32 4L45 13L31 23" stroke="currentColor" opacity=".4" stroke-width="2"/></svg>
   </a>`;
-  const shelf=`<section class="pin-shelf">${pinShelf(selection)}${deskTools()}</section>`;
+  const shelf=`<section class="pin-shelf">${pinShelf(selection)}</section>`;
   const news=`<section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>`;
   const stats='<div id="home-stats"></div>';
   // Keep DOM and keyboard order in sync with each layout.
@@ -596,7 +474,7 @@ function home(selection){
   return `<div class="toc">
     ${sections.join('\n    ')}
     <div class="recent-slot">${recentList()}</div>
-  </div>${deskDialog}`;
+  </div>`;
 }
 function markLabel(g){
   return esc(markText(g));
@@ -1080,27 +958,9 @@ content.addEventListener('click',e=>{
   content.querySelector('#hero-title')?.focus({preventScroll:true});
 });
 
-// Exact task phrases avoid turning every mention of a shop or update
-// into a shortcut. Reuse the same dialog, live counts and saved state.
-function deskMatch(q){
-  const dailyQuery=/^(?:오늘|일일|매일)?(?:할일|숙제|숙제체크|숙제목록|체크리스트|일퀘|일일퀘스트|일일루틴|루틴|데일리|데일리숙제)$/;
-  const changesQuery=/^(?:(?:최근7일|최근일주일|이번주|최근|신규|수정|최신|갱신)(?:공략|글|목록|업데이트)?|새글|새공략|새로운공략|공략업데이트)$/;
-  const dailyHit=dailyQuery.test(q);
-  if(!dailyHit&&!changesQuery.test(q))return '';
-  const filter=q.startsWith('수정')?'수정':/^(신규|새)/.test(q)?'신규':'전체';
-  const title=dailyHit?'오늘 숙제':'최근 7일 공략';
-  const hint=dailyHit?'체크리스트 열기':filter==='전체'?'신규·수정 내역 보기':filter+' 글만 보기';
-  const count=dailyHit?`<b data-daily-count>${daily.done.size}/${chores.size}</b>`:
-    filter==='전체'?`<b data-changes-count>${indexLoaded?latestEntries().length:''}</b>`:'';
-  return `<button type="button" class="feature-row feature-battle" data-desk="${dailyHit?'daily':'changes'}" data-filter="${filter}" aria-haspopup="dialog" aria-controls="desk-panel">
-    <span class="feature-icon" aria-hidden="true">${svg(dailyHit?'note':'clock')}</span>
-    <span class="feature-copy"><strong>${title}</strong><span>${count}${hint}</span></span>${svg('next')}
-  </button>`;
-}
 function results(text){
   const raw=clean(text),{hero,intent,topic}=text.includes('*')?{}:findHero(raw);
   const profile=heroResult(hero,raw,intent,topic);
-  const shortcut=deskMatch(raw);
   if(hero&&!intent)text=hero.name;
   const q=clean(text);
   const cardQuestion=q==='카강'||/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
@@ -1110,7 +970,7 @@ function results(text){
     terms.get(g.id).includes(t)));
   const card=byId.get('card-level');
   if(cardQuestion&&card&&!found.includes(card))found.push(card);
-  const parts=shortcut?[]:matchParts(text==='시온 더 다크불릿'?'시온':text);
+  const parts=matchParts(text==='시온 더 다크불릿'?'시온':text);
   const shown=new Set(parts.map(g=>g.parent));
   found.push(...parts);
   const featured=new Set();
@@ -1126,11 +986,11 @@ function results(text){
   found.sort((a,b)=>score(a)-score(b));
   const channels=official.filter(c=>q&&matchesWords(c.title+' '+c.icon,q));
   const features=homeMatches(q,tokens).filter(hit=>!hit.record||hit.record!==intent);
-  const total=features.length+found.length+channels.length+(profile?1:0)+(shortcut?1:0);
+  const total=features.length+found.length+channels.length+(profile?1:0);
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    shortcut+profile+features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
-    empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'))+(shortcut?deskDialog:'');
+    profile+features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
 function empty(title,msg,label,to='#all'){
   return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="${esc(to)}">${esc(label)}</a></div>`;
@@ -2366,7 +2226,7 @@ window.addEventListener('storage',e=>{
   }
 });
 query.addEventListener('focus',()=>{
-  if(!recordModule)loadRecords().then(()=>{if(query.value.trim()&&!$('#desk-panel')?.open)render(false);}).catch(()=>{});
+  if(!recordModule)loadRecords().then(()=>{if(query.value.trim())render(false);}).catch(()=>{});
 });
 query.addEventListener('input',()=>{
   queryHash=location.hash;
@@ -2377,7 +2237,7 @@ $('#search').addEventListener('submit',e=>{e.preventDefault();query.blur();rende
 function clearInput(){query.value='';render(false);query.focus();}
 $('#reset').addEventListener('click',clearInput);
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open||$('#agenda')?.open||$('#desk-panel')?.open)return;
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open||$('#agenda')?.open)return;
   if(e.target.closest?.('details.reading input'))return;
   if(e.key==='/'&&document.activeElement!==query){e.preventDefault();if(mobile?.matches)setMobileSearch(true);query.focus();query.select();}
   if(e.key==='Escape'&&mobile?.matches&&searchToggle.getAttribute('aria-expanded')==='true'){e.preventDefault();closeMobileSearch();return;}

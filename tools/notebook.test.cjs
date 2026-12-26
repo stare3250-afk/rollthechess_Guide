@@ -69,6 +69,9 @@ const mobileOrder=/ag-home[\s\S]*?class="starter"[\s\S]*?quick-links[\s\S]*?pin-
 assert.match(run('home()'),desktopOrder);
 const mobileHome=run('mobile.matches=true;home()');
 assert.match(mobileHome,mobileOrder);
+for(const html of [front,mobileHome]){
+  assert.doesNotMatch(html,/오늘 숙제|최근 7일|desk-tools|data-desk|desk-panel/);
+}
 assert.doesNotMatch(mobileHome,/guide-column|entry-copy|starter-arrow/);
 assert.match(mobileHome,/뉴비 필독[\s\S]*?pencil-arrow/);
 assert.equal((mobileHome.match(/class="pin /g)||[]).length,3);
@@ -563,20 +566,9 @@ async function feedback(){
   ui('stopTurn()');await last.done;
   assert.deepEqual(Array.from(ui('renders')),['#all/advanced']);
 }
-// Daily progress, Korean date boundaries, stale posts and apostle search.
+// Korean date boundaries, stale posts and apostle search.
 {
-  const data=new Map();
-  const local={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
-  const check=setup(local);
-  check('Date.now=()=>Date.parse("2026-12-25T19:00:00Z")');
-  assert.equal(check('dailyDay()'),'2026-12-26');
-  assert.equal(check('dailyDay(Date.parse("2026-12-25T18:59:59Z"))'),'2026-12-25');
-  check('checkDaily("meal",true);checkDaily("reward",true);checkDaily("meal",false);checkDaily("fake",true)');
-  assert.equal(check('daily.done.size'),1);
-  check('daily.done.clear();readDaily()');
-  assert.equal(check('daily.done.has("reward")'),true);
-  check('Date.now=()=>Date.parse("2026-12-26T19:00:00Z");syncDesk()');
-  assert.equal(check('daily.done.size'),0);
+  const check=setup(store);
   check('Date.now=()=>Date.parse("2026-12-26T00:00:00Z")');
   assert.equal(check('recentRevision("2026-12-19")'),'');
   assert.equal(check('recentRevision("2026-12-20")'),'2026-12-20');
@@ -612,16 +604,13 @@ async function feedback(){
   assert.match(check('results("신비 조합")'),/data-home-record="team"/);
   assert.match(check('results("비비(신성) 픽률")'),/data-home-record="rates"/);
   assert.doesNotMatch(check('results("크레페 픽업")'),/class="hero-guide"/);
-  for(const query of ['오늘 숙제','일퀘','체크 리스트','오늘 할 일']){
-    assert.match(check('results('+JSON.stringify(query)+')'),/data-desk="daily"[\s\S]+id="desk-panel"/);
+  for(const query of ['오늘 숙제','일퀘','최근 7일','수정 공략','신규 공략']){
+    assert.doesNotMatch(check('results('+JSON.stringify(query)+')'),/data-desk|desk-panel/);
   }
-  for(const [query,kind] of [['최근 7일','전체'],['수정 공략','수정'],['신규 공략','신규']]){
-    const html=check('results('+JSON.stringify(query)+')');
-    assert.ok(html.includes('data-desk="changes" data-filter="'+kind+'"'));
-    assert.equal((html.match(/id="desk-panel"/g)||[]).length,1);
-  }
-  const blocked=setup({getItem(){throw Error()},setItem(){throw Error()}});
-  assert.ok(blocked('checkDaily("reward",true);readDaily();localOnly&&daily.done.has("reward")'));
+  assert.match(check('results("일퀘")'),/data-guide="tasks"/);
+  check('Date.now=()=>Date.parse("2026-12-29T15:00:00Z");syncRevisions()');
+  assert.doesNotMatch(check('stamps(byId.get("elief"))'),/신규 · 12.23/);
+  assert.match(check('stamps(byId.get("tasks"))'),/수정 · 12.25/);
 }
 
 feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 새 탭 및 저장 차단 시 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))

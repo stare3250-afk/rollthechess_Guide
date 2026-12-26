@@ -88,7 +88,12 @@ assert.match(screen.innerHTML,/프론티어 · 니펠/);
 assert.match(screen.innerHTML,/대충돌 · 크르브르스/);
 assert.match(screen.innerHTML,/대충돌 2\.0 · 냥만 타워/);
 assert.match(screen.innerHTML,/대충돌 2\.0 · 흑화 영춘/);
-assert.doesNotMatch(screen.innerHTML,/흑뉴아 마그맛/);
+assert.match(screen.innerHTML,/프론티어 · 흑뉴아/);
+assert.match(screen.innerHTML,/프론티어 흑뉴아 마그맛 가이드/);
+assert.doesNotMatch(screen.innerHTML,/흑뉴아 마그맛 · 생존과 레이저 대응/);
+for(const no of [4044848,4041280,4043407,4041053,4042310]){
+  assert.equal(screen.innerHTML.split('data-guide="pve-'+no+'" data-original').length,2);
+}
 button('mode');assert.match(screen.child.src,/2347028$/);
 button('mode');assert.ok(click('pve-3933378',{inPhone:true}));
 assert.match(screen.child.src,/3933378$/);assert.match(screen.innerHTML,/data-guide="pve"/);

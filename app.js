@@ -824,7 +824,7 @@ function bossMatch(g,text){
 // Both the phone index and the notebook resolve the same saved IDs.
 const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mode,{
   name:{frontier:'프론티어',clash:'대충돌',clash2:'대충돌 2.0',abyss:'심해 대격돌'}[mode],
-  groups:groups.map(({id,name,art,ids})=>({id,name,art,rows:ids.map(key=>byId.has(key)&&(catalog.pveInfo[key]||byId.get(key))).filter(Boolean)}))
+  groups:groups.map(({id,name,art,period,ids})=>({id,name,art,period,rows:ids.map(key=>byId.has(key)&&(catalog.pveInfo[key]||byId.get(key))).filter(Boolean)}))
 }]));
 const pveCount=groups=>groups.reduce((count,group)=>count+group.rows.length,0);
 const bossKeys=new Map(Object.entries({
@@ -836,7 +836,7 @@ function bossRow(g){
   const date=year<'2026'?`<b class="year-tag" data-year="${year}">${year}년</b> ${g.date.slice(5)}`:g.date;
   const type=g.stat?'통계':g.memo?'일반':'';
   return `<div class="result boss-line">
-    <a ${guideLink(g)} data-original title="디시 원문 새 탭에서 열기">
+    <a ${guideLink(g)} data-original title="${g.basis?esc(g.basis)+' · ':''}디시 원문 새 탭에서 열기">
       <div><strong>${esc(g.title)}</strong>
         <span class="bydate"><span class="boss-source">디시 원문${svg('out')}</span>
           ${type?`<span class="note-label">${type}</span>`:''}<span>${esc(g.author)}</span>
@@ -848,15 +848,13 @@ function bossRow(g){
 }
 function pveResults(mode,section,text='',only=false){
   const {name,groups}=pveModes.get(mode), term=text.trim();
-  if(!term && mode==='frontier' && section==='r41'){
-    return '<div class="waiting"><p>공략 준비 중</p><a href="#all/pve/frontier">프론티어 공통 공략 '+svg('next')+'</a></div>';
-  }
   const shown=groups.filter(g=>term||!section||g.id===section).map(g=>({...g,rows:g.rows.filter(row=>(!only||(!row.memo&&!row.stat))&&(!term||bossMatch(row,term)))})).filter(g=>g.rows.length);
   const results=shown.map(group=>{
     const label=group.id==='common'?'프론티어 공통':group.name;
     const relevant=!term&&!!section;
+    const period=group.period?'<small class="pve-old">'+esc(group.period)+'</small>':'';
     const rows=group.rows.map(bossRow).join('');
-    return '<section class="pve-group"><h3'+(relevant?' class="sr"':'')+'>'+esc(label)+' <small>'+group.rows.length+'편</small></h3>'+rows+'</section>';
+    return '<section class="pve-group"><h3'+(relevant?' class="sr"':'')+'>'+esc(label)+' <small>'+group.rows.length+'편</small></h3>'+period+rows+'</section>';
   }).join('');
   return results||'<p class="pve-none">검색 결과 없음</p>';
 }
@@ -865,7 +863,7 @@ function refreshBoss(page){
   const {mode,section}=page.dataset, input=page.querySelector('.pve-find input'), only=page.querySelector('[data-only]').getAttribute('aria-pressed')==='true';
   page.querySelector('.pve-results').innerHTML=pveResults(mode,section,input.value,only);
   const term=input.value.trim();
-  page.querySelector('.boss-total').textContent=!term&&section==='r41'?'':page.querySelectorAll('.boss-line').length+'편';
+  page.querySelector('.boss-total').textContent=page.querySelectorAll('.boss-line').length+'편';
   page.querySelector('.boss-name').textContent=term?'검색 결과':page.dataset.label;
 }
 content.addEventListener('click',e=>{
@@ -909,9 +907,9 @@ function pvePage(key,part){
       ${bosses.map(g=>`<a href="#all/pve/${mode}/${g.id}"${active(section===g.id)}><span class="orb"><img src="./art/bosses/${g.art}.webp" alt="" width="84" height="84"></span><span>${esc(g.name)}</span><small>${g.rows.length||"준비 중"}</small></a>`).join('')}
     </nav>`:''}
     <div class="r-reading">
-    <div class="r-top"><h3><span class="boss-name">${esc(label)}</span><span class="boss-total">${section==="r41"?"":rows.filter(g=>!onlyBossGuides||(!g.memo&&!g.stat)).length+"편"}</span></h3>
-      ${section!=="r41"&&groups.some(g=>g.rows.some(row=>row.memo||row.stat))?`<button data-only aria-pressed="${onlyBossGuides}" title="일반 탭 후기와 순위 통계 제외"><span>✓</span>공략만</button>`:'<button data-only hidden aria-pressed="false"></button>'}
-      <button data-seek ${section==="r41"?"hidden":""} aria-expanded="false" aria-label="${name} 공략 검색">${svg('find')}${svg('cross')}</button>
+    <div class="r-top"><h3><span class="boss-name">${esc(label)}</span><span class="boss-total">${rows.filter(g=>!onlyBossGuides||(!g.memo&&!g.stat)).length+"편"}</span></h3>
+      ${groups.some(g=>g.rows.some(row=>row.memo||row.stat))?`<button data-only aria-pressed="${onlyBossGuides}" title="일반 탭 후기와 순위 통계 제외"><span>✓</span>공략만</button>`:'<button data-only hidden aria-pressed="false"></button>'}
+      <button data-seek aria-expanded="false" aria-label="${name} 공략 검색">${svg('find')}${svg('cross')}</button>
     </div>
     <label class="pve-find" hidden>${svg('find')}<input type="search" aria-label="${name} 전체 검색" placeholder="${name} 전체에서 보스명·조건 검색" maxlength="50" autocomplete="off"></label>
     <div class="pve-results" aria-live="polite">${pveResults(mode,section,'',onlyBossGuides)}</div>
@@ -926,6 +924,8 @@ function matchParts(text){
   const found=[];
   for(const [id,set] of collections){
     if(id==='pve'){
+      // A star selects a marked letter, even if a boss guide names that apostle.
+      if(text.includes('*'))continue;
       const specific=text.replace(/보스|pve|피브이이|심화|숙련자|뉴비|전투|공략/gi,' ');
       if(clean(specific).length>=2&&!['프티','프론티어','심해','심해대격돌','대충돌','차원대충돌'].includes(clean(specific)))
         found.push(...set.rows.filter(g=>bossMatch(g,specific)));

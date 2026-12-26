@@ -492,7 +492,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.cover .game-title img').waitFor();
   const boss=returned.locator('.expanded [data-cover=pve]');
   await returned.waitForFunction(()=>!document.documentElement.dataset.pageTurn);
-  assert.equal(await boss.locator('.cover-count').textContent(),'49개');
+  assert.equal(await boss.locator('.cover-count').textContent(),'54개');
   await boss.evaluate(a=>a.scrollIntoView({block:'center',behavior:'instant'}));
   const beforeBoss=await returned.evaluate(()=>scrollY);
   for(let visit=0;visit<2;visit++){

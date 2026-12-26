@@ -204,11 +204,14 @@ const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0
 assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니펠(죽음)']);
 assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);
 assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common']);
-assert.match(covers,/콘텐츠별 공략<span class="cover-count">5개/);
+assert.match(covers,/콘텐츠별 공략<span class="cover-count">7개/);
 const activities=run('all("","contents")');
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['garden','upgrade','adventure','farm','headquarters']);
+assert.deepEqual(linked(activities),['garden','upgrade','adventure','adventure-materials','farm','headquarters','lab-gold']);
+assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-materials']);
+assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
+assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
 for(const m of run('contentMenus')){
   const view=run('all("","contents",'+JSON.stringify(m.id)+')');
   assert.deepEqual(linked(view),Array.from(m.ids));
@@ -219,6 +222,7 @@ for(const view of ['beginner()','mobileStudy()']){
   const html=run(view);
   assert.equal((html.match(/href="#all\/contents\/garden"/g)||[]).length,1);
   assert.doesNotMatch(html,/data-guide="(garden|upgrade)"/);
+  assert.match(html,/href="#all\/contents\/adventure"[\s\S]*?adventure\.webp[^>]*><span class="number">12<\/span>/);
 }
 assert.deepEqual(linked(run('results("캬롯의 정원")')),['garden','upgrade']);
 assert.deepEqual(linked(run('all("","contents","bad-id")')),linked(activities));

@@ -739,8 +739,10 @@ function item(g,n=0,showAudience=false,includePanel=true){
 const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''}${esc(title)}</h2>${num===undefined?'':`<span>${num}개</span>`}</div>`;
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
 function contentShortcut(menu){
+  const first=menu.rows[0];
+  const number=first.no?`<span class="number">${String(first.no).padStart(2,'0')}</span>`:'';
   return `<div class="result content-shortcut"><a href="${contentPath(menu.id)}">
-    <span class="thumb">${illustration(menu.rows[0])}</span>
+    <span class="thumb">${illustration(first)}${number}</span>
     <div><strong>${esc(menu.name)}</strong><small>콘텐츠별 공략 · ${menu.rows.length}편</small></div>${svg('next')}
   </a></div>`;
 }

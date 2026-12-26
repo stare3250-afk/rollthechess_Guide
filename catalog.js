@@ -166,15 +166,18 @@ const catalog = {
     {"id":"pc-freeze","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 PC 클라이언트 화면 멈춤 해결 방법 프리징 렉 먹통 정지 오류 디시 피씨판 구글 플레이 게임즈 엔비디아 수직동기화 D3D11","title":"PC 클라 화면 멈춤 해결법","summary":"Google Play Games에서 NVIDIA Fast Sync를 쓴 사례","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3989589"},
     {"id":"pc-shortcut","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 PC에서 피시클라 피씨클라 컴퓨터 데스크톱 피씨판 구플런처 구플런쳐 구글 플레이 게임즈 Google Play Games 런처 런쳐 바탕화면 바로가기 바로실행 직접실행 단축 아이콘","title":"트릭컬 바로 실행하기","summary":"구글 플레이 게임즈 런처를 건너뛰는 바로가기 만들기","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3966462"},
     {"id":"pve","audience":"pve","imageX":47,"title":"보스 PvE 공략","topics":["battle"],"summary":"프론티어·차원 대충돌·대충돌 2.0·심해 대격돌","tags":"피브이이 조합 덱추천 차원 대충돌 프티 프론티어 시즌 기록 보스 PvE","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347028"},
-    {"id":"headquarters","audience":"contents","imageX":47,"title":"교단 본부 공략","topics":["base"],"summary":"연구·생산 재료표와 제작 수집품 목록","tags":"교단 본부 생산 연구 수집품 피규어 포스터 인형 베개 키링 교단 제작","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347025"}
+    {"id":"headquarters","audience":"contents","imageX":47,"title":"교단 본부 공략","topics":["base"],"summary":"연구·생산 재료표와 제작 수집품 목록","tags":"교단 본부 생산 연구 수집품 피규어 포스터 인형 베개 키링 교단 제작","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347025"},
+    {"id":"adventure-materials","audience":"contents","title":"모험회 재료별 파견 사도","topics":["base"],"summary":"플라스틱·납·기판·유리 등 한 재료를 집중해서 모을 때의 파견 예시","tags":"모험회 재료 파밍 사도 추천 빵주 엘레나 나이아 루포 코페 실비아 혼모노 철사 점토 연구","url":"https://gall.dcinside.com/rollthechess/4041975","checked":"2026-12-26"},
+    {"id":"lab-gold","audience":"contents","title":"생산 랩에서 남는 돌로 골드 상자 얻기","topics":["base","money"],"summary":"돌이 남을 때 톱니바퀴 20개로 반복 제작 업적 달성 · 목재 가공 판매는 손해","tags":"교단 본부 생산랩 제작 골드 수급 무한 업적 톱니 바퀴 잉여 재료 판매 골드상자 쌀먹","url":"https://gall.dcinside.com/rollthechess/4041193","checked":"2026-12-26"},
+    {"id":"xmas-packs-2026","audience":"common","title":"크리스마스 패키지 효율 비교","topics":["money"],"summary":"2026.12.31 10:59 판매 종료 · 왕사탕·보따리·깜짝상자 등 작성자 기준 비교","tags":"크리스마스 가성비 캐시 상점 패키지효율 과금 크레페 2주차 선물 로비","url":"https://gall.dcinside.com/rollthechess/4041748","checked":"2026-12-26"}
   ],
 
   "contentCover": {"id":"contents","label":"콘텐츠","name":"콘텐츠별 공략","picture":"field","cover":"pickups/fairy.jpg","caption":"정원 · 모험회 · 농장 · 본부"},
   "contentMenus": [
     {"id":"garden","name":"캬롯의 정원","ids":["garden","upgrade"]},
-    {"id":"adventure","name":"모험회","ids":["adventure"]},
+    {"id":"adventure","name":"모험회","ids":["adventure","adventure-materials"]},
     {"id":"farm","name":"평일농장","ids":["farm"]},
-    {"id":"headquarters","name":"교단 본부","ids":["headquarters"]}
+    {"id":"headquarters","name":"교단 본부","ids":["headquarters","lab-gold"]}
   ],
 
   "pveCover": {"id":"pve","label":"보스","name":"보스 PvE","picture":"shade-4","cover":"bosses/cover","caption":"프론티어 · 대충돌"},

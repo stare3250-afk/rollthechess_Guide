@@ -19,6 +19,7 @@ function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.u
 }
 function phoneRelated(g){
   if(g.id==='beginner')return studyIds.map(id=>byId.get(id));
+  if(g.id==='rank')return collections.get('level')?.rows.filter(row=>row.title.includes('랭크'))||[];
   if(collections.has(g.id))return [...collections.get(g.id).rows,...guides.filter(x=>x.parent===g.id)];
   if(g.part)return [byId.get(g.parent)];
   const related=guides.filter(x=>x.parent===g.id);
@@ -178,7 +179,7 @@ function startPhone(){
     animate(false,()=>{dialog.close();release();});
   }
   function links(rows){
-    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}${phoneStamps(g,true)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
+    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}${g.parent==='pve'?`<small class="boss-date">${esc(g.mode)} · ${esc(g.date)}</small>`:''}${phoneStamps(g,true)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
   }
   function homeScreen(){
     title.textContent='서마터펀';
@@ -199,7 +200,7 @@ function startPhone(){
     const rows=phoneRelated(g);
     const isVideo=g.url.startsWith('https://www.youtube.com/');
     return `<section class="phone-note">
-      ${picture}<h3>${esc(g.title)}</h3>${phoneStamps(g)}<p>${esc(g.summary)}</p>
+      ${picture}<h3>${esc(g.title)}</h3>${phoneStamps(g)}<p>${esc(g.id==='pve'?set.hint:g.summary)}</p>
       ${isVideo?`<a class="phone-video" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
       <h4>${set?set.label:g.id==='beginner'?'기존 목차':'함께 볼 공략'}</h4>
       ${set?`<input type="search" placeholder="${set.placeholder}" aria-label="${set.placeholder}" maxlength="50">`:''}
@@ -208,8 +209,8 @@ function startPhone(){
   }
   function showText(show){
     directory=show;
-    mode.textContent=show?'본문':'목차';
-    mode.setAttribute('aria-label',show?'본문 보기':'요약과 관련 목차 보기');
+    mode.textContent=show?(current.id==='pve'?'2025년 글':'본문'):'목차';
+    mode.setAttribute('aria-label',show?mode.textContent+' 보기':'요약과 관련 목차 보기');
     screen.querySelector('.phone-note').hidden=!show;
     if(!frame)return;
     const url=phoneFrame(current);
@@ -258,7 +259,7 @@ function startPhone(){
     }
     // The full directory already has separate expandable chapter lists.
     // Its title links open the article immediately, with 목차 still available.
-    showText(!url||(!direct&&(collections.has(g.id)||g.id==='beginner')));
+    showText(!url||g.id==='pve'||(!direct&&(collections.has(g.id)||g.id==='beginner')));
   }
   function open(g=null,direct=false,restore=false){
     if(closing)return;
@@ -318,7 +319,8 @@ function startPhone(){
   screen.addEventListener('input',e=>{
     if(!current||!collections.has(current.id)||!e.target.matches('input'))return;
     const term=clean(e.target.value);
-    const rows=phoneRelated(current).filter(g=>clean(g.short||g.title).includes(term)&&(!e.target.value.includes('*')||g.title.includes('*')));
+    const rows=phoneRelated(current).filter(g=>g.parent==='pve'?bossMatch(g,e.target.value):
+      clean(g.short||g.title).includes(term)&&(!e.target.value.includes('*')||g.title.includes('*')));
     screen.querySelector('.phone-related').innerHTML=links(rows)||'<p>검색어를 줄여 보세요.</p>';
   });
   window.addEventListener('storage',e=>{

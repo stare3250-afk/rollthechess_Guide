@@ -32,6 +32,7 @@ const study=Object.entries(sections).map(([key,title])=>({
 // Only guide entries belong to the category counts. A saved episode
 // or letter still has its own stable ID, history entry and destination.
 const collections=new Map([
+  ['pve',{label:'보스별 공략',unit:'편',rows:catalog.bosses,placeholder:'보스명·단계·조건 검색',hint:'시즌마다 보스와 요구 능력치가 달라요. 글 작성일과 덱 조건을 확인하세요.'}],
   ['level',{label:'성장 연재',unit:'편',rows:catalog.chapters,placeholder:'지역 또는 목표 검색',hint:'목표 설정부터 침략 40지까지 진행 순서대로 볼 수 있어요.'}],
   ['treasure',{label:'사도별 편지',unit:'건',rows:catalog.letters,placeholder:'사도 이름 검색',hint:'별표는 원문의 구분 표시예요. 시간이 적힌 영상은 해당 구간부터 열려요.'}]
 ]);
@@ -43,11 +44,12 @@ function letterSource(url){
 for(const [id,set] of collections){
   const parent=byId.get(id);
   if(!parent){for(const row of set.rows)suspended.add(row.id);collections.delete(id);continue;}
-  set.rows=set.rows.map(row=>{
+  set.rows=set.rows.filter(row=>!suspended.has(row.id)).map(row=>{
     const letter=id==='treasure';
     const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
       title:letter?row.title+' · 애장품 편지':row.title,
-      summary:letter?letterSource(row.url):'뉴비 성장 길라잡이',tags:letter?'사도별 편지':'성장 연재'};
+      summary:row.summary||(letter?letterSource(row.url):'뉴비 성장 길라잡이'),tags:row.tags||(letter?'사도별 편지':'성장 연재')};
+    if(id==='pve')child.summary=child.mode+' · '+child.date+' · '+row.summary;
     byId.set(row.id,child);
     return child;
   });
@@ -413,7 +415,7 @@ function collectionPanel(id){
   return `<details class="reading ${id==='level'?'shade-0':'shade-1'}" data-collection="${id}">
     <summary>${svg('list')}${set.label} <b>${set.rows.length}${set.unit}</b>${svg('next')}</summary>
     <div class="reading-body">
-      <p>${set.hint}</p>
+      <p>${set.hint}${id==='pve'?` <a ${ext(byId.get(id).url)}>2025년 모음글 ↗</a>`:''}</p>
       <label>${svg('find')}<input type="search" maxlength="50" aria-label="${set.placeholder}" placeholder="${set.placeholder}" autocomplete="off"><output aria-live="polite"></output></label>
       <div class="reading-list"></div>
     </div></details>`;
@@ -422,11 +424,14 @@ function filterReading(panel){
   const set=collections.get(panel.dataset.collection);
   const input=panel.querySelector('input');
   const term=clean(input.value);
-  const rows=set.rows.filter(g=>matchesTerm(clean(g.short),term)&&(!input.value.includes('*')||g.short.includes('*')));
+  const rows=set.rows.filter(g=>g.parent==='pve'?bossMatch(g,input.value):
+    matchesTerm(clean(g.short),term)&&(!input.value.includes('*')||g.short.includes('*')));
   panel.querySelector('output').textContent=rows.length+set.unit;
   const list=panel.querySelector('.reading-list');
   list.innerHTML=rows.map(g=>`<div class="reading-row">
-    <a ${guideLink(g)}><strong>${esc(g.short)}</strong><span class="reading-meta">${stamps(g,true)}${g.parent==='treasure'?`<small>${esc(g.summary)}</small>`:''}</span>${svg('out')}</a>
+    <a ${guideLink(g)}>
+      ${g.parent==='pve'?`<span class="boss-copy"><strong>${esc(g.short)}</strong><small>${esc(g.mode)} · ${esc(g.date)}</small></span>`:`<strong>${esc(g.short)}</strong>`}
+      <span class="reading-meta">${stamps(g,true)}${g.parent==='treasure'?`<small>${esc(g.summary)}</small>`:''}</span>${svg('out')}</a>
     ${saveButton(g)}</div>`).join('')||'<p>일치하는 항목이 없어요. 검색어를 줄여 보세요.</p>';
   list.scrollTop=0;
 }
@@ -445,7 +450,7 @@ content.addEventListener('input',e=>{
 });
 function supplement(g){
   if(!g.parent)return '';
-  const type=g.part?(g.parent==='level'?'연재':'편지'):g.topics.includes('pc')?'PC':g.topics.includes('tools')?'도구':'보충';
+  const type=g.part?({level:'연재',treasure:'편지',pve:'보스'})[g.parent]:g.topics.includes('pc')?'PC':g.topics.includes('tools')?'도구':'보충';
   return `<span class="extra-tag ${audiences.get(g.audience).picture}">${type}</span>`;
 }
 function item(g,n=0,showAudience=false,includePanel=true){
@@ -478,7 +483,7 @@ function mobileStudy(){
     const g=byId.get(id);
     const related=guides.filter(child=>child.parent===id);
     const links=related.map(child=>{
-      const title=({'food-web':'연회장',food:'구글 시트'})[child.id]||child.title;
+      const title=({'food-web':'연회장',food:'구글 시트','board-route':'만개 순서','board-crit':'치명 배분'})[child.id]||child.title;
       const source=sourceKind(child)?publisherInfo(child):null;
       const icon=source?`<span class="source-art" title="${esc(source.publisher)}">${source.art}</span>`:'';
       return `<span><a ${guideLink(child)}>${icon}${esc(title)}${stamps(child,true,false)}${svg('out')}</a>${saveButton(child)}</span>`;
@@ -505,11 +510,20 @@ const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],s
   g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
 const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
 for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(link));
-// Broad topic searches return the index. Only specific names/goals also
-// return individual letters or chapters, without duplicating the panel.
+function bossMatch(g,text){
+  const fields=[g.title,g.tags,g.summary,g.mode,g.date].join(' ');
+  return text.split(/\s+/).map(clean).filter(Boolean).every(t=>matchesWords(fields,t));
+}
+// Leave broad queries on the index. Search individual posts by boss or condition.
 function matchParts(text){
   const found=[];
   for(const [id,set] of collections){
+    if(id==='pve'){
+      const specific=text.replace(/보스|pve|피브이이|심화|숙련자|전투|공략/gi,' ');
+      if(clean(specific).length>=2&&!['프티','프론티어','심해','심해대격돌','대충돌','차원대충돌'].includes(clean(specific)))
+        found.push(...set.rows.filter(g=>bossMatch(g,specific)));
+      continue;
+    }
     const term=clean(text).replace(id==='treasure'?/사도별|사도|애장품|편지|영상|공통/g:/뉴비|성장|길라잡이|연재|공략/g,'');
     if(!term)continue;
     for(const g of set.rows){

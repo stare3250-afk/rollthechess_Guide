@@ -17,10 +17,12 @@ test('갱신일은 원문 제목·본문·그림이 달라진 한국 날짜만 �
 });
 test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번호 적용',()=>{
   const all=records(cat,[]);
-  const list=[...cat.guides,...cat.chapters,...cat.letters];
+  const list=[...cat.guides,...cat.chapters,...cat.letters,...cat.bosses];
   const dc=list.filter(g=>/https:\/\/(gall|m)\.dcinside\.com\//.test(g.url));
   assert.equal(all.size,dc.length);
   assert.equal(all.get('2628374'),'board');
+  assert.equal(all.get('4041280'),'pve-4041280');
+  assert.ok(!records({...cat,statuses:{pve:'stop'}},[]).has('4041280'));
   for(const held of cat.held||[])assert.ok(![...all.values()].includes(held.id));
   assert.equal(records(cat,['2628374']).size,all.size-1);
   assert.equal(records({...cat,guides:[...cat.guides,...cat.guides]},[]).size,all.size);

@@ -29,6 +29,9 @@ const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{.
   byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
 const mobile=ctx.window,stack=[{guideRelease:'known'}];
+const bosses=data.bosses.map(g=>({...g,parent:'pve',part:true}));
+for(const g of bosses)ctx.byId.set(g.id,g);
+ctx.collections.set('pve',{rows:bosses,label:'보스별 공략',hint:'2025년 모음글'});
 let pos=0;
 const nav={
   get state(){return stack[pos]},
@@ -63,6 +66,14 @@ assert.equal(screen.innerHTML.match(/data-guide="package"/g).length,1);
 assert.ok(screen.innerHTML.indexOf('공략을 폰에서 열기')<screen.innerHTML.indexOf('최근 본 공략'));
 assert.match(screen.innerHTML,/보드 색칠 가이드/);
 button('close');assert.ok(!dialog.open);
+assert.ok(click('pve',{directory:true}));
+assert.ok(screen.child.hidden);
+assert.match(screen.innerHTML,/보스별 공략/);
+assert.match(screen.innerHTML,/흑뉴아 마그맛/);
+button('mode');assert.match(screen.child.src,/2347028$/);
+button('mode');assert.ok(click('pve-4041280',{inPhone:true}));
+assert.match(screen.child.src,/4041280$/);assert.match(screen.innerHTML,/data-guide="pve"/);
+button('close');assert.ok(click('rank'));assert.match(screen.innerHTML,/12랭크/);button('close');
 assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(screen.child.hidden);
 button('mode');assert.match(screen.child.src,/2859655$/);
 button('close');assert.ok(click('food'));assert.match(screen.child.src,/\/preview\?gid=1717213993/);

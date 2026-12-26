@@ -35,7 +35,7 @@ for(const changes of [
   {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''},{imageX:50},{imageX:101}
 ])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
 for(const mutate of [
-  a=>a.guides.pop(), a=>a.official.pop(), a=>a.letters.pop(), a=>a.chapters.pop(), a=>a.guides[0].url='https://example.org/',
+  a=>a.guides.pop(), a=>a.official.pop(), a=>a.letters.pop(), a=>a.chapters.pop(), a=>a.bosses.pop(), a=>a.guides[0].url='https://example.org/',
   a=>a.guides[0].id='renamed',a=>a.guides[0].no=2,a=>delete a.guides[0].imageX
 ]){
   const a=parse(src);
@@ -51,6 +51,8 @@ for(const mutate of [
   a=>a.shortcuts[0][0]='missing',a=>a.letters[0].id=a.guides[0].id,
   a=>a.guides.find(g=>g.inline).inline=['리세 추천'],
   a=>a.guides.find(g=>g.inline).parent='macro',
+  a=>a.bosses[0].date='2026.02.30',a=>a.bosses[0].id='pve-2',
+  a=>a.bosses[0].url=a.guides[0].url,a=>a.bosses[0].tags='',
   a=>a.chapters[0].url=a.letters[0].url,a=>a.guides.find(g=>g.parent).parent='missing',
   a=>a.guides.reverse(),a=>a.guides[0].no=13,
   a=>a.suggestions[0]='missing',a=>a.suggestions[0]=a.suggestions[1],a=>a.indexGroups[0].caption=''
@@ -60,4 +62,11 @@ for(const mutate of [
   assert.throws(()=>validate(a));
 }
 assert.notEqual(linkKey('https://gall.dcinside.com/other/2569557'),linkKey(data.guides[0].url));
+const moved=structuredClone(data);
+moved.guides.find(g=>g.id==='pick').url='https://mediate1082.github.io/Trickal-Revive-Skill-Guide-Beta-0.8/';
+compare(moved,data);
+assert.throws(()=>compare(data,moved));
+assert.equal(linkKey('https://youtube.com/shorts/ttbfX7RK1TQ?si=q'),linkKey('https://www.youtube.com/watch?v=ttbfX7RK1TQ'));
+assert.equal(linkKey('https://youtu.be/6lXwCqBJGIg?t=487&si=x'),linkKey('https://www.youtube.com/watch?v=6lXwCqBJGIg&t=487s'));
+assert.notEqual(linkKey('https://youtu.be/6lXwCqBJGIg?t=487'),linkKey('https://youtu.be/6lXwCqBJGIg?t=488'));
 console.log('자료 추가, 링크 중복, 목차 연결, 누락, 번호 회귀 검사 통과');

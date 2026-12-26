@@ -11,9 +11,10 @@ const pic=/^[0-9a-f]{32}\.webp$/;
 const stamp=()=>new Date().toISOString().slice(0,10);
 function records(catalog,excluded){
   const posts=new Map();
-  for(const g of [...catalog.guides,...catalog.chapters,...catalog.letters]){
+  for(const g of [...catalog.guides,...catalog.chapters,...catalog.letters,...catalog.bosses]){
     if(catalog.statuses?.[g.id]==='stop'||catalog.statuses?.[g.parent]==='stop'||
       (g.id.startsWith('level-')&&catalog.statuses?.level==='stop')||
+      (g.id.startsWith('pve-')&&catalog.statuses?.pve==='stop')||
       (g.id.startsWith('letter-')&&catalog.statuses?.treasure==='stop'))continue;
     const no=linkKey(g.url).match(/^dc\/rollthechess\/(\d+)$/)?.[1];
     if(no&&!excluded.includes(no))posts.set(no,g.id);

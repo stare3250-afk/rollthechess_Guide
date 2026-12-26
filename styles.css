@@ -1008,6 +1008,11 @@ h1 a span::after{animation:underline .57s .14s cubic-bezier(.33,.64,.32,1) backw
 .reading-row a .reading-meta+.icon{margin-left:0}
 .reading-row .save{margin:0;width:40px;flex:none}
 .reading-row .save .icon{width:20px;height:20px}
+.reading-row .boss-copy{min-width:0;word-break:keep-all}
+.reading-body p a{display:inline;padding:0;color:var(--color);text-decoration:underline;white-space:nowrap}
+.reading-row .boss-copy small,.phone-row .boss-date{display:block;text-align:left;font:600 .82rem/1.4 var(--body);color:var(--pencil);margin:4px 0 0}
+.reading[data-collection="pve"] .reading-meta:has(time[hidden]){display:none}
+.reading[data-collection="pve"] .reading-row a>.icon:last-child{margin-left:auto}
 @media(max-width:760px){
   .extra-tag{width:clamp(53px,16vw,84px);margin:0;font-size:.86rem;min-height:29px}
   .supplement strong{font-size:1.04rem}.supplement small{font-size:.88rem}

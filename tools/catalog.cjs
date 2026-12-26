@@ -19,23 +19,31 @@ function linkKey(raw){
   requireThat(validText(raw) && raw===raw.trim(),'빈 링크 또는 주소 공백');
   const u=new URL(raw);
   requireThat(u.protocol==='https:'&&!u.username&&!u.password,'HTTPS 주소 확인 '+raw);
+  // The author moved the skill page. Keep /recommend.html a separate destination.
+  if(u.href==='https://mediate1082.github.io/Trickal-Revive-Skill-Guide-Beta-0.8/')return 'https://mediate1082.github.io/trickcal-guide';
   if(['gall.dcinside.com','m.dcinside.com'].includes(u.hostname)){
     const [,id,no]=u.pathname.match(/^\/(?:board\/)?([^/]+)\/(\d+)\/?$/)||[];
     const gallery=id||u.searchParams.get('id'), post=no||u.searchParams.get('no');
     requireThat(gallery&&/^\d+$/.test(post),'디시 게시글 주소 확인 '+raw);
     return 'dc/'+gallery+'/'+post;
   }
+  // A single letter video often covers several apostles at different timestamps.
+  if(['youtube.com','www.youtube.com','m.youtube.com','youtu.be'].includes(u.hostname)){
+    const id=u.hostname==='youtu.be'?u.pathname.slice(1):u.searchParams.get('v')||u.pathname.match(/^\/(?:shorts|v|embed)\/([\w-]+)/)?.[1];
+    const t=u.searchParams.get('t')||u.searchParams.get('start')||'0';
+    if(id&&/^\d+s?$/.test(t))return 'youtube/'+id+'/'+parseInt(t,10);
+  }
   for(const k of [...u.searchParams.keys()]) if(/^utm_|^fbclid$/.test(k))u.searchParams.delete(k);
   u.searchParams.sort();
   return u.origin+u.pathname.replace(/\/$/,'')+u.search+u.hash;
 }
 function validate(data){
-  const {guides,official,indexGroups,sections,topics,chapters,letters,held=[]}=data;
+  const {guides,official,indexGroups,sections,topics,chapters,letters,bosses,held=[]}=data;
   requireThat(Array.isArray(held),'검토 대기 목록 형식 확인');
   const entries=[...guides,...held];
   for(const g of held)requireThat(g.parent&&!g.section&&validText(g.reviewNote),'보류 글의 원글과 검토 기준 확인 '+g.id);
   for(const g of guides)requireThat(!('reviewNote' in g),'검토가 끝나지 않은 글 '+g.id);
-  requireThat([chapters,letters].every(v=>Array.isArray(v)&&v.length),'성장 연재 또는 편지 목록 누락');
+  requireThat([chapters,letters,bosses].every(v=>Array.isArray(v)&&v.length),'성장 연재, 편지 또는 보스 공략 누락');
   const ids=new Set(), links=new Map();
   const audiences=new Set(indexGroups.map(group=>group.id));
   requireThat(indexGroups.length===3&&['newbie','advanced','common'].every(k=>audiences.has(k)),'대상별 목차 ID 확인');
@@ -43,7 +51,7 @@ function validate(data){
   const images=new Map();
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
     requireThat(slug(k)&&validText(v),'분류 확인 '+k);
-  for(const row of [...entries,...official,...chapters,...letters]){
+  for(const row of [...entries,...official,...chapters,...letters,...bosses]){
     requireThat(validText(row.title),'제목 누락');
     const k=linkKey(row.url);
     requireThat(!links.has(k),'주소 중복 '+links.get(k)+' / '+row.title);
@@ -84,10 +92,17 @@ function validate(data){
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);
   }
-  for(const [parent,rows] of [['level',chapters],['treasure',letters]]){
+  for(const [parent,rows] of [['level',chapters],['treasure',letters],['pve',bosses]]){
     requireThat(ids.has(parent),'모음글 누락 '+parent);
     for(const r of rows){
-      requireThat(slug(r.id)&&!ids.has(r.id),'연재 또는 편지 ID 확인 '+r.id);
+      requireThat(slug(r.id)&&!ids.has(r.id),'목차 ID 확인 '+r.id);
+      if(parent==='pve'){
+        const date=r.date?.replaceAll('.','-');
+        requireThat(linkKey(r.url)==='dc/rollthechess/'+r.id.slice(4)&&r.id.startsWith('pve-'),'보스 글 번호 확인 '+r.id);
+        requireThat([r.mode,r.summary,r.tags].every(validText),'보스 분류·요약·검색어 확인 '+r.id);
+        requireThat(/^\d{4}\.\d{2}\.\d{2}$/.test(r.date)&&Number.isFinite(Date.parse(date))&&
+          new Date(date).toISOString().slice(0,10)===date,'보스 글 작성일 확인 '+r.id);
+      }
       ids.add(r.id);
     }
   }
@@ -120,12 +135,14 @@ function validate(data){
 }
 function compare(old,data){
   const rows=(source,key)=>key==='guides'?[...source.guides,...(source.held||[])]:source[key]||[];
-  for(const [list,key] of [['guides','id'],['official','icon'],['chapters','id'],['letters','id']]){
+  for(const [list,key] of [['guides','id'],['official','icon'],['chapters','id'],['letters','id'],['bosses','id']]){
     const next=new Map(rows(data,list).map(g=>[g[key],g]));
     for(const g of rows(old,list)){
       const row=next.get(g[key]);
       requireThat(row,'기존 항목 누락 '+g[key]);
-      requireThat(row.url===g.url,'기존 주소 변경 '+g[key]);
+      const moved=g.id==='pick'&&g.url==='https://mediate1082.github.io/Trickal-Revive-Skill-Guide-Beta-0.8/'&&
+        row.url==='https://mediate1082.github.io/trickcal-guide/';
+      requireThat(row.url===g.url||moved,'기존 주소 변경 '+g[key]);
       requireThat(row.no===g.no,'기존 번호 변경 '+g[key]);
       if(g.imageX!=null)requireThat(row.imageX!=null,'기존 이미지 누락 '+g.id);
       if(g.section)requireThat(row.section===g.section,'입문 분류 변경 '+g[key]);
@@ -158,11 +175,11 @@ function main([cmd='check',arg]){
     requireThat(/^[a-zA-Z0-9][a-zA-Z0-9_.~^/-]*$/.test(arg),'기준 커밋 확인');
     const prev=execFileSync('git',['show',arg+':catalog.js'],{cwd:root,encoding:'utf8'});
     compare(parse(prev),data);
-    console.log('기준본 대비 누락·주소·번호 변경 없음');
+    console.log('기준본 대비 누락·미확인 주소 변경·번호 변경 없음');
   }
   const cards=data.guides.filter(g=>!g.inline);
   console.log('공략 '+cards.length+'개 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
-  console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건');
+  console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건 / 보스 PvE '+data.bosses.length+'편');
   console.log(data.indexGroups.map(a=>a.label+' '+cards.filter(g=>g.audience===a.id).length).join(' | '));
   console.log(Object.entries(data.topics).map(([k,v])=>v+' '+cards.filter(g=>g.topics.includes(k)).length).join(' | '));
   if(cmd==='check'||cmd==='add')return;

@@ -1108,21 +1108,22 @@ window.addEventListener('pointermove',e=>{
 for(const type of ['pointerup','pointercancel'])window.addEventListener(type,releaseTouch,{passive:true});
 for(const type of ['blur','pagehide','resize'])window.addEventListener(type,clearTouch);
 
-function tapRing(el,x,y,large){
+// One clipped strip. Each click restarts at frame zero without a timer or a canvas.
+function tapSpark(host,x,y){
   tapEffect?.remove();
   const fx=document.createElement('span');
-  fx.className=large?'tap-ring stars':'tap-ring';
+  fx.className='tap-spark';
   fx.setAttribute('aria-hidden','true');
   fx.style.left=x+'px';
   fx.style.top=y+'px';
-  fx.style.color=getComputedStyle(el).getPropertyValue('--color').trim()||'#d75140';
-  if(large)fx.innerHTML=svg('star').repeat(4);
-  document.body.append(fx);
+  const strip=document.createElement('span');
+  fx.append(strip);
+  host.append(fx);
   tapEffect=fx;
   const end=()=>{fx.remove();if(tapEffect===fx)tapEffect=null;};
-  const fade=fx.animate([{opacity:1},{opacity:1,offset:.46},{opacity:0}],
-    {duration:large?425:265});
-  fade.onfinish=fade.oncancel=end;
+  const motion=strip.animate([{transform:'translateY(0)'},{transform:'translateY(-100%)'}],
+    {duration:424,easing:'steps(24, end)',fill:'forwards'});
+  motion.onfinish=motion.oncancel=end;
 }
 // Keep the short clips in memory, but never reuse an ended player. Preparing
 // one detached video on the directory avoids buffering during the punches.
@@ -1294,13 +1295,17 @@ reducedMotion?.addEventListener?.('change',()=>{
 
 function respondToClick(e){
   if(!canMove()||!unmodified(e)||e.button>0)return;
+  // Wait for a completed click so scrolling, dragging the phone and cancelled taps stay quiet.
   const el=e.target.closest(touchTargets);
-  if(!el)return;
-  const large=el.matches('.expanded .cover-choice');
-  const rect=el.getBoundingClientRect();
+  const large=el?.matches('.expanded .cover-choice');
+  if(!el&&!e.detail)return;
+  const rect=el?.getBoundingClientRect();
   const x=e.detail?e.clientX:rect.left+rect.width*(large ? .87 : .5);
   const y=e.detail?e.clientY:rect.top+rect.height*(large ? .82 : .5);
-  tapRing(el,x,y,large);
+  if(!reducedMotion?.matches&&!e.target.closest('input,textarea,select,[contenteditable],.phone-resize,video,.study-curtain,.boss-hit')){
+    tapSpark(e.target.closest('dialog[open]')||document.body,x,y);
+  }
+  if(!el)return;
   if(!large){
     if(el.matches('.starter,.pin a,.result a,.channels a,.recent-item'))
       pulse(el,[{scale:'.975'},{scale:'1.012',offset:.58},{scale:'1'}],240);

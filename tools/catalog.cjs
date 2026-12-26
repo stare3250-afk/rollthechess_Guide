@@ -122,6 +122,12 @@ function validate(data){
   }
   for(const size of ['phone','wide'])requireThat(fs.existsSync(path.join(root,'art','bosses','clasp-'+size+'.mp4')),'진입 컷신 누락 '+size);
   const modes={frontier:['프론티어'],clash:['차원 대충돌'],clash2:['차원 대충돌 2.0'],abyss:['심해 대격돌']};
+  for(const [id,entry] of Object.entries(data.studyUpdates||{})){
+    const base=guides.find(g=>g.id===id),lead=guides.find(g=>g.id===entry.lead);
+    requireThat(base?.no&&lead&&validText(entry.source)&&(!entry.label||validText(entry.label)),'입문 공략 교체 확인 '+id);
+    const sources=[id,entry.lead,...entry.refs||[]];
+    requireThat(sources.every(key=>ids.has(key))&&new Set(sources).size===sources.length,'입문 참고 글 확인 '+id);
+  }
   const activityIds=new Set(),activityKeys=new Set();
   requireThat(Array.isArray(data.contentMenus)&&data.contentMenus.length,'콘텐츠 목차 확인');
   for(const menu of data.contentMenus){

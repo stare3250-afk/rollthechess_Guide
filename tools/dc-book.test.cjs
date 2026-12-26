@@ -74,3 +74,23 @@ test('긴 그림을 나눠 처리한 뒤 순서와 프레임 간격 유지',asyn
   assert.equal(meta.pageHeight,out.h);
   assert.deepEqual(meta.delay,delay);
 });
+
+test('같은 첨부의 동영상 표시만 바뀌면 수정일을 유지한다',()=>{
+  const now=Date.parse('2026-12-26T00:00:00Z');
+  const old={title:'예시',blocks:[{original:true},{file:'a.webp',href:'https://example.org/1'}]};
+  const video={...old,blocks:[{original:true,movie:true},old.blocks[1]]};
+  assert.equal(revisionDay(old,video,now),undefined);
+  assert.equal(revisionDay({...video,revised:'2026-12-23'},old,now),'2026-12-23');
+  for(const blocks of [[old.blocks[1]],[...video.blocks,{original:true}],
+    [video.blocks[0],{...old.blocks[1],href:'https://example.org/2'}]]){
+    assert.equal(revisionDay(old,{...video,blocks},now),'2026-12-26');
+  }
+});
+test('정정 대상과 글 번호가 같아도 실제로 내용이 바뀌었으면 보존한다',()=>{
+  const {migrateVideoLabels}=require('./dc-book.cjs');
+  const post={no:'3877371',title:'추가 내용',blocks:[{original:true,movie:true}],revised:'2026-12-26'};
+  const book={version:1,posts:{3877371:post}};
+  migrateVideoLabels(book);migrateVideoLabels(book);
+  assert.equal(post.revised,'2026-12-26');
+  assert.equal(book.revisionPolicy,2);
+});

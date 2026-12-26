@@ -157,6 +157,10 @@ content.addEventListener('auxclick',recordVisit);
 const guideLink=(g,inPhone=false)=>`data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.url)}`;
 // Show the publisher, including the account for independently run GitHub Pages.
 const publishers={
+  'epidgames.oqupie.com':['에피드 고객센터','globe'],
+  'game.naver.com':['네이버 게임 라운지','globe'],
+  'www.ggemguide.com':['GG게임','globe'],
+  'trickcal.kr':['TRICKCAL.KR','globe'],
   'mediate1082.github.io':['mediate1082','recommend.webp'],
   'lsbim.github.io':['트릭컬 연회장','food.webp'],
   'ember5521.github.io':['ember5521','story-map.png'],
@@ -284,6 +288,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDesk()
 syncDesk();
 
 
+const deskDialog=`<dialog id="desk-panel" aria-labelledby="desk-title"></dialog>`;
 function deskTools(){
   readDaily();
   return `<div class="desk-tools">
@@ -304,7 +309,7 @@ function drawChanges(){
     return `<a data-kind-name="${entry.label}" ${guideLink(g)}><time datetime="${entry.date}">${entry.date.slice(5).replace('-','.')}</time><em>${entry.label}</em><span>${esc(g.title)}${marks[statusOf(g)]?' · '+marks[statusOf(g)]:''}</span>${svg('out')}</a>`;
   }).join('')||`<p>${indexLoaded?'최근 7일간 해당하는 공략이 없어요.':'공략을 불러오는 중이에요.'}</p>`;
 }
-function openDesk(type){
+function openDesk(type,kind='전체'){
   const panel=$('#desk-panel');
   panel.dataset.panel=type;
   const heading=type==='daily'?'오늘 숙제 <b data-daily-count></b>':'최근 7일 공략';
@@ -316,7 +321,7 @@ function openDesk(type){
     return;
   }
   panel.innerHTML=header+`<p>원문 작성일과 본문 수정 확인일 기준</p>
-    <div class="change-tabs">${['전체','신규','수정'].map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k==='전체'}">${k}</button>`).join('')}</div>
+    <div class="change-tabs">${['전체','신규','수정'].map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k===kind}">${k}</button>`).join('')}</div>
     <div id="desk-list"></div><p id="index-error" hidden>날짜 정보를 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>`;
   drawChanges();
   panel.showModal();
@@ -334,7 +339,7 @@ content.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{
   const trigger=e.target.closest('[data-desk]');
-  if(trigger){openDesk(trigger.dataset.desk);return;}
+  if(trigger){openDesk(trigger.dataset.desk,trigger.dataset.filter);return;}
   const panel=e.target.closest('#desk-panel');
   if(!panel)return;
   const filter=e.target.closest('[data-kind]');
@@ -591,7 +596,7 @@ function home(selection){
   return `<div class="toc">
     ${sections.join('\n    ')}
     <div class="recent-slot">${recentList()}</div>
-  </div><dialog id="desk-panel" aria-labelledby="desk-title"></dialog>`;
+  </div>${deskDialog}`;
 }
 function markLabel(g){
   return esc(markText(g));
@@ -739,9 +744,35 @@ function contentShortcut(menu){
     <div><strong>${esc(menu.name)}</strong><small>콘텐츠별 공략 · ${menu.rows.length}편</small></div>${svg('next')}
   </a></div>`;
 }
+// Numbering and art belong to the lesson. Each source keeps its own URL,
+// bookmark and reading history, including the previous edition.
+function updatedLesson(g,compact){
+  const entry=catalog.studyUpdates?.[g.id];
+  const lead=entry&&byId.get(entry.lead);
+  if(!lead)return '';
+  const refs=(entry.refs||[]).map(id=>byId.get(id)).filter(Boolean);
+  const label=refs.length?(entry.label||refs[0].title)+' · 이전 글':'이전 글 보기';
+  const related=guides.filter(child=>child.parent===g.id&&child!==lead);
+  const refRow=row=>`<div class="lesson-ref">
+    <a ${guideLink(row)}><span>${row===g?'<small>이전 글 · '+esc(row.basis||'')+'</small>':''}${esc(row.title)}</span>${svg('out')}</a>
+    ${saveButton(row)}</div>`;
+  return `<div class="lesson ${compact?'study-tile with-tools':'guide-bundle'}">
+    <div class="result"><a ${guideLink(lead)}>
+      <span class="thumb">${supplementPicture(lead)||illustration(g)}<span class="number">${String(g.no).padStart(2,'0')}</span></span>
+      <div><strong>${esc(lead.title)}</strong><small>${esc(lead.summary)}</small>
+        <span class="lesson-source">${esc(entry.source)}</span>${stamps(lead,true,false)}</div>${svg('out')}
+    </a>${saveButton(lead)}</div>
+    ${guideNotes(g,related)}
+    <details class="lesson-refs"><summary>${esc(label)}${svg('next')}</summary>
+      ${refs.map(refRow).join('')}${refRow(g)}
+    </details>
+  </div>`;
+}
 function mobileStudy(){
   const tile=id=>{
     const g=byId.get(id);
+    const lesson=updatedLesson(g,true);
+    if(lesson)return lesson;
     const menu=contentByGuide.get(id);
     if(menu?.rows.length>1)return `<div class="study-tile">${contentShortcut(menu)}</div>`;
     const related=guides.filter(child=>child.parent===id);
@@ -771,7 +802,7 @@ function beginner(){
       const rows=s.ids.map(id=>{
         const menu=contentByGuide.get(id);
         if(menu?.rows.length>1)return contentShortcut(menu);
-        return guideRows([byId.get(id),...guides.filter(g=>g.parent===id)],true,true);
+        return updatedLesson(byId.get(id),false)||guideRows([byId.get(id),...guides.filter(g=>g.parent===id)],true,true);
       }).join('');
       return `<div id="part-${i}" tabindex="-1">${group(s.title,rows,i)}</div>`;
     }).join('')+
@@ -967,15 +998,39 @@ for(const [name,slug,race,type,line,role,favorite,likes,dislikes,aliases,reroll]
   for(const alias of aliases)if(!heroIndex.has(clean(alias)))heroIndex.set(clean(alias),hero);
   heroIndex.set(clean(name),hero);
 }
+// Strip particles only after identifying a full, known name. Names with
+// variants take precedence and unrelated search terms stay untouched.
+const intents={
+  food:/^(?:음식(?:취향표?|추천|뭐야)?|최애(?:음식|요리|선물|메뉴|가뭐야)?|호감도(?:음식|선물|작)?|선호(?:도|음식)|취향|연회장|요리|간식|선물(?:추천)?|밥|좋아하는(?:음식|요리|거|선물|것|메뉴)|(?:뭐|뭘)(?:먹어|먹지|먹음|먹이면돼|줘야돼|줘야해|좋아해|좋아함|좋아하지|줘|줄까))$/,
+  dislike:/^(?:싫어하는(?:음식|요리|거|것|선물)|기피음식|비선호(?:음식)?|싫어함|뭐싫어해|뭘싫어해)$/,
+  skill:/^(?:스킬(?:정보|효과|표|어사이드)?|어사이드(?:스킬)?|스작|패시브|저학년(?:스킬)?|고학년(?:스킬)?)$/,
+  story:/^(?:스토리(?:맵|순서)?|이야기|에피소드)$/,
+  recommend:/^(?:추천(?:표)?|리세(?:마라)?(?:추천)?)$/,
+  team:/^(?:조합|추천조합|추천덱|덱추천|덱|편성)$/,
+  rates:/^(?:픽률|사용률)$/,
+  profile:/^(?:공략|정보|성격|종족|포지션)$/
+};
+const heroNames=[...heroIndex.keys()].filter(Boolean).sort((a,b)=>b.length-a.length);
 function findHero(q){
-  const key=q.replace(/^사도/,'').replace(/음식취향표?|음식추천|좋아하는음식|싫어하는음식|음식|선호도|취향|연회장|요리|선물|스킬|어사이드|추천|리세|스토리맵?|공략|정보|성격|종족|조합|픽률/g,'');
-  return heroIndex.get(q)||heroIndex.get(key);
+  if(heroIndex.has(q))return {hero:heroIndex.get(q)};
+  const key=q.replace(/^사도/,'');
+  if(heroIndex.has(key))return {hero:heroIndex.get(key)};
+  for(const name of heroNames){
+    const prefix=key.startsWith(name);
+    if(!prefix&&!key.endsWith(name))continue;
+    const rest=prefix?key.slice(name.length).replace(/^(?:에게|한테|의|가|이(?!야기)|은|는|를|을)/,''):key.slice(0,-name.length);
+    const topic=rest.replace(/^(?:제일|가장)/,'')
+      .replace(/(?:좀)?(?:알려줘|알려주세요|알려주라|이뭐야|가뭐야|좀|요)$/,'');
+    const intent=Object.keys(intents).find(id=>intents[id].test(topic));
+    if(intent)return {hero:heroIndex.get(name),intent,topic};
+  }
+  return {};
 }
-function heroOptions(list){
+function heroOptions(list,topic=''){
   if(!list.length)return '';
-  return `<div class="hero-options">${list.map(h=>`<button type="button" data-hero-name="${esc(h.name)}">${esc(h.name)}${svg('next')}</button>`).join('')}</div>`;
+  return `<div class="hero-options">${list.map(h=>`<button type="button" data-hero-name="${esc(h.name)}" data-hero-topic="${esc(topic)}">${esc(h.name)}${svg('next')}</button>`).join('')}</div>`;
 }
-function heroResult(hero,q){
+function heroResult(hero,q,intent,topic){
   if(!hero){
     if(q.length<2)return '';
     return heroOptions(heroList.filter(h=>initialQuery(q)?initials(clean(h.name)).startsWith(q):clean(h.name).startsWith(q)).slice(0,6));
@@ -983,33 +1038,68 @@ function heroResult(hero,q){
   const {name,slug,race,type,line,role,favorite,likes,dislikes,reroll}=hero;
   const pick=byId.get('pick'),recommend=byId.get('recommend'),story=byId.get('story-map'),food=byId.get('food-web');
   const skill=pick&&/^[a-z0-9-]+$/.test(slug)?pick.url+'apostle/'+slug+'.html':pick?.url;
-  const link=(url,label)=>url?`<a ${ext(url)}>${label}${svg('out')}</a>`:'';
+  const link=(url,label)=>url?`<a ${ext(url)}>${esc(label)}${svg('out')}</a>`:'';
   const others=heroList.filter(h=>h!==hero&&h.base===hero.base);
+  const actions={
+    skill:link(skill,'스킬·어사이드'),
+    recommend:link(recommend&&recommend.url+(reroll?'#'+reroll:''),'리세 추천표'),
+    story:link(story?.url,'스토리맵')
+  };
+  const showFood=!intent||intent==='food'||intent==='dislike';
+  const tastes=[['최애',favorite],['좋아함',likes],['싫어함',dislikes]];
+  if(intent==='dislike')tastes.unshift(tastes.pop());
+  const table=`<dl>${tastes.map(([title,items])=>`<div><dt>${title}</dt><dd>${esc(items)}</dd></div>`).join('')}</dl>`;
+  const sources=`<small>자료 ${link(food?.url,'연회장 음식 검색')} ${link(pick?.url,'트릭컬 사도 가이드')}</small>`;
+  let primary=actions[intent]||'';
+  if(intent==='team'||intent==='rates'){
+    const season=recordModule?.snapshot();
+    const rate=season?.top.find(p=>p.name===name);
+    const lineIndex=season?.rows.findIndex(row=>row.includes(name));
+    const detail=intent==='team'?(lineIndex>=0?'인기 조합 · '+['전열','중열','후열'][lineIndex]:'인기 조합에 없음'):
+      rate?'픽률 '+rate.rate+'%':'픽률 TOP 3에 없음';
+    const title=intent==='team'?'인기 조합':'픽률 TOP 3';
+    primary=`<button type="button" data-home-record="${intent}">${season?esc(season.title)+' · '+detail:title+' 보기'}${svg('next')}</button>`;
+  }
   return `<section class="hero-guide" aria-labelledby="hero-title">
     <div class="hero-name"><h3 id="hero-title" tabindex="-1">${esc(name)}</h3><span>${[race,type,line,role].map(esc).join(' · ')}</span></div>
-    ${heroOptions(others)}
-    <dl>${[['최애',favorite],['좋아함',likes],['싫어함',dislikes]].map(([title,items])=>`<div><dt>${title}</dt><dd>${esc(items)}</dd></div>`).join('')}</dl>
-    <div class="hero-links">
-      ${link(skill,'스킬·어사이드')}
-      ${link(recommend&&recommend.url+(reroll?'#'+reroll:''),'리세 추천표')}
-      ${link(story?.url,'스토리맵')}
-    </div>
-    <small>자료 ${link(food?.url,'연회장 음식 검색')} ${link(pick?.url,'트릭컬 사도 가이드')}</small>
+    ${primary?`<div class="hero-focus">${primary}</div>`:''}
+    ${showFood?table:''}
+    ${heroOptions(others,topic)}
+    <div class="hero-links">${Object.entries(actions).filter(([id])=>id!==intent).map(([,html])=>html).join('')}</div>
+    ${showFood?sources:`<details class="hero-food"><summary>음식 취향 보기</summary>${table}${sources}</details>`}
   </section>`;
 }
 content.addEventListener('click',e=>{
   const choice=e.target.closest('[data-hero-name]');
   if(!choice)return;
-  query.value=choice.dataset.heroName;
+  query.value=[choice.dataset.heroName,choice.dataset.heroTopic].filter(Boolean).join(' ');
   queryHash=location.hash;
   render(false,true);
   content.querySelector('#hero-title')?.focus({preventScroll:true});
 });
 
+// Exact task phrases avoid turning every mention of a shop or update
+// into a shortcut. Reuse the same dialog, live counts and saved state.
+function deskMatch(q){
+  const dailyQuery=/^(?:오늘|일일|매일)?(?:할일|숙제|숙제체크|숙제목록|체크리스트|일퀘|일일퀘스트|일일루틴|루틴|데일리|데일리숙제)$/;
+  const changesQuery=/^(?:(?:최근7일|최근일주일|이번주|최근|신규|수정|최신|갱신)(?:공략|글|목록|업데이트)?|새글|새공략|새로운공략|공략업데이트)$/;
+  const dailyHit=dailyQuery.test(q);
+  if(!dailyHit&&!changesQuery.test(q))return '';
+  const filter=q.startsWith('수정')?'수정':/^(신규|새)/.test(q)?'신규':'전체';
+  const title=dailyHit?'오늘 숙제':'최근 7일 공략';
+  const hint=dailyHit?'체크리스트 열기':filter==='전체'?'신규·수정 내역 보기':filter+' 글만 보기';
+  const count=dailyHit?`<b data-daily-count>${daily.done.size}/${chores.size}</b>`:
+    filter==='전체'?`<b data-changes-count>${indexLoaded?latestEntries().length:''}</b>`:'';
+  return `<button type="button" class="feature-row feature-battle" data-desk="${dailyHit?'daily':'changes'}" data-filter="${filter}" aria-haspopup="dialog" aria-controls="desk-panel">
+    <span class="feature-icon" aria-hidden="true">${svg(dailyHit?'note':'clock')}</span>
+    <span class="feature-copy"><strong>${title}</strong><span>${count}${hint}</span></span>${svg('next')}
+  </button>`;
+}
 function results(text){
-  const raw=clean(text),hero=text.includes('*')?null:findHero(raw);
-  const profile=heroResult(hero,raw);
-  if(hero)text=hero.name;
+  const raw=clean(text),{hero,intent,topic}=text.includes('*')?{}:findHero(raw);
+  const profile=heroResult(hero,raw,intent,topic);
+  const shortcut=deskMatch(raw);
+  if(hero&&!intent)text=hero.name;
   const q=clean(text);
   const cardQuestion=q==='카강'||/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
@@ -1018,21 +1108,27 @@ function results(text){
     terms.get(g.id).includes(t)));
   const card=byId.get('card-level');
   if(cardQuestion&&card&&!found.includes(card))found.push(card);
-  const parts=matchParts(text==='시온 더 다크불릿'?'시온':text);
+  const parts=shortcut?[]:matchParts(text==='시온 더 다크불릿'?'시온':text);
   const shown=new Set(parts.map(g=>g.parent));
   found.push(...parts);
+  const featured=new Set();
+  for(const [id,entry] of Object.entries(catalog.studyUpdates||{})){
+    const lead=byId.get(entry.lead);
+    if(lead&&found.includes(lead)&&found.some(g=>g.id===id))featured.add(lead);
+  }
   const score=g=>{
+    if(featured.has(g))return -1;
     const title=initialQuery(q)?initials(clean(g.title)):clean(g.title);
     return cardQuestion&&g===card?-1:title===q?0:title.startsWith(q)?1:title.includes(q)?2:matchesTerm(clean(g.tags),q)?3:4;
   };
   found.sort((a,b)=>score(a)-score(b));
   const channels=official.filter(c=>q&&matchesWords(c.title+' '+c.icon,q));
-  const features=homeMatches(q,tokens);
-  const total=features.length+found.length+channels.length+(profile?1:0);
+  const features=homeMatches(q,tokens).filter(hit=>!hit.record||hit.record!==intent);
+  const total=features.length+found.length+channels.length+(profile?1:0)+(shortcut?1:0);
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    profile+features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
-    empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
+    shortcut+profile+features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'))+(shortcut?deskDialog:'');
 }
 function empty(title,msg,label,to='#all'){
   return `<div class="empty">${svg(label==='공략 둘러보기'?'mark':'find')}<h3>${title}</h3><p>${msg}</p><a href="${esc(to)}">${esc(label)}</a></div>`;
@@ -1128,7 +1224,10 @@ function all(topic,audience='',mode='',boss=''){
     `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
-    [...new Set(list.map(sourceKind))].map((kind,i)=>group(kind,list.filter(g=>sourceKind(g)===kind).map(g=>item(g,0,!audience)).join(''),i)).join(''):
+    [...new Set(guides.map(sourceKind).filter(Boolean))].flatMap((kind,i)=>{
+      const rows=list.filter(g=>sourceKind(g)===kind);
+      return rows.length?[group(kind,rows.map(g=>item(g,0,!audience)).join(''),i)]:[];
+    }).join(''):
     list.length?guideRows(list,!audience):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
   const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 운영하는 자료예요. 이용 전에 해당 사이트의 갱신일을 확인하세요.</p>':'';
@@ -2265,7 +2364,7 @@ window.addEventListener('storage',e=>{
   }
 });
 query.addEventListener('focus',()=>{
-  if(!recordModule)loadRecords().then(()=>{if(query.value.trim())render(false);}).catch(()=>{});
+  if(!recordModule)loadRecords().then(()=>{if(query.value.trim()&&!$('#desk-panel')?.open)render(false);}).catch(()=>{});
 });
 query.addEventListener('input',()=>{
   queryHash=location.hash;

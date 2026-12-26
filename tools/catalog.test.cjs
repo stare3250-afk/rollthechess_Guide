@@ -43,6 +43,7 @@ for(const mutate of [
   assert.throws(()=>compare(data,a));
 }
 for(const mutate of [
+  a=>a.studyUpdates.rank.lead='missing',a=>a.studyUpdates.rank.refs.push('missing'),a=>a.studyUpdates.rank.refs.push('rank'),
   a=>a.indexGroups[0].rows[0][2]='#topic/none',a=>a.indexGroups[0].picture='missing',
   a=>delete a.contentCover,a=>a.contentCover.cover='pickups/missing.jpg',
   a=>a.contentMenus[0].ids.pop(),a=>a.contentMenus[1].ids.push('upgrade'),

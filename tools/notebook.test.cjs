@@ -162,8 +162,25 @@ assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
 const boardIds=ids=>ids.filter(id=>id==='board'||id.startsWith('board-'));
-for(const view of ['beginner()','mobileStudy()','all("growth")']){
+for(const view of ['beginner()','mobileStudy()']){
   const html=run(view);
+  assert.equal((html.match(/class="number"/g)||[]).length,14);
+  assert.equal((html.match(/class="lesson-refs"/g)||[]).length,6);
+  assert.deepEqual(boardIds(linked(html)),['board-route','board-crit','board']);
+  assert.deepEqual(boardIds(cardIds(html)),['board-route','board-crit','board']);
+  for(const [key,{lead,refs=[]}] of Object.entries(run('catalog.studyUpdates'))){
+    for(const collect of [linked,cardIds]){
+      const ids=collect(html);
+      assert.ok(ids.indexOf(lead)>=0&&ids.indexOf(lead)<ids.indexOf(key),key);
+      for(const id of refs)assert.ok(ids.includes(id),id);
+    }
+  }
+}
+for(const [query,first] of [['랭크작','rank-gear'],['스펠','spell-preset'],['재화','currency-basics'],['보드','board-route']]){
+  assert.equal(linked(run('results('+JSON.stringify(query)+')'))[0],first);
+}
+{
+  const html=run('all("growth")');
   assert.match(html,/<details class="guide-notes" open>[\s\S]*?보충 공략 <b>2편/);
   assert.deepEqual(boardIds(linked(html)),['board','board-route','board-crit']);
   assert.deepEqual(boardIds(cardIds(html)),['board','board-route','board-crit']);
@@ -560,15 +577,35 @@ async function feedback(){
   assert.ok(check('!currentEntry("board")&&!currentEntry("macro")'));
   assert.ok(check('catalog.suggestions.every(id=>!["caution","season","stop"].includes(catalog.statuses[id]))'));
   assert.equal(check('heroList.length'),140);
-  assert.ok(check('heroList.every(h=>findHero(clean(h.name))===h&&h.favorite&&h.likes&&h.dislikes&&/^[a-z0-9-]+$/.test(h.slug))'));
+  assert.ok(check('heroList.every(h=>findHero(clean(h.name+" 스킬")).hero===h&&findHero(clean(h.name+" 음식")).intent==="food")'));
+  assert.ok(check('heroList.every(h=>findHero(clean(h.name)).hero===h&&h.favorite&&h.likes&&h.dislikes&&/^[a-z0-9-]+$/.test(h.slug))'));
   assert.match(check('results("버터 음식")'),/캬라멜 팝콘[\s\S]+apostle\/butter\.html/);
   assert.match(check('results("왕르핀")'),/에르핀\(왕도\)/);
   assert.match(check('results("ㅂㅌ")'),/data-hero-name="버터"/);
   assert.match(check('results("크레페")'),/크레페\(맛들림\)/);
   assert.match(check('results("우이(기억) 추천")'),/recommend\.html#reroll\/reroll_support/);
-  assert.equal(check('findHero(clean("신비")).name'),'비비(신성)');
-  assert.equal(check('findHero(clean("비비")).race'),'용족');
+  assert.equal(check('findHero(clean("신비")).hero.name'),'비비(신성)');
+  assert.equal(check('findHero(clean("비비")).hero.race'),'용족');
   assert.doesNotMatch(check('results("일일 숙제")'),/class="hero-guide"/);
+  for(const query of ['버터가 좋아하는 음식','버터가 제일 좋아하는 음식이 뭐야?','버터한테 뭐 줘야 돼?','버터는 뭐 먹어?','버터 최애','버터 호감도','호감도 버터','버터 음식 알려줘']){
+    const html=check('results('+JSON.stringify(query)+')');
+    assert.match(html,/<dt>최애<\x2fdt><dd>캬라멜 팝콘/);
+    assert.doesNotMatch(html,/class="hero-food"/);
+  }
+  assert.match(check('results("버터가 싫어하는 음식")'),/<dl><div><dt>싫어함/);
+  assert.match(check('results("버터 스킬")'),/class="hero-focus"><a [^>]+apostle\/butter\.html[\s\S]*<details class="hero-food">/);
+  assert.match(check('results("버터 스토리")'),/class="hero-focus"><a [^>]+story-guide/);
+  assert.match(check('results("신비 조합")'),/data-home-record="team"/);
+  assert.match(check('results("비비(신성) 픽률")'),/data-home-record="rates"/);
+  assert.doesNotMatch(check('results("크레페 픽업")'),/class="hero-guide"/);
+  for(const query of ['오늘 숙제','일퀘','체크 리스트','오늘 할 일']){
+    assert.match(check('results('+JSON.stringify(query)+')'),/data-desk="daily"[\s\S]+id="desk-panel"/);
+  }
+  for(const [query,kind] of [['최근 7일','전체'],['수정 공략','수정'],['신규 공략','신규']]){
+    const html=check('results('+JSON.stringify(query)+')');
+    assert.ok(html.includes('data-desk="changes" data-filter="'+kind+'"'));
+    assert.equal((html.match(/id="desk-panel"/g)||[]).length,1);
+  }
   const blocked=setup({getItem(){throw Error()},setItem(){throw Error()}});
   assert.ok(blocked('checkDaily("reward",true);readDaily();localOnly&&daily.done.has("reward")'));
 }

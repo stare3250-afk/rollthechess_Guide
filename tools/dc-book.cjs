@@ -167,13 +167,25 @@ async function images(post,old,dir,read=get){
   if(missing.length)throw Error('이미지 '+missing.length+'장 실패 ('+missing[0]+')');
 }
 // Compare only what the reader sees. Daily checks, remote tokens and image
-// dimensions can change without any edit to the original guide.
+// dimensions and the movie label on an existing attachment are metadata.
+// Keep placeholders in order so actual attachment additions still count.
 function revisionDay(previous,post,now=Date.now()){
   if(!previous)return;
   const visible=p=>JSON.stringify([p.title,p.blocks.map(b=>
-    b.line?b.line:[b.file||'',b.href||'',!!b.movie])]);
+    b.line?b.line:[b.file||'',b.href||''])]);
   if(visible(previous)===visible(post))return previous.revised;
   return new Date(now+9*3600000).toISOString().slice(0,10);
+}
+// The reader learned to distinguish video placeholders on Dec 26.
+// f04d020 -> 8b95200 only changed the movie flag for these exact 19 articles.
+// Never discard a later edit, even if it was made on the same day.
+function migrateVideoLabels(book){
+  if(book.revisionPolicy>=2)return;
+  for(const [no,expected] of Object.entries(require('./dc-video-labels.json'))){
+    const p=book.posts[no];
+    if(p?.no===no&&p.revised==='2026-12-26'&&digest(JSON.stringify([no,p.title,p.blocks]))===expected)delete p.revised;
+  }
+  book.revisionPolicy=2;
 }
 async function run(dir){
   if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
@@ -181,7 +193,9 @@ async function run(dir){
   fs.mkdirSync(media,{recursive:true});
   const catalog=parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
   const allowed=records(catalog,require('./dc-exclude.json'));
-  const previous=fs.existsSync(target)?JSON.parse(fs.readFileSync(target,'utf8')).posts:{};
+  const book=fs.existsSync(target)?JSON.parse(fs.readFileSync(target,'utf8')):{posts:{}};
+  migrateVideoLabels(book);
+  const previous=book.posts;
   const posts=Object.fromEntries(Object.entries(previous).filter(([no,p])=>allowed.has(no)&&p.no===no));
   const priority=['board','tasks','manual','macro'];
   const order=id=>priority.includes(id)?priority.indexOf(id):10;
@@ -226,11 +240,11 @@ async function run(dir){
   for(const [no,p] of Object.entries(posts))if(!(Date.parse(p.checked)>Date.now()-7*86400000))delete posts[no];
   const used=new Set(Object.values(posts).flatMap(p=>p.blocks.map(b=>b.file).filter(Boolean)));
   for(const name of fs.readdirSync(media))if(pic.test(name)&&!used.has(name))fs.unlinkSync(path.join(media,name));
-  fs.writeFileSync(target,JSON.stringify({version:1,posts})+'\n');
+  fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:book.revisionPolicy,posts})+'\n');
   const report='빠른 보기 '+Object.keys(posts).length+'/'+allowed.size+'편 · 이미지 '+used.size+'장 · 이번 확인 '+good+'편 · 실패 '+bad+'편';
   console.log(report);
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n');
   if(bad&&!good)process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,revisionDay};
+module.exports={extract,encode,images,safe,records,revisionDay,migrateVideoLabels};

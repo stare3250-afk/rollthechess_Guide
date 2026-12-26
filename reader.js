@@ -1,6 +1,8 @@
 'use strict';
 // All placements of the same shortcut use the anchor's native new-tab action.
-const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),...catalog.guides.filter(g=>g.inline).map(g=>g.parent),'pc-arca','package']);
+const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),
+  ...catalog.guides.filter(g=>/^https:\/\/(?:game\.naver\.com|epidgames\.oqupie\.com|trickcal\.kr|www\.ggemguide\.com)\//.test(g.url)).map(g=>g.id),
+  ...catalog.guides.filter(g=>g.inline).map(g=>g.parent),'pc-arca','package']);
 const phoneStamps=(g,small=false)=>window.guideStamps?.(g,small)||'';
 function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
   if(externalGuides.has(g.id))return '';

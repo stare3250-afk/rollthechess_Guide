@@ -72,7 +72,7 @@ for(const id of ['newbie','advanced','common','pve'])assert.ok(covers.includes('
 assert.match(covers,/심화 공략/);
 assert.equal((run('beginner()').match(/class="number"/g)||[]).length,14);
 assert.match(run('results("평농")'),/data-guide="farm"/);
-const artIds=html=>Array.from(html.matchAll(/src="\.\/art\/guides\/([a-z0-9-]+)\.webp"/g),m=>m[1]);
+const artIds=html=>Array.from(html.matchAll(/src="\.\/art\/guides\/([a-z0-9-]+)\.webp(?:\?v=\d+)?"/g),m=>m[1]);
 const artGuides=Array.from(run('guides.filter(g=>g.imageX!=null).map(g=>g.id)'));
 assert.deepEqual(artIds(covers),[]);
 assert.deepEqual(artIds(run('pinShelf()')),Array.from(run('catalog.suggestions')));
@@ -116,9 +116,13 @@ assert.match(shortcuts,/href="https:\/\/lsbim\.github\.io\/foods\/"/);
 for(const id of ['food-web','food'])assert.ok(linked(run('results("음식 취향")')).includes(id));
 assert.ok(linked(run('results("사도 선호 음식표")')).includes('food-web'));
 for(const search of ['PC클라','pc 클라이언트','피씨클라']){
-  assert.deepEqual(linked(run('results("'+search+'")')).sort(),['pc-arca','pc-freeze']);
+  assert.deepEqual(linked(run('results("'+search+'")')).sort(),['pc-arca','pc-freeze','pc-shortcut']);
 }
-assert.deepEqual(linked(run('all("pc","common")')).sort(),['pc-arca','pc-freeze']);
+assert.deepEqual(linked(run('all("pc","common")')).sort(),['pc-arca','pc-freeze','pc-shortcut']);
+for(const search of ['구플 런처','구플런쳐','PC 바로가기','트릭컬 바로 실행']){
+  assert.ok(linked(run('results("'+search+'")')).includes('pc-shortcut'));
+}
+assert.equal(run('byId.get("pc-shortcut").url'),'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3966462');
 for(const g of run('catalog.held')){
   assert.ok(!linked(run('results('+JSON.stringify(g.title)+')')).includes(g.id));
   assert.ok(!linked(run('beginner()')).includes(g.id));
@@ -144,6 +148,21 @@ assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),[]);
 assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'));
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
+const boardIds=ids=>ids.filter(id=>id==='board'||id.startsWith('board-'));
+for(const view of ['beginner()','mobileStudy()','all("growth")']){
+  const html=run(view);
+  assert.match(html,/<details class="guide-notes" open>[\s\S]*?보충 공략 <b>2편/);
+  assert.deepEqual(boardIds(linked(html)),['board','board-route','board-crit']);
+  assert.deepEqual(boardIds(cardIds(html)),['board','board-route','board-crit']);
+}
+const singleNote=run('all("","newbie")');
+assert.match(singleNote,/class="guide-notes single"/);
+assert.deepEqual(boardIds(linked(singleNote)),['board','board-route']);
+for(const view of ['all("","advanced")','results("치명 배분")']){
+  const html=run(view);
+  assert.match(html,/class="note-parent">보드 색칠 가이드/);
+  assert.deepEqual(boardIds(linked(html)),['board-crit']);
+}
 assert.match(run('all("story","common")'),/data-collection="treasure"/);
 assert.match(run('all("growth","newbie")'),/data-collection="level"/);
 assert.doesNotMatch(run('all("hero","advanced")'),/data-guide="treasure"/);
@@ -222,7 +241,12 @@ const everyone=Array.from(run('guides.map(g=>g.id)'));
 const groups=['newbie','advanced','common'];
 const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
-assert.deepEqual(groups.flatMap(k=>artIds(run('all("","'+k+'")'))).sort(),artGuides.sort());
+// Two article thumbnails also appear in the new groups.
+assert.deepEqual(groups.flatMap(k=>artIds(run('all("","'+k+'")'))).sort(),[...artGuides,'artifact','adventure'].sort());
+const photoFiles=html=>Array.from(html.matchAll(/class="guide-photo"><img src="\.\/art\/([^"]+)\.webp"/g),m=>m[1]);
+assert.deepEqual(photoFiles(run('beginner()')),['board/gate','board/crit']);
+assert.deepEqual(photoFiles(run('mobileStudy()')),['board/gate','board/crit']);
+assert.deepEqual(photoFiles(run('all("pc","common")')),['guides/artifact','guides/adventure','shortcuts/crepe']);
 assert.ok(partitions[0].includes('spell')&&!partitions[0].includes('frontier'));
 assert.ok(partitions[1].includes('frontier')&&partitions[1].includes('abyss'));
 assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));

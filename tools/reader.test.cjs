@@ -102,6 +102,8 @@ for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca','package','pick']){
   assert.equal(click(id,{directory:true}),false);
   assert.equal(dialog.open,false);
 }
+assert.ok(click('pc-shortcut'));assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/3966462');
+button('close');
 assert.ok(click('pc-freeze'));assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/3989589');
 for(const [id] of data.shortcuts){
   assert.equal(click(id,{inPhone:true}),false);

@@ -213,7 +213,7 @@ function ribbonTheme(g){
 // Keep the same illustration and focal point across the shelf and compact lists.
 function illustration(g,eager=false){
   if(g?.imageX==null)return '';
-  return `<img class="guide-art" src="./art/guides/${g.id}.webp" alt="" style="--focus:${g.imageX}%" loading="${eager?'eager':'lazy'}" decoding="async">`;
+  return `<img class="guide-art" src="./art/guides/${g.id}.webp${g.id==='board'?'?v=49':''}" alt="" style="--focus:${g.imageX}%" loading="${eager?'eager':'lazy'}" decoding="async">`;
 }
 function pinShelf(){
   const pinned=[...saved].reverse().slice(0,previewLimit);
@@ -466,6 +466,55 @@ content.addEventListener('input',e=>{
   const view=e.target.closest('.pve-page');
   if(view && e.target.matches('.pve-find input'))refreshBoss(view);
 });
+// Related tools and indexed episodes have their own layouts.
+const isGuideNote=g=>g.parent&&!g.part&&!g.inline&&!g.topics.includes('tools')&&!g.topics.includes('pc');
+const supplementArt = new Map([
+  ['board-route','board/gate'],
+  ['board-crit','board/crit'],
+  ['pc-arca','guides/artifact'],
+  ['pc-freeze','guides/adventure'],
+  ['pc-shortcut','shortcuts/crepe']
+]);
+function supplementPicture(g){
+  const file=supplementArt.get(g.id);
+  return file?`<span class="guide-photo"><img src="./art/${file}.webp" alt="" loading="lazy" decoding="async"></span>`:'';
+}
+function guideNotes(parent,notes){
+  if(!notes.length)return '';
+  const links=notes.map(g=>{
+    const audience=audiences.get(g.audience);
+    return `<div class="note-row">
+      <a ${guideLink(g)}>
+        ${supplementPicture(g)}
+        <span class="note-text"><span class="note-title"><span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>${esc(g.title)}</span>
+          <span class="note-summary">${esc(g.summary).replace(/ · (\d{4}\.\d{2})$/, ' <span class="note-date">· $1</span>')}</span>${stamps(g)}</span>
+        ${svg('out')}
+      </a>${saveButton(g)}
+    </div>`;
+  }).join('');
+  const label=esc(parent.title)+' 보충 공략';
+  if(notes.length===1)return `<div class="guide-notes single" role="group" aria-label="${label}">${links}</div>`;
+  return `<details class="guide-notes" ${notes.length<=2?'open':''}>
+    <summary><span class="sr">${esc(parent.title)} </span>${svg('clip')}보충 공략 <b>${notes.length}편</b>${svg('next')}</summary>
+    ${links}
+  </details>`;
+}
+// Only attach the supplements that passed this list's filters. If the
+// parent isn't present, the matching article keeps its own row.
+function guideRows(list,showAudience,numbered=false){
+  const ids=new Set(list.map(g=>g.id));
+  const attached=new Map();
+  for(const g of list){
+    if(!isGuideNote(g)||!ids.has(g.parent))continue;
+    if(!attached.has(g.parent))attached.set(g.parent,[]);
+    attached.get(g.parent).push(g);
+  }
+  return list.map(g=>{
+    if(isGuideNote(g)&&attached.has(g.parent))return '';
+    const row=item(g,numbered?g.no:0,showAudience);
+    return attached.has(g.id)?`<div class="guide-bundle">${row}${guideNotes(g,attached.get(g.id))}</div>`:row;
+  }).join('');
+}
 function supplement(g){
   if(!g.parent)return '';
   const type=g.part?({level:'연재',treasure:'편지',pve:'보스'})[g.parent]:g.topics.includes('pc')?'PC':g.topics.includes('tools')?'도구':'보충';
@@ -477,7 +526,7 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
   if(g.parent==='pve'&&g.author)return bossRow(g);
   const art=illustration(g);
-  const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplement(g);
+  const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplementPicture(g)||supplement(g);
   const alternative=inlineLinks.get(g.id);
   if(alternative)return `<div class="result paired-guide">
     ${thumb}<div class="paired-body">
@@ -488,8 +537,9 @@ function item(g,n=0,showAudience=false,includePanel=true){
       </div>
     </div>${saveButton(g)}
   </div>`;
+  const context=isGuideNote(g)?`<span class="note-parent">${esc(byId.get(g.parent).title)}</span>`:'';
   return `<div class="result${g.parent?' supplement':''}">
-    <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
+    <a ${guideLink(g)}>${thumb}<div>${context}<strong>${esc(g.title)}</strong>
       <small>${badge}${esc(g.summary)}</small>${stamps(g)}</div>${svg(g.id==='pve'?'next':'out')}</a>
     ${saveButton(g)}
     ${includePanel?collectionPanel(g.id):''}
@@ -501,13 +551,14 @@ function mobileStudy(){
   const tile=id=>{
     const g=byId.get(id);
     const related=guides.filter(child=>child.parent===id);
-    const links=related.map(child=>{
-      const title=({'food-web':'연회장',food:'구글 시트','board-route':'만개 순서','board-crit':'치명 배분'})[child.id]||child.title;
+    const notes=guideNotes(g,related.filter(isGuideNote));
+    const links=related.filter(child=>!isGuideNote(child)).map(child=>{
+      const title=({'food-web':'연회장',food:'구글 시트'})[child.id]||child.title;
       const source=sourceKind(child)?publisherInfo(child):null;
       const icon=source?`<span class="source-art" title="${esc(source.publisher)}">${source.art}</span>`:'';
       return `<span><a ${guideLink(child)}>${icon}${esc(title)}${stamps(child,true,false)}${svg('out')}</a>${saveButton(child)}</span>`;
     }).join('');
-    return `<div class="study-tile${links?' with-tools':''}">${item(g,g.no)}${links?'<div class="study-tools">'+links+'</div>':''}</div>`;
+    return `<div class="study-tile${links||notes?' with-tools':''}">${item(g,g.no)}${notes}${links?'<div class="study-tools">'+links+'</div>':''}</div>`;
   };
   return `<nav class="jump study-jump" aria-label="뉴비 가이드 주제">${study.map((s,i)=>
     `<button type="button" data-jump="part-${i}"${i?'':' aria-current="location"'}>${esc(s.title)}</button>`).join('')}</nav>`+
@@ -522,7 +573,10 @@ function beginner(){
   return heading('뉴비 필독 가이드',studyIds.length,'home')+
     `<div class="legacy-note">관련 도구는 각 공략 아래에서 열 수 있어요. <a href="#all/newbie">뉴비 공략만 보기${svg('next')}</a></div>`+
     `<div class="jump">${study.map((s,i)=>`<button type="button" data-jump="part-${i}">${esc(s.title)}</button>`).join('')}</div>`+
-    study.map((s,i)=>`<div id="part-${i}" tabindex="-1">${group(s.title,s.ids.map(id=>item(byId.get(id),byId.get(id).no,true)+guides.filter(g=>g.parent===id).map(g=>item(g,0,true)).join('')).join(''),i)}</div>`).join('')+
+    study.map((s,i)=>{
+      const rows=s.ids.flatMap(id=>[byId.get(id),...guides.filter(g=>g.parent===id)]);
+      return `<div id="part-${i}" tabindex="-1">${group(s.title,guideRows(rows,true,true),i)}</div>`;
+    }).join('')+
     (byId.has('beginner')?group('갤러리 원문',item(byId.get('beginner')),1):'');
 }
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],sourceKind(g),...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
@@ -801,7 +855,7 @@ function all(topic,audience='',mode='',boss=''){
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
     [...new Set(list.map(sourceKind))].map((kind,i)=>group(kind,list.filter(g=>sourceKind(g)===kind).map(g=>item(g,0,!audience)).join(''),i)).join(''):
-    list.length?list.map(g=>item(g,0,!audience)).join(''):
+    list.length?guideRows(list,!audience):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
   const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 운영하는 자료예요. 이용 전에 해당 사이트의 갱신일을 확인하세요.</p>':'';
   return covers+`<section class="guide-list">${top}${topicNav}${note}${rows}</section>`;
@@ -1038,7 +1092,7 @@ function pulse(el,frames,duration=275){
 }
 // Pointer feedback is independent of activation. Let the browser handle links,
 // touch scrolling, long presses and keyboard clicks as usual.
-const touchTargets='.quick-links a,.reading summary,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
+const touchTargets='.quick-links a,.reading summary,.guide-notes summary,.note-row a,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
 let held=null,coverPress=null,tapEffect=null;
 function unmodified(e){
   return !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey;
@@ -1350,7 +1404,7 @@ function respondToClick(e){
   }
   if(!el||reader||!canMove())return;
   if(!large){
-    if(el.matches('.starter,.pin a,.result a,.channels a,.recent-item'))
+    if(el.matches('.starter,.pin a,.result a,.note-row a,.channels a,.recent-item'))
       pulse(el,[{scale:'.975'},{scale:'1.012',offset:.58},{scale:'1'}],240);
     return;
   }
@@ -1725,7 +1779,7 @@ mobile && window.addEventListener('resize',onScroll);
 
 // Reserve the image's final size. On a failed request keep the notebook
 // illustration in place, even when the browser supplies a broken-image glyph.
-const paperImages='.cover-photo img, .guide-art, .starter-art img';
+const paperImages='.cover-photo img, .guide-art, .guide-photo img, .starter-art img';
 content.addEventListener('error',e=>{
   const img=e.target;
   if(img.matches?.(paperImages)&&!img.hasAttribute('data-fallback')){

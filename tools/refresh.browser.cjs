@@ -325,7 +325,18 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.ok(title.y>0 && options.y+options.height<=buttons.y);
     assert.ok(title.y+title.height<=(await rect('.lobby-label')).y);
     const starter=await rect('.starter'),shelf=await rect('.pin-shelf'),note=await rect('.lunch-note');
-    assert.ok(buttons.y+buttons.height<=starter.y && starter.y+starter.height<=shelf.y);
+    assert.ok(options.y+options.height<=starter.y);
+    assert.ok(starter.y+starter.height<=buttons.y && buttons.y+buttons.height<=shelf.y);
+    const cards=await returned.locator('.pin-shelf .pin').evaluateAll(pins=>pins.map(pin=>{
+      const art=pin.querySelector('.pin-image').getBoundingClientRect();
+      const title=pin.querySelector('strong');
+      const ribbon=pin.querySelector('.ribbon').getBoundingClientRect();
+      return {left:art.left,right:art.right,top:art.top,clear:ribbon.bottom<=title.getBoundingClientRect().top,
+        fits:title.scrollWidth<=title.clientWidth+1};
+    }));
+    assert.equal(cards.length,3);
+    assert.ok(cards.every((card,i)=>card.fits && card.clear && Math.abs(card.top-cards[0].top)<1 &&
+      (!i || cards[i-1].right<card.left)));
     assert.ok(shelf.y+shelf.height<=note.y && note.y+note.height<=(await rect('#tabs')).y);
     for(const warning of await returned.locator('.pin .mark-caution').all()){
       const pin=warning.locator('xpath=ancestor::article[1]');
@@ -337,8 +348,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     }
     assert.equal(await returned.locator('.lunch-clock strong').innerText(),'D-6');
     assert.ok((await rect('.home-feed')).y>=note.y+note.height);
-    const news=await rect('#home-news'),stats=await rect('#home-stats');
-    assert.equal(Math.round(stats.y-news.y-news.height),14);
+    const news=await rect('#home-news'),stats=await rect('#home-stats .record-review');
+    assert.equal(Math.round(stats.y-news.y-news.height),17);
     // The feed follows recommendations. The last row must clear the fixed tabs on scroll.
     assert.ok(await returned.evaluate(()=>{
       const bottom=document.querySelector('.record-review').getBoundingClientRect().bottom+scrollY;

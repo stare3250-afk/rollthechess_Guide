@@ -420,21 +420,20 @@ function home(){
   const schedule=window.guideAgenda?.home(lounge?.events,compact)||'';
   const guide=byId.get('lunch');
   const lunch=guide&&window.guideAgenda?.lunch?window.guideAgenda.lunch(guideLink(guide)):'';
-  const intro=compact?'<small>뭐부터 해야 돼?</small><strong>뉴비 필독 <em>가이드</em></strong>':
-    '<strong><em>뉴비 필독</em> 가이드</strong><small>리세부터 일일 숙제까지 순서대로</small>';
-  const arrow=compact?'<span class="starter-arrow">'+svg('next')+'</span>':
-    '<svg aria-hidden="true" class="pencil-arrow" viewBox="0 0 49 29" fill="none"><path d="M3 18Q22 9 45 13M29 3Q36 8 45 13Q39 17 31 25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.7"/><path d="M5 18Q15 12 40 15M32 4L45 13L31 23" stroke="currentColor" opacity=".4" stroke-width="2"/></svg>';
   const starter=`<a class="starter" href="#begin">
     <span class="starter-art"><img src="./art/guides/beginner.webp" alt="" width="504" height="252"></span>
-    <span class="starter-copy">${intro}</span>
-    ${arrow}
+    <span class="starter-copy">
+      <strong><em>뉴비 필독</em> 가이드</strong>
+      <small>리세부터 일일 숙제까지 순서대로</small>
+    </span>
+    <svg aria-hidden="true" class="pencil-arrow" viewBox="0 0 49 29" fill="none"><path d="M3 18Q22 9 45 13M29 3Q36 8 45 13Q39 17 31 25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.7"/><path d="M5 18Q15 12 40 15M32 4L45 13L31 23" stroke="currentColor" opacity=".4" stroke-width="2"/></svg>
   </a>`;
   const shelf=`<section class="pin-shelf">${pinShelf()}</section>`;
   const news=`<section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>`;
   const stats='<div id="home-stats"></div>';
   // Keep DOM and keyboard order in sync with each layout.
   const sections=compact?[
-    schedule,quickLinks(),starter,shelf,lunch,
+    schedule,starter,quickLinks(),shelf,lunch,
     `<aside class="home-feed" aria-label="소식과 전투 기록">${news}${stats}</aside>`
   ]:[
     `<div class="guide-column">${starter}${quickLinks()}${shelf}${news}</div>`,

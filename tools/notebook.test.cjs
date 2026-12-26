@@ -22,6 +22,7 @@ function setup(storage,tabStorage=store,reduce=true){
     return elements.get(k);
   }};
   const window=element();
+  window.matchMedia=q=>({matches:reduce&&q.includes('prefers-reduced-motion'),addEventListener(){}});
   document.querySelector('#tabs').querySelectorAll=()=>Array.from({length:4},element);
   const env={document,window,location:{hash:'#home'},localStorage:storage,sessionStorage:tabStorage,
     matchMedia:()=>({matches:reduce}),setTimeout:()=>0,clearTimeout(){}};
@@ -320,8 +321,9 @@ function motionPreferences(){
 }
 motionPreferences();
 // The in-page reader prevents navigation before the click reaches document.
-function tapFeedback(){
-  const ui=setup(store,store,true);
+function tapFeedback(reduce){
+  const ui=setup(store,store,reduce);
+  ui('const frames=[];const requestAnimationFrame=f=>frames.push(f);const tick=t=>frames.splice(0).forEach(f=>f(t))');
   const doc=ui('document'),win=ui('window');
   doc.createElement=()=>({...element(),append(child){this.child=child;},remove(){this.removed=true;}});
   const phone=doc.querySelector('#phone[open]');
@@ -336,15 +338,34 @@ function tapFeedback(){
   const marker=phone.marker;
   assert.equal(marker.style.left,'103px');
   assert.equal(marker.style.top,'243px');
-  assert.ok(marker.child.style.transform); // Static under reduced motion.
+  // The sprite must advance on both settings even without Element.animate.
+  const transforms=new Set();
+  for(let i=0;i<24;i++){
+    ui('tick('+Math.ceil(i*424/24)+')');
+    transforms.add(marker.child.style.transform);
+  }
+  assert.equal(transforms.size,24);
+  assert.equal(!!marker.style.transform,reduce);
   win.handlers.resize();
   assert.equal(ui('tapEffect'),marker);
-  ui('applyMotion("off")');
+  ui('tick(424)');
   assert.ok(marker.removed);
+  assert.equal(ui('tapEffect'),null);
+  respond(event);
+  const first=phone.marker;
+  ui('tick(500)');
+  respond(event);
+  ui('tick(920);tick(960)');
+  assert.ok(first.removed);
+  assert.equal(ui('tapEffect'),phone.marker);
+  ui('applyMotion("off");tick(1000)');
+  assert.ok(phone.marker.removed);
+  assert.equal(ui('frames.length'),0);
   respond(event);
   assert.equal(ui('tapEffect'),null);
 }
-tapFeedback();
+tapFeedback(true);
+tapFeedback(false);
 async function feedback(){
   const ui=setup(store);
   const win=ui('window'),content=elements.get('#content');

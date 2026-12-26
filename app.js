@@ -1120,7 +1120,7 @@ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,rel
 for(const type of ['blur','resize'])window.addEventListener(type,clearPress);
 window.addEventListener('pagehide',clearTouch);
 
-// One clipped strip. Each click restarts at frame zero without a timer or a canvas.
+// The sheet contains 24 frames, each 96 x 84 CSS pixels.
 function tapSpark(host,x,y){
   tapEffect?.remove();
   const fx=document.createElement('span');
@@ -1138,16 +1138,28 @@ function tapSpark(host,x,y){
     try{fx.showPopover();}catch{fx.removeAttribute('popover');}
   }
   tapEffect=fx;
-  const end=()=>{fx.remove();if(tapEffect===fx)tapEffect=null;};
-  if(reducedMotion?.matches||!strip.animate){
-    // Keep a short, stationary tap marker when the OS requests less motion.
-    strip.style.transform='translateY(-37.5%)';
-    setTimeout(end,220);
-    return;
+  // Keep the path compact under reduced motion. The notebook ribbon still
+  // switches the effect off entirely. No Web Animations API is required.
+  if(reducedMotion?.matches)fx.style.transform='translate(-50%,-50%) scale(.82)';
+  let previous,elapsed=0,frame=-1;
+  function advance(now){
+    if(tapEffect!==fx)return;
+    // Do not skip the whole burst while the reader opens on a slow frame.
+    elapsed+=Math.min(50,now-(previous??now));
+    previous=now;
+    const next=Math.floor(elapsed*24/424);
+    if(next>=24){
+      fx.remove();
+      tapEffect=null;
+      return;
+    }
+    if(next!==frame){
+      frame=next;
+      strip.style.transform='translateY('+(-84*frame)+'px)';
+    }
+    requestAnimationFrame(advance);
   }
-  const motion=strip.animate([{transform:'translateY(0)'},{transform:'translateY(-100%)'}],
-    {duration:424,easing:'steps(24, end)',fill:'forwards'});
-  motion.onfinish=motion.oncancel=end;
+  requestAnimationFrame(advance);
 }
 // Keep the short clips in memory, but never reuse an ended player. Preparing
 // one detached video on the directory avoids buffering during the punches.

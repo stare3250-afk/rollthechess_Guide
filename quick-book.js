@@ -148,5 +148,5 @@ const quickBook=(()=>{
     load().then(posts=>draw(posts[no])).catch(()=>{if(!disposed)fail()});
     return {panel,dispose};
   }
-  return {mount};
+  return {mount,load};
 })();

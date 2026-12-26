@@ -25,7 +25,7 @@ const catalog = {
   },
 
   "statuses": {"rank":"caution","board":"caution","tips":"caution","daily-shop":"caution","pay":"season","currency":"caution","spell":"caution","card-level":"caution"},
-  "suggestions": ["tasks", "macro", "board"],
+  "suggestions": ["tasks", "macro", "elief"],
   "shortcuts": [["food-web","음식 취향표"],["recommend","사도 추천"],["helper","트릭컬 도우미"],["story-map","스토리맵"]],
   "indexGroups": [
     {

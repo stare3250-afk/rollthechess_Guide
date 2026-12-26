@@ -1365,3 +1365,93 @@ html[data-theme=dark] :is(.field,.activity-list) {
   #content .expanded .field .cover-copy>span{font-size:.68rem}
   #content:has(>.pve-page) .compact .cover-copy strong{font-size:.68rem}
 }
+
+/* The utility strip follows the three bookmarks in both reading orders. */
+.desk-tools{display:flex;align-items:center;justify-content:space-evenly;border-top:1px solid var(--rule-line);margin-top:5px}
+.desk-tools button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex:1;font:680 15px/1.2 var(--body);letter-spacing:-.02em}
+.desk-tools .icon{width:17px;height:17px;color:var(--pencil)}
+.desk-tools b{color:var(--red);font-variant-numeric:tabular-nums}
+.desk-tools b:empty{display:none}
+.desk-tools [data-changes-count]:not(:empty)::after{content:"건"}
+.desk-tools button:hover,#desk-panel a:hover{color:var(--red)}
+.toc .pins .pin a time[data-revision]:not([hidden]){
+  position:absolute;top:7px;left:0;margin:0;padding:3px 5px;font-size:11px;border-radius:4px;box-shadow:0 1px 3px #29394b32
+}
+@media(max-width:700px){
+  .desk-tools{margin-top:12px}
+  .desk-tools button{font-size:clamp(13px,3.6vw,15px);gap:5px}
+  .toc .pins .pin a time[data-revision]:not([hidden]){top:0;font-size:10px;padding:2px 4px}
+}
+html:has(#desk-panel[open]){overflow:hidden}
+#desk-panel{
+  --edge:color-mix(in srgb,var(--pencil) 24%,transparent);color:var(--ink);background:var(--paper);border:0;
+  width:min(486px,94vw);max-width:none;max-height:86vh;max-height:86dvh;border-radius:14px;
+  padding:14px clamp(16px,4vw,25px) 20px;box-shadow:0 15px 65px #10213744;overflow:auto;font:540 15px/1.45 var(--body)
+}
+#desk-panel[open]{display:flex;flex-direction:column}
+#desk-panel::backdrop{background:#11233888}
+#desk-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+#desk-panel h2{font:700 22px/1.35 var(--title)}
+#desk-panel p{color:var(--pencil);font-size:14px;margin:1px 0 10px;word-break:keep-all}
+#desk-panel header button{display:grid;place-items:center;width:44px;height:44px;margin-right:-9px}
+#desk-panel header button .icon{width:23px;height:23px}
+.change-tabs{display:flex;gap:20px;border-bottom:1px solid var(--edge);flex:none}
+.change-tabs button{min-height:44px;color:var(--pencil);font-weight:660;border-bottom:3px solid transparent}
+.change-tabs button[aria-pressed=true]{border-color:var(--red);color:var(--ink)}
+#desk-list{overflow:auto;overscroll-behavior:contain;min-height:60px;scrollbar-width:thin}
+#desk-list a{display:flex;align-items:center;gap:10px;padding:13px 6px 13px 0;min-height:50px;font-weight:680;word-break:keep-all;overflow-wrap:anywhere}
+#desk-list a+a{border-top:1px dashed var(--edge)}
+#desk-list p{margin:22px 0 8px}
+#desk-list time,#desk-list em{flex:none;font:560 13px/1.2 var(--body);font-variant-numeric:tabular-nums;color:var(--pencil)}
+#desk-list em{font-weight:740}
+#desk-list a[data-kind-name="신규"] em{color:var(--red)}
+#desk-list .icon{width:14px;height:14px;color:var(--pencil);margin-left:auto;flex:none}
+
+/* Compensate for the transparent borders in the source art. */
+.toc .quick-links [data-guide=helper] .quick-art img{scale:1.09}
+.toc .quick-links [data-guide=recommend] .quick-art{scale:.92}
+.toc .quick-links [data-guide=food-web] .quick-art img{scale:1.06}
+.desk-tools::before{content:"";order:1;height:16px;width:1px;background:var(--rule-line)}
+.desk-tools [data-desk=changes]{order:2}
+#desk-title b{font:700 18px var(--body);color:var(--red);margin-left:5px}
+.chore-list{border-top:1px solid var(--edge);overflow:auto;overscroll-behavior:contain;min-height:54px}
+.chore-list label{min-height:50px;display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 3px;font-size:16px;font-weight:620;letter-spacing:-.025em;word-break:keep-all}
+.chore-list label+label{border-top:1px dashed var(--edge)}
+.chore-list input{width:21px;height:21px;flex:none;margin:0;accent-color:var(--red);cursor:pointer}
+.chore-list input:checked+span{color:var(--pencil);text-decoration:line-through}
+.chore-bottom{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--edge);padding-top:6px}
+.chore-bottom a{display:flex;gap:5px;min-height:40px;align-items:center;font-size:14px}
+.chore-bottom .icon{width:14px;height:14px}
+#desk-save{font-size:13px;color:var(--pencil)}
+
+/* Search results use the same paper and ruling as the guide list. */
+.hero-guide{padding:4px 0 16px;border-bottom:1px solid color-mix(in srgb,var(--pencil) 32%,transparent);letter-spacing:-.02em}
+.hero-name,.hero-links,.hero-guide small,.hero-options,.hero-guide a,.hero-options button{display:flex;align-items:center;flex-wrap:wrap}
+.hero-name{gap:4px 15px}
+.hero-name h3{font:700 24px/1.4 var(--title);color:var(--ink)}
+.hero-name span{font-size:15px;color:var(--pencil);font-weight:600}
+.hero-options{gap:0 18px}
+.hero-options button{gap:2px;font-weight:650;min-height:38px;color:var(--pencil);font-size:14px}
+.hero-guide dl{background:var(--news,#fff3be);margin:10px 0 0;padding:14px 18px;display:grid;gap:8px;position:relative}
+.hero-guide dl::after{content:'';position:absolute;right:0;bottom:0;border:8px solid #ac782532;border-bottom-color:var(--paper);border-right-color:var(--paper)}
+.hero-guide dl>div{display:grid;grid-template-columns:58px 1fr;gap:6px;line-height:1.45}
+.hero-guide dt{font-weight:650;color:var(--pencil)}
+.hero-guide dd{margin:0;font-weight:600;word-break:keep-all}
+.hero-guide dl>div:first-child :is(dt,dd){font-weight:780;color:#ad3628}
+html[data-theme=dark] .hero-guide dl>div:first-child :is(dt,dd){color:var(--gold)}
+.hero-links{gap:0 24px}
+.hero-guide a{font-weight:675;gap:4px;min-height:44px}
+.hero-guide small{font-size:13px;gap:0 10px;color:var(--pencil)}
+.hero-guide small a{min-height:32px;font-weight:540}
+.hero-guide a .icon,.hero-options button .icon{width:.92em;height:.92em;flex:none}
+.hero-guide a:hover,.hero-options button:hover{color:var(--red)}
+@media(max-width:700px){
+  .hero-guide{padding-bottom:9px}
+  .hero-name{column-gap:10px}
+  .hero-name h3{font-size:21px}
+  .hero-name span{font-size:13px}
+  .hero-guide dl{font-size:14px;padding:12px;gap:6px}
+  .hero-guide dl>div{grid-template-columns:45px 1fr}
+  .hero-links{font-size:clamp(12.5px,3.65vw,15px);gap:0 10px;justify-content:space-between}
+  .hero-guide small{font-size:12px;gap:0 8px}
+}

@@ -5,7 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
-const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css','guide-scenes.js','guide-scenes.css',
+const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','apostles.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css','guide-scenes.js','guide-scenes.css',
   'butter.js','mobile.css','desktop-home.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
@@ -91,6 +91,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
       (canvas.hidden||canvas.getBoundingClientRect().top>=row.getBoundingClientRect().bottom-1);
   }));
   const banner=first.locator('.home-feed .lobby');
+  assert.ok(await first.locator('#mobile-agenda').isHidden());
   assert.equal(await banner.locator('.lobby-options button').count(),2);
   assert.equal(await banner.locator('.lobby-art img').count(),1);
   const scene=async (banner,race,file)=>{
@@ -259,21 +260,26 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     document.addEventListener('animationstart',e=>window.motionLog.push(e.animationName));
   });
   await returned.evaluate(()=>window.guideAgenda.update([]));
-  // Recently saved links take precedence. Keep three unique cards at every step.
+  // Toggle in place. The order and destination change only on the next visit.
   const ids=()=>returned.locator('.pin .ribbon').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
   const suggestions=await ids();
   assert.equal(new Set(suggestions).size,3);
+  const shelfLink=returned.locator('.pin-shelf .shelf-head a');
+  assert.equal(await shelfLink.getAttribute('href'),'#all');
   const savedFirst=[];
-  for(let i=0;i<3;i++){
-    const next=returned.locator('.pin .ribbon[aria-pressed=false]').last();
+  for(const i of [2,0,1]){
+    const next=returned.locator('.pin .ribbon').nth(i);
     savedFirst.unshift(await next.getAttribute('data-id'));
     await next.tap();
-    const expected=[...savedFirst,...suggestions.filter(id=>!savedFirst.includes(id))];
-    assert.deepEqual(await ids(),expected);
-    assert.equal(await returned.locator('.pin .ribbon[aria-pressed=true]').count(),i+1);
+    assert.deepEqual(await ids(),suggestions);
+    assert.equal(await shelfLink.getAttribute('href'),'#all');
+    assert.equal(await next.getAttribute('aria-pressed'),'true');
+    assert.match(await next.getAttribute('aria-label'),/해제$/);
+    assert.equal(await returned.locator('#count').innerText(),String(savedFirst.length));
   }
   await returned.locator('#tabs a[href="#saved"]').tap();
   await returned.locator('.history-settings').waitFor();
+  assert.ok(await returned.locator('#mobile-agenda').isHidden());
   if(await returned.evaluate(()=>!!document.startViewTransition)){
     await returned.waitForFunction(()=>window.motionLog.includes('leaf-turn'));
     await returned.waitForFunction(()=>!document.documentElement.dataset.pageTurn);
@@ -282,17 +288,24 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.deepEqual(await returned.locator('#content .save').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),savedFirst);
   assert.ok(await returned.locator('.history-settings').evaluate(el=>el.previousElementSibling.matches('.result')));
   await returned.locator('#tabs a[href="#home"]').tap();
-  for(let i=0;i<3;i++)await returned.locator('.pin .ribbon[aria-pressed=true]').first().tap();
-  assert.deepEqual(await ids(),suggestions);
+  await shelfLink.waitFor();
+  assert.deepEqual(await ids(),savedFirst);
+  assert.equal(await shelfLink.getAttribute('href'),'#saved');
+  for(let i=0;i<3;i++){
+    await returned.locator('.pin .ribbon[aria-pressed=true]').first().tap();
+    assert.deepEqual(await ids(),savedFirst);
+  }
+  assert.ok(await returned.locator('#count').isHidden());
   for(const [revised,visible] of [['2026-12-19',true],['2026-12-18',false],['2026-12-26',false]]){
     await returned.evaluate(revised=>window.applyGuideRevisions(
-      new Map([['2628374',{id:'board'}]]),{2628374:{no:'2628374',revised}}),revised);
-    assert.equal(await returned.locator('.pin time[data-revision=board]').isVisible(),visible);
+      new Map([['4036911',{id:'elief'}]]),{4036911:{no:'4036911',revised}}),revised);
+    assert.equal(await returned.locator('.pin time[data-revision=elief]').isVisible(),visible);
   }
 
   // Search a pickup by member, open its row, and jump to both record views.
   await returned.locator('#mobile-search').tap();
   assert.ok(await returned.locator('#theme-toggle').isHidden());
+  assert.ok(await returned.locator('#mobile-agenda').isHidden());
   const query=returned.locator('#query');
   for(const [term,id] of [['ㄹㅅ','macro'],['ㅍㅋㅈ','package'],['음취표','food-web'],['트릭컬도우미','helper'],['패계','package']]){
     await query.fill(term);
@@ -358,8 +371,9 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     }));
     assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.ok(await returned.locator('#mobile-search').isVisible());
-    const theme=await rect('#theme-toggle');
-    assert.ok(theme.x>title.x+title.width && theme.x+theme.width<=(await rect('#mobile-search')).x);
+    const calendar=await rect('#mobile-agenda'),theme=await rect('#theme-toggle');
+    assert.ok(calendar.x>title.x+title.width && calendar.x+calendar.width<=theme.x);
+    assert.ok(theme.x+theme.width<=(await rect('#mobile-search')).x);
   }
   assert.match(await returned.locator('.lobby-label').innerText(),/D-6/);
   const portraits=()=>returned.locator('.lobby-art img').evaluateAll(async imgs=>{
@@ -401,6 +415,13 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.lobby-deadline').tap();
   assert.match(await returned.locator('#agenda .ag-item:focus').innerText(),/클로에/);
   await returned.locator('#agenda [data-close]').tap();
+  await returned.locator('#mobile-agenda').tap();
+  assert.ok(await returned.locator('#agenda[open] [data-filter=all][aria-pressed=true]').isVisible());
+  assert.equal(await returned.locator('#agenda [data-date][aria-pressed=true]').count(),0);
+  assert.ok(await returned.locator('#agenda .ag-type-0').count()>0);
+  assert.ok(await returned.locator('#agenda .ag-type-2').count()>0);
+  await returned.locator('#agenda [data-close]').tap();
+  assert.equal(await returned.locator('.lobby').getAttribute('data-mode'),'group');
   for(const [width,height] of mobileSizes){
     await returned.setViewportSize({width,height});
     const portrait=await rect('.lobby-lead'),search=await rect('#mobile-search'),group=await rect('.lobby-group');

@@ -450,9 +450,9 @@ html[data-view=home] .toc .pins .pin .ribbon[aria-pressed=true] .icon{stroke:#ff
 
 /* Expandable lunch reminder. */
 html[data-view=home] .toc .lunch-note{
-  --jam:var(--red);--jam-rule:var(--rule-line);color:var(--ink);border-top:1px solid var(--rule-line);margin:17px 0 0
+  --jam:var(--red);--jam-rule:var(--rule-line);color:var(--ink);border-top:1px solid var(--rule-line);margin:0
 }
-html[data-view=home] .toc .lunch-note summary{min-height:0;padding:14px 0;gap:9px}
+html[data-view=home] .toc .lunch-note summary{min-height:0;padding:10px 0;gap:9px}
 html[data-view=home] .toc .lunch-art{width:36px}
 html[data-view=home] .toc .lunch-copy{gap:3px}
 html[data-view=home] .toc .lunch-copy>span{font:775 16px/1.25 var(--body);letter-spacing:-.032em}
@@ -741,7 +741,15 @@ html[data-view=home] .toc .lobby .lobby-page span{background:none;box-shadow:non
 html[data-view=home] .toc .lobby .lobby-page span .icon{width:11px;stroke-width:2.2}
 html[data-view=home] .toc .lobby[data-mode=single] .lobby-switch:not(.many) .lobby-options button{width:31px;height:31px}
 html[data-view=home] .toc .lobby[data-mode=single] .lobby-switch{margin-top:6px}
-html[data-view=home] .cover :is(#mobile-search,#theme-toggle){box-shadow:0 1px 2px #17244644;border-width:0;background:#fffdf6;width:35px;height:35px}
+html[data-view=home] .cover :is(#mobile-agenda,#mobile-search,#theme-toggle){box-shadow:0 1px 2px #17244644;border-width:0;background:#fffdf6;width:35px;height:35px}
+#mobile-agenda{
+  position:relative;display:grid;place-items:center;flex:none;margin-right:7px;
+  color:#454153;border-radius:50%
+}
+#mobile-agenda .icon{width:21px;height:21px;stroke-width:2}
+#mobile-agenda::after{content:"";position:absolute;inset:-4px -3px}
+.cover:has(#mobile-search[aria-expanded=true]) #mobile-agenda{display:none}
+html[data-theme=dark][data-view=home] .cover #mobile-agenda{background:#18263c;color:var(--ink);border:1px solid #8597b3}
 html[data-view=home]:not([data-theme=dark]) .toc .lobby:not([data-race="미스틱"]) .lobby-page span{color:#263454;text-shadow:0 0 3px #fff,0 0 3px #fff}
 html[data-view=home] .toc .lobby[data-mode=group] .lobby-group img{border-radius:50%;border:1px solid white;object-fit:cover;aspect-ratio:1;display:block;background:#fff4cc}
 html[data-view=home] .toc .lobby[data-mode=group] .lobby-group{gap:4px;bottom:5%}
@@ -805,4 +813,13 @@ html[data-theme=dark][data-view=home] .cover #theme-toggle{box-shadow:0 1px 2px 
   .many .lobby-page{padding-left:2px}
   .many .lobby-page span{font-size:10px;min-width:4.2em;padding-inline:10px}
   .many .lobby-page .icon{width:10px;height:10px}
+}
+
+/* Keep the lunch countdown above the bottom tabs on 360 × 640 screens.
+   Width only, so showing and hiding the browser bar never resizes the banner. */
+@media(max-width:380px){
+  html[data-view=home] .toc .starter{margin-top:20px}
+  html[data-view=home] .toc .quick-links{margin-top:12px}
+  html[data-view=home] .toc .pin-shelf{margin-top:6px}
+  html[data-view=home] .toc .pin-shelf .shelf-head{padding-bottom:4px}
 }

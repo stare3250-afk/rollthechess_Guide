@@ -168,7 +168,7 @@ function validate(data){
   requireThat(order.length>=14&&order.every((g,i)=>i<14?g.no===i+1:!g.no),'01~14 순서 또는 번호 없는 구역 확인');
   requireThat(ids.has('beginner')&&topics.hero&&topics.growth,'입문 원문 또는 사도·육성 연결 누락');
   const picks=data.suggestions;
-  requireThat(Array.isArray(picks)&&picks.length===3&&new Set(picks).size===3&&picks.every(id=>guides.some(g=>g.id===id)),'추천 공략 3개를 확인하세요.');
+  requireThat(Array.isArray(picks)&&picks.length===3&&new Set(picks).size===3&&picks.every(id=>guides.some(g=>g.id===id)&&!['caution','season'].includes(data.statuses?.[id])),'추천 공략 3개를 확인하세요.');
   requireThat(Array.isArray(data.shortcuts)&&data.shortcuts.length===4&&new Set(data.shortcuts.map(s=>s[0])).size===4&&
     data.shortcuts.every(([id,label])=>guides.some(g=>g.id===id)&&validText(label)),'바로가기 4개 확인');
   const html=text(path.join(root,'index.html'));

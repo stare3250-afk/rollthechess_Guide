@@ -13,7 +13,7 @@ const suspended=new Set(catalog.guides.filter(g=>statusOf(g)==='stop').map(g=>g.
 for(const g of catalog.guides)if(suspended.has(g.parent))suspended.add(g.id);
 catalog.guides=catalog.guides.filter(g=>!suspended.has(g.id));
 catalog.shortcuts=catalog.shortcuts.filter(([id])=>!suspended.has(id));
-catalog.suggestions=catalog.suggestions.filter(id=>!suspended.has(id));
+catalog.suggestions=catalog.suggestions.filter(id=>!suspended.has(id)&&!['caution','season'].includes(catalog.statuses?.[id]));
 function sourceKind(g){
   if(/^https:\/\/(?:gall|m)\.dcinside\.com\//.test(g.url))return '';
   if(/^https:\/\/docs\.google\.com\//.test(g.url))return '외부 문서';
@@ -176,40 +176,183 @@ function sourceStamp(g,kind,compact){
   const {host,publisher,art}=publisherInfo(g);
   return `<span class="stamp offsite" title="${esc(host)}">${art}${compact?'':kind+' · '}${esc(publisher)}</span>`;
 }
-// A refresh of the reader cache alone does not mean an article changed.
+// Use the original publication or a detected edit, never the last fetch.
 const revisions=new Map();
+let indexLoaded=false;
 function recentRevision(date,now=Date.now()){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
   const start=Date.parse(date);
   const today=Math.floor((now+9*3600000)/86400000)*86400000;
   return start<=today&&today-start<7*86400000&&new Date(start).toISOString().slice(0,10)===date?date:'';
 }
-function revisionText(date){return '갱신 · '+date.slice(5).replace('-','.');}
+function updateEntry(g,post){
+  const published=typeof post.date==='string'?post.date.replaceAll('.','-'):'';
+  const date=recentRevision(published)||recentRevision(post.revised);
+  if(date)revisions.set(g.id,{date,label:date===published?'신규':'수정'});
+}
+function currentEntry(id){
+  const entry=revisions.get(id);
+  return recentRevision(entry?.date)?entry:null;
+}
+function revisionText(entry){return entry?entry.label+' · '+entry.date.slice(5).replace('-','.'):'';}
+function latestEntries(){
+  return [...revisions].filter(([id])=>byId.has(id)&&currentEntry(id))
+    .sort((a,b)=>b[1].date.localeCompare(a[1].date));
+}
 function refreshRevisions(){
   for(const tag of document.querySelectorAll('time[data-revision]')){
-    const date=recentRevision(revisions.get(tag.dataset.revision));
-    tag.hidden=!date;
-    tag.dateTime=date;
-    tag.textContent=date?revisionText(date):'';
+    const entry=currentEntry(tag.dataset.revision);
+    tag.hidden=!entry;
+    tag.dateTime=entry?.date||'';
+    tag.textContent=revisionText(entry);
   }
+  const count=$('[data-changes-count]');
+  if(count)count.textContent=indexLoaded?latestEntries().length:'';
+  if($('#desk-panel')?.open&&$('#desk-panel').dataset.panel==='changes')drawChanges();
 }
 window.applyGuideRevisions=(known,posts)=>{
   revisions.clear();
+  indexLoaded=true;
+  for(const g of collections.get('pve')?.rows||[])updateEntry(g,g);
   for(const [no,g] of known){
-    const date=recentRevision(posts[no]?.revised);
-    if(date&&posts[no].no===no)revisions.set(g.id,date);
+    const post=posts[no];
+    if(post?.no===no&&byId.has(g.id))updateEntry(g,post);
   }
   refreshRevisions();
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&revisions.size)refreshRevisions();});
+// 04:00 Korea time is 19:00 UTC on the previous calendar day.
+const dailyKey='rollthechess.daily.1';
+const chores=new Map([
+  ['reward','성물함 보상 받기'],['dispatch','모험회 보상 받고 다시 파견하기'],
+  ['guild','교단 아르바이트와 생산 확인'],['meal','연회장에서 음식 대접하기'],
+  ['shop','상점 무료 상품 받기'],['candy','왕사탕·별사탕 사용량 확인'],
+  ['missions','일일 미션 보상 받기']
+]);
+const dailyDay=(now=Date.now())=>new Date(now+5*3600000).toISOString().slice(0,10);
+let daily={day:'',done:new Set()},localOnly=false,dailyTimer;
+function readDaily(){
+  const day=dailyDay();
+  if(day!==daily.day)daily={day,done:new Set()};
+  if(localOnly)return;
+  try{
+    const data=JSON.parse(localStorage.getItem(dailyKey));
+    const ids=data?.day===day&&Array.isArray(data.done)?data.done:[];
+    daily.done=new Set(ids.filter(id=>chores.has(id)));
+  }catch(err){if(!(err instanceof SyntaxError))localOnly=true;}
+}
+function checkDaily(id,checked){
+  if(!chores.has(id))return;
+  readDaily();
+  if(checked)daily.done.add(id);else daily.done.delete(id);
+  try{localStorage.setItem(dailyKey,JSON.stringify({day:daily.day,done:[...daily.done]}));localOnly=false;}
+  catch{localOnly=true;}
+  drawDaily();
+}
+function drawDaily(){
+  const total=chores.size,n=daily.done.size;
+  for(const count of document.querySelectorAll('[data-daily-count]'))count.textContent=n+'/'+total;
+  const panel=$('#desk-panel');
+  if(!panel?.open||panel.dataset.panel!=='daily')return;
+  for(const box of panel.querySelectorAll('[data-chore]'))box.checked=daily.done.has(box.dataset.chore);
+  $('#desk-save').textContent=localOnly?'이 탭을 닫으면 기록이 사라져요.':'이 브라우저에 저장돼요.';
+  $('#daily-status').textContent=n===total?'오늘 숙제 끝!':(total-n)+'개 남았어요';
+}
+function syncDesk(){
+  readDaily();
+  drawDaily();
+  refreshRevisions();
+  clearTimeout(dailyTimer);
+  // Refresh article dates at midnight, then the checklist at 04:00.
+  const now=Date.now(),day=86400000;
+  const wait=Math.min(...[5,9].map(h=>day-((now+h*3600000)%day)));
+  dailyTimer=setTimeout(syncDesk,wait+50);
+}
+function dailySheet(){
+  const guide=byId.get('tasks');
+  return `<p>매일 오전 4시 초기화 · 한국 시간</p>
+    <div class="chore-list">${[...chores].map(([id,label])=>`<label><input type="checkbox" data-chore="${id}"><span>${label}</span></label>`).join('')}</div>
+    <div class="chore-bottom"><strong role="status" id="daily-status"></strong>${guide?`<a ${guideLink(guide)}>숙제 공략 ${svg('out')}</a>`:''}</div>
+    <small id="desk-save"></small>`;
+}
+content.addEventListener('change',e=>{
+  const id=e.target.dataset?.chore;
+  if(id)checkDaily(id,e.target.checked);
+});
+window.addEventListener('storage',e=>{if(e.key===dailyKey||e.key===null)syncDesk();});
+window.addEventListener('pageshow',syncDesk);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDesk();});
+syncDesk();
+
+
+function deskTools(){
+  readDaily();
+  return `<div class="desk-tools">
+    <button type="button" data-desk="daily" aria-haspopup="dialog">${svg('note')}오늘 숙제 <b data-daily-count>${daily.done.size}/${chores.size}</b></button>
+    <button type="button" data-desk="changes" aria-haspopup="dialog" title="최근 7일 신규·수정 공략">${svg('clock')}최근 7일 <b data-changes-count>${indexLoaded?latestEntries().length:''}</b></button>
+  </div>`;
+}
+function drawChanges(){
+  const filter=$('#desk-panel [aria-pressed=true]')?.dataset.kind||'전체';
+  const items=latestEntries();
+  for(const b of document.querySelectorAll('#desk-panel [data-kind]')){
+    const n=items.filter(([,r])=>b.dataset.kind==='전체'||b.dataset.kind===r.label).length;
+    b.textContent=b.dataset.kind+' '+n;
+  }
+  const rows=items.filter(([,r])=>filter==='전체'||r.label===filter);
+  $('#desk-list').innerHTML=rows.map(([id,entry])=>{
+    const g=byId.get(id);
+    return `<a data-kind-name="${entry.label}" ${guideLink(g)}><time datetime="${entry.date}">${entry.date.slice(5).replace('-','.')}</time><em>${entry.label}</em><span>${esc(g.title)}${marks[statusOf(g)]?' · '+marks[statusOf(g)]:''}</span>${svg('out')}</a>`;
+  }).join('')||`<p>${indexLoaded?'최근 7일간 해당하는 공략이 없어요.':'공략을 불러오는 중이에요.'}</p>`;
+}
+function openDesk(type){
+  const panel=$('#desk-panel');
+  panel.dataset.panel=type;
+  const heading=type==='daily'?'오늘 숙제 <b data-daily-count></b>':'최근 7일 공략';
+  const header=`<header><h2 id="desk-title">${heading}</h2><button type="button" data-close-desk aria-label="닫기" autofocus>${svg('cross')}</button></header>`;
+  if(type==='daily'){
+    panel.innerHTML=header+dailySheet();
+    panel.showModal();
+    syncDesk();
+    return;
+  }
+  panel.innerHTML=header+`<p>원문 작성일과 본문 수정 확인일 기준</p>
+    <div class="change-tabs">${['전체','신규','수정'].map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k==='전체'}">${k}</button>`).join('')}</div>
+    <div id="desk-list"></div><p id="index-error" hidden>날짜 정보를 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>`;
+  drawChanges();
+  panel.showModal();
+  const request=typeof quickBook!=='undefined'?quickBook.load():Promise.resolve({});
+  request.then(()=>{
+    if(!panel.isConnected||!panel.open||panel.dataset.panel!==type)return;
+    $('#index-error').hidden=indexLoaded;
+    if(!indexLoaded)$('#desk-list').innerHTML='';
+  });
+}
+// Close before the reader opens so focus returns to the correct trigger.
+content.addEventListener('click',e=>{
+  const link=e.target.closest('#desk-panel a[data-guide]');
+  if(link)link.closest('dialog').close();
+});
+document.addEventListener('click',e=>{
+  const trigger=e.target.closest('[data-desk]');
+  if(trigger){openDesk(trigger.dataset.desk);return;}
+  const panel=e.target.closest('#desk-panel');
+  if(!panel)return;
+  const filter=e.target.closest('[data-kind]');
+  if(filter){
+    panel.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b===filter));
+    drawChanges();
+    $('#desk-list').scrollTop=0;
+  }else if(e.target.closest('[data-close-desk]'))panel.close();
+});
+
 function stamps(g,compact=false,showSource=true){
   const kind=sourceKind(g),status=statusOf(g),label=marks[status];
   const basis=status==='current'?g.checked:g.basis;
-  const date=recentRevision(revisions.get(g.id));
-  const revision=kind?'':`<time data-revision="${g.id}" title="원문 변경 확인일"${date?' datetime="'+date+'"':' hidden'}>${date?revisionText(date):''}</time>`;
+  const entry=currentEntry(g.id);
+  const revision=kind?'':`<time data-revision="${g.id}" title="원문 작성일 또는 수정 확인일"${entry?' datetime="'+entry.date+'"':' hidden'}>${revisionText(entry)}</time>`;
   if(!label&&(!kind||!showSource))return revision;
   const detail=basis?esc(basis.replaceAll('-','.')):'';
-  return `<span class="guide-stamps">${label?`<span class="stamp mark-${status}" title="${label} ${detail}">${label}${detail&&!compact?' · '+detail:''}</span>`:''}${kind&&showSource?sourceStamp(g,kind,compact):''}</span>${revision}`;
+  return `<span class="guide-stamps">${label?`<span class="stamp mark-${status}" title="${label} ${detail}">${label}${detail&&!compact?' · '+detail+(status==='caution'?' 기준':''):''}</span>`:''}${kind&&showSource?sourceStamp(g,kind,compact):''}</span>${revision}`;
 }
 window.guideStamps=stamps;
 function ribbonTheme(g){
@@ -224,19 +367,25 @@ function illustration(g,eager=false){
 }
 const homeHints={
   tasks:'성물함 수령부터 모험회 파견까지',
+  elief:'침략·대충돌 보상과 무료 패키지',
   board:'황크 효과와 관문별 비용',
   macro:'매크로 다운로드와 사용법'
 };
-function pinShelf(){
+// Keep the three positions and the heading link stable for this visit to Home.
+let homeShelf=null;
+function shelfSelection(){
   const pinned=[...saved].reverse().slice(0,previewLimit);
   const picks=[...pinned,...catalog.suggestions.filter(id=>!saved.has(id))].slice(0,previewLimit);
   const mixed=pinned.length>0&&pinned.length<picks.length;
+  return {picks,mixed,hasSaved:pinned.length>0};
+}
+function pinShelf({picks,mixed,hasSaved}=shelfSelection()){
   if(!picks.length)return '';
-  return `<div class="shelf-head"><h2>${svg('mark')}${mixed?'책갈피 · 추천 공략':saved.size?'내 책갈피':'추천 공략'}</h2>
-    <a href="${!saved.size?'#all':'#saved'}">${mixed?'내 책갈피':saved.size?'모두 보기':'전체 보기'}${svg('next')}</a></div>
+  return `<div class="shelf-head"><h2>${svg('mark')}${mixed?'책갈피 · 추천 공략':hasSaved?'내 책갈피':'추천 공략'}</h2>
+    <a href="${hasSaved?'#saved':'#all'}">${mixed?'내 책갈피':hasSaved?'모두 보기':'전체 보기'}${svg('next')}</a></div>
     <div class="pins count-${picks.length}">${picks.map(id=>{
       const g=byId.get(id);
-      const title='<strong>'+esc(g.title)+'</strong>';
+      const title='<strong>'+esc(mobile?.matches&&id==='elief'?'엘리프 수급처':g.title)+'</strong>';
       const hint=homeHints[id]||g.summary;
       const copy=mobile?.matches?title:`<div class="entry-copy">${title}${hint?'<small>'+esc(hint)+'</small>':''}</div>`;
       return `<article class="pin ${ribbonTheme(g)}">
@@ -415,7 +564,7 @@ function quickLinks(){
     </a>`;
   }).join('')}</nav>`;
 }
-function home(){
+function home(selection){
   const compact=!!mobile?.matches;
   const schedule=window.guideAgenda?.home(lounge?.events,compact)||'';
   const guide=byId.get('lunch');
@@ -428,7 +577,7 @@ function home(){
     </span>
     <svg aria-hidden="true" class="pencil-arrow" viewBox="0 0 49 29" fill="none"><path d="M3 18Q22 9 45 13M29 3Q36 8 45 13Q39 17 31 25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.7"/><path d="M5 18Q15 12 40 15M32 4L45 13L31 23" stroke="currentColor" opacity=".4" stroke-width="2"/></svg>
   </a>`;
-  const shelf=`<section class="pin-shelf">${pinShelf()}</section>`;
+  const shelf=`<section class="pin-shelf">${pinShelf(selection)}${deskTools()}</section>`;
   const news=`<section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>`;
   const stats='<div id="home-stats"></div>';
   // Keep DOM and keyboard order in sync with each layout.
@@ -442,10 +591,20 @@ function home(){
   return `<div class="toc">
     ${sections.join('\n    ')}
     <div class="recent-slot">${recentList()}</div>
-  </div>`;
+  </div><dialog id="desk-panel" aria-labelledby="desk-title"></dialog>`;
 }
 function markLabel(g){
-  return esc(g.title + (saved.has(g.id)?' 책갈피 해제':' 책갈피 추가'));
+  return esc(markText(g));
+}
+function markText(g){
+  return g.title + (saved.has(g.id)?' 책갈피 해제':' 책갈피 추가');
+}
+function syncBookmark(button){
+  const guide=byId.get(button.dataset.id);
+  if(!guide)return;
+  button.setAttribute('aria-pressed',String(saved.has(guide.id)));
+  button.title=markText(guide);
+  button.setAttribute('aria-label',button.title);
 }
 function saveButton(g){
   const label=markLabel(g);
@@ -799,8 +958,59 @@ function featureRow(hit){
     ${svg(hit.url?'out':'next')}
   </${tag}>`;
 }
+// Apostles share the search field with guides. Only resolve a full name or
+// a known nickname, so a partial guide query can still be narrowed normally.
+const heroIndex=new Map(),heroList=[];
+for(const [name,slug,race,type,line,role,favorite,likes,dislikes,aliases,reroll] of window.guideApostles||[]){
+  const hero={name,slug,race,type,line,role,favorite,likes,dislikes,reroll,base:name.split('(')[0]};
+  heroList.push(hero);
+  for(const alias of aliases)if(!heroIndex.has(clean(alias)))heroIndex.set(clean(alias),hero);
+  heroIndex.set(clean(name),hero);
+}
+function findHero(q){
+  const key=q.replace(/^사도/,'').replace(/음식취향표?|음식추천|좋아하는음식|싫어하는음식|음식|선호도|취향|연회장|요리|선물|스킬|어사이드|추천|리세|스토리맵?|공략|정보|성격|종족|조합|픽률/g,'');
+  return heroIndex.get(q)||heroIndex.get(key);
+}
+function heroOptions(list){
+  if(!list.length)return '';
+  return `<div class="hero-options">${list.map(h=>`<button type="button" data-hero-name="${esc(h.name)}">${esc(h.name)}${svg('next')}</button>`).join('')}</div>`;
+}
+function heroResult(hero,q){
+  if(!hero){
+    if(q.length<2)return '';
+    return heroOptions(heroList.filter(h=>initialQuery(q)?initials(clean(h.name)).startsWith(q):clean(h.name).startsWith(q)).slice(0,6));
+  }
+  const {name,slug,race,type,line,role,favorite,likes,dislikes,reroll}=hero;
+  const pick=byId.get('pick'),recommend=byId.get('recommend'),story=byId.get('story-map'),food=byId.get('food-web');
+  const skill=pick&&/^[a-z0-9-]+$/.test(slug)?pick.url+'apostle/'+slug+'.html':pick?.url;
+  const link=(url,label)=>url?`<a ${ext(url)}>${label}${svg('out')}</a>`:'';
+  const others=heroList.filter(h=>h!==hero&&h.base===hero.base);
+  return `<section class="hero-guide" aria-labelledby="hero-title">
+    <div class="hero-name"><h3 id="hero-title" tabindex="-1">${esc(name)}</h3><span>${[race,type,line,role].map(esc).join(' · ')}</span></div>
+    ${heroOptions(others)}
+    <dl>${[['최애',favorite],['좋아함',likes],['싫어함',dislikes]].map(([title,items])=>`<div><dt>${title}</dt><dd>${esc(items)}</dd></div>`).join('')}</dl>
+    <div class="hero-links">
+      ${link(skill,'스킬·어사이드')}
+      ${link(recommend&&recommend.url+(reroll?'#'+reroll:''),'리세 추천표')}
+      ${link(story?.url,'스토리맵')}
+    </div>
+    <small>자료 ${link(food?.url,'연회장 음식 검색')} ${link(pick?.url,'트릭컬 사도 가이드')}</small>
+  </section>`;
+}
+content.addEventListener('click',e=>{
+  const choice=e.target.closest('[data-hero-name]');
+  if(!choice)return;
+  query.value=choice.dataset.heroName;
+  queryHash=location.hash;
+  render(false,true);
+  content.querySelector('#hero-title')?.focus({preventScroll:true});
+});
+
 function results(text){
-  const q = clean(text);
+  const raw=clean(text),hero=text.includes('*')?null:findHero(raw);
+  const profile=heroResult(hero,raw);
+  if(hero)text=hero.name;
+  const q=clean(text);
   const cardQuestion=q==='카강'||/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
   const found = searchableGuides.filter(g=>tokens.length&&tokens.every(t=>initialQuery(t)?
@@ -808,7 +1018,7 @@ function results(text){
     terms.get(g.id).includes(t)));
   const card=byId.get('card-level');
   if(cardQuestion&&card&&!found.includes(card))found.push(card);
-  const parts=matchParts(text);
+  const parts=matchParts(text==='시온 더 다크불릿'?'시온':text);
   const shown=new Set(parts.map(g=>g.parent));
   found.push(...parts);
   const score=g=>{
@@ -818,10 +1028,10 @@ function results(text){
   found.sort((a,b)=>score(a)-score(b));
   const channels=official.filter(c=>q&&matchesWords(c.title+' '+c.icon,q));
   const features=homeMatches(q,tokens);
-  const total=features.length+found.length+channels.length;
+  const total=features.length+found.length+channels.length+(profile?1:0);
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    profile+features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
 function empty(title,msg,label,to='#all'){
@@ -1044,7 +1254,9 @@ function mobileLeaf(back){
 function mobileTurn(mode,paint){
   const root=document.documentElement,target=page;
   const fallback=()=>{paint();mobileLeaf(mode==='backward');};
-  if(typeof document.startViewTransition!=='function')return fallback();
+  // Narrow desktop windows can lack a working snapshot compositor (WebKitGTK).
+  // Keep the CSS page turn there and reserve viewport snapshots for touch devices.
+  if(typeof document.startViewTransition!=='function'||!window.matchMedia?.('(any-pointer: coarse)').matches)return fallback();
   root.dataset.pageTurn=mode;
   let turn;
   try{
@@ -1794,6 +2006,8 @@ function anchorSheet(){
 }
 // The compact cover shares the desktop search field and phone reader.
 const searchToggle=$('#mobile-search');
+const agendaToggle=$('#mobile-agenda');
+agendaToggle.addEventListener('click',()=>window.guideAgenda?.openEvent());
 function setMobileSearch(open){
   searchToggle.setAttribute('aria-expanded',String(open));
   searchToggle.setAttribute('aria-label',open?'검색 닫기':'검색 열기');
@@ -1877,6 +2091,8 @@ function render(animate=true,resetScroll=false){
 }
 function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},mode){
   document.documentElement.dataset.view=page.name;
+  if(page.name!=='home')homeShelf=null;
+  agendaToggle.hidden=!(mobile?.matches&&page.name==='home'&&window.guideAgenda?.openEvent);
   if(mobile?.matches&&page.name==='begin')$('#mobile-title small').textContent=studyIds.length+'개';
   const origin=mode==='filter'?directoryState():null;
   const activeCover=resetScroll?content.querySelector('.cover-choice:focus-visible')?.dataset.cover:null;
@@ -1896,7 +2112,7 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   else if(route==='all')body=all('',topic,audience,boss);
   else if(route==='saved')body=bookmarkPage();
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
-  else body=home();
+  else body=home(homeShelf??=shelfSelection());
   content.innerHTML=body;
   window.guideScenes?.prepare();
   if(content.querySelector('.guide-covers a[data-cover=pve]:not([aria-current])'))clashFilm.prepare();else clashFilm.reset();
@@ -1987,17 +2203,7 @@ document.addEventListener('click',e=>{
     if (adding)saved.add(id);else saved.delete(id);
     let msg=adding?'책갈피에 담았어요.':'책갈피에서 뺐어요.';
     try {localStorage.setItem(key,JSON.stringify([...heldSaved,...saved]));} catch {msg='이 탭에서만 책갈피가 유지돼요.';}
-    const shelf=save.closest('.pin-shelf');
-    if(shelf){
-      if(adding)bookmarkFlight(save);
-      const index=[...shelf.querySelectorAll('.ribbon')].indexOf(save);
-      shelf.innerHTML=pinShelf();
-      updateCount();
-      const controls=shelf.querySelectorAll('.ribbon');
-      const active=shelf.querySelector('[data-id="'+id+'"]')||controls[Math.min(index,controls.length-1)];
-      active?.focus({preventScroll:true});
-      pulse(active,[{transform:'translateY(-4px)'},{transform:'none'}],240);
-    }else if(location.hash==='#saved'&&!query.value.trim()){
+    if(location.hash==='#saved'&&!query.value.trim()){
       const previous=savedPositions();
       const index=[...content.querySelectorAll('.save')].indexOf(save);
       render(false);
@@ -2005,11 +2211,10 @@ document.addEventListener('click',e=>{
       const controls=content.querySelectorAll('.save');
       (controls[Math.min(index,controls.length-1)]||content.querySelector('a'))?.focus({preventScroll:true});
     }else{
-      save.setAttribute('aria-pressed',String(adding));
-      save.title=save.getAttribute('aria-label').replace(/추가$|해제$/,adding?'해제':'추가');
-      save.setAttribute('aria-label',save.title);
+      syncBookmark(save);
       updateCount();
       if(adding)bookmarkFlight(save);
+      if(save.closest('.pin-shelf'))pulse(save,[{transform:'translateY(-4px)'},{transform:'none'}],240);
     }
     notify(msg); return;
   }
@@ -2046,7 +2251,14 @@ window.addEventListener('hashchange',async()=>{
 window.addEventListener('storage',e=>{
   if(e.key===motionKey||e.key===null)applyMotion(e.newValue);
   if(e.key===historyKey||e.key===preferenceKey||e.key===null)readHistory();
-  if(e.key===key||e.key===null){readSaved();render(false);}
+  if(e.key===key||e.key===null){
+    readSaved();
+    if(page?.name==='home'&&content.querySelector('.pin-shelf')){
+      content.querySelectorAll('.pin-shelf .ribbon').forEach(syncBookmark);
+      updateCount();
+      if(e.key===null)refreshHistory();
+    }else render(false);
+  }
   else if(e.key===historyKey||e.key===preferenceKey){
     if(page?.name==='saved')render(false);
     else refreshHistory();
@@ -2064,7 +2276,7 @@ $('#search').addEventListener('submit',e=>{e.preventDefault();query.blur();rende
 function clearInput(){query.value='';render(false);query.focus();}
 $('#reset').addEventListener('click',clearInput);
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open||$('#agenda')?.open)return;
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||$('#phone')?.open||$('#agenda')?.open||$('#desk-panel')?.open)return;
   if(e.target.closest?.('details.reading input'))return;
   if(e.key==='/'&&document.activeElement!==query){e.preventDefault();if(mobile?.matches)setMobileSearch(true);query.focus();query.select();}
   if(e.key==='Escape'&&mobile?.matches&&searchToggle.getAttribute('aria-expanded')==='true'){e.preventDefault();closeMobileSearch();return;}

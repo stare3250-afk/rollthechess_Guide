@@ -27,7 +27,7 @@ function setup(storage,tabStorage=store,reduce=true){
   const env={document,window,location:{hash:'#home'},localStorage:storage,sessionStorage:tabStorage,
     matchMedia:()=>({matches:reduce}),setTimeout:()=>0,clearTimeout(){}};
   vm.createContext(env);
-  vm.runInContext(read('catalog.js')+'\n'+read('app.js'),env);
+  vm.runInContext(read('catalog.js')+'\n'+read('apostles.js')+'\n'+read('app.js'),env);
   return code=>vm.runInContext(code,env);
 }
 const run=setup(store),list=()=>Array.from(run('recent'));
@@ -332,6 +332,27 @@ run('readHistory()');assert.deepEqual(list(),['board','tasks']);
 const blocked=()=>{throw Error('storage disabled')};
 const fallback=setup({getItem:blocked,setItem:blocked,removeItem:blocked});
 click('tasks');assert.deepEqual(Array.from(fallback('recent')),['tasks']);
+// Home keeps the visible cards and link until the next visit, even without storage.
+{
+  const ui=setup({getItem:blocked,setItem:blocked,removeItem:blocked});
+  const visible=Array.from(ui('homeShelf.picks'));
+  const id=visible.at(-1);
+  const shelf={set innerHTML(value){throw Error('Replaced the visible cards');}};
+  const attributes={};
+  const button={dataset:{id},closest:s=>s==='.pin-shelf'?shelf:null,
+    setAttribute:(name,value)=>{attributes[name]=value;}};
+  const toggle=()=>ui('document').handlers.click({target:{closest:s=>s==='[data-id]'?button:null}});
+  toggle();
+  assert.equal(attributes['aria-pressed'],'true');
+  assert.match(attributes['aria-label'],/책갈피 해제$/);
+  assert.deepEqual(Array.from(ui('homeShelf.picks')),visible);
+  assert.match(ui('pinShelf(homeShelf)'),/href="#all"/);
+  assert.equal(ui('shelfSelection().picks[0]'),id);
+  toggle();
+  assert.equal(attributes['aria-pressed'],'false');
+  assert.match(button.title,/책갈피 추가$/);
+  assert.equal(ui('saved.size'),0);
+}
 // A new tab does not inherit sessionStorage. A choice on the ribbon should
 // still win over the PC's default, and turning it off must also be remembered.
 function motionPreferences(){
@@ -511,5 +532,46 @@ async function feedback(){
   ui('stopTurn()');await last.done;
   assert.deepEqual(Array.from(ui('renders')),['#all/advanced']);
 }
+// Daily progress, Korean date boundaries, stale posts and apostle search.
+{
+  const data=new Map();
+  const local={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
+  const check=setup(local);
+  check('Date.now=()=>Date.parse("2026-12-25T19:00:00Z")');
+  assert.equal(check('dailyDay()'),'2026-12-26');
+  assert.equal(check('dailyDay(Date.parse("2026-12-25T18:59:59Z"))'),'2026-12-25');
+  check('checkDaily("meal",true);checkDaily("reward",true);checkDaily("meal",false);checkDaily("fake",true)');
+  assert.equal(check('daily.done.size'),1);
+  check('daily.done.clear();readDaily()');
+  assert.equal(check('daily.done.has("reward")'),true);
+  check('Date.now=()=>Date.parse("2026-12-26T19:00:00Z");syncDesk()');
+  assert.equal(check('daily.done.size'),0);
+  check('Date.now=()=>Date.parse("2026-12-26T00:00:00Z")');
+  assert.equal(check('recentRevision("2026-12-19")'),'');
+  assert.equal(check('recentRevision("2026-12-20")'),'2026-12-20');
+  assert.equal(check('recentRevision("2026-12-27")'),'');
+  assert.equal(check('recentRevision("2026-02-30",Date.parse("2026-03-03"))'),'');
+  check(`window.applyGuideRevisions(new Map([['1',byId.get('elief')],['2',byId.get('tasks')],
+    ['3',byId.get('board')],['4',byId.get('macro')]]),{
+    1:{no:'1',date:'2026.12.23',revised:'2026-12-26'},2:{no:'2',date:'2025.10.25',revised:'2026-12-25'},
+    3:{no:'3',checked:'2026-12-26'},4:{no:'43',revised:'2026-12-25'}})`);
+  assert.match(check('stamps(byId.get("elief"))'),/신규 · 12.23/);
+  assert.match(check('stamps(byId.get("tasks"))'),/수정 · 12.25/);
+  assert.ok(check('!currentEntry("board")&&!currentEntry("macro")'));
+  assert.ok(check('catalog.suggestions.every(id=>!["caution","season","stop"].includes(catalog.statuses[id]))'));
+  assert.equal(check('heroList.length'),140);
+  assert.ok(check('heroList.every(h=>findHero(clean(h.name))===h&&h.favorite&&h.likes&&h.dislikes&&/^[a-z0-9-]+$/.test(h.slug))'));
+  assert.match(check('results("버터 음식")'),/캬라멜 팝콘[\s\S]+apostle\/butter\.html/);
+  assert.match(check('results("왕르핀")'),/에르핀\(왕도\)/);
+  assert.match(check('results("ㅂㅌ")'),/data-hero-name="버터"/);
+  assert.match(check('results("크레페")'),/크레페\(맛들림\)/);
+  assert.match(check('results("우이(기억) 추천")'),/recommend\.html#reroll\/reroll_support/);
+  assert.equal(check('findHero(clean("신비")).name'),'비비(신성)');
+  assert.equal(check('findHero(clean("비비")).race'),'용족');
+  assert.doesNotMatch(check('results("일일 숙제")'),/class="hero-guide"/);
+  const blocked=setup({getItem(){throw Error()},setItem(){throw Error()}});
+  assert.ok(blocked('checkDaily("reward",true);readDaily();localOnly&&daily.done.has("reward")'));
+}
+
 feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 새 탭 및 저장 차단 시 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))
   .catch(error=>{console.error(error);process.exitCode=1;});

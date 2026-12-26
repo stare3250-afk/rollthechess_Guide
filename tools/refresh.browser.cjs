@@ -241,6 +241,18 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   });
   await checkEpithet(returned.locator('.lobby-deadline .ag-epithet'));
   assert.deepEqual(await portraits(),['crepe']);
+  // Returning to the top can precede the address bar expanding again.
+  for(const [width,height] of [[360,710],[390,780]]){
+    await returned.setViewportSize({width,height});
+    await returned.evaluate(()=>scrollTo(0,0));
+    const banner=await rect('.ag-home'),crepe=await rect('.lobby-art img');
+    await returned.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+    assert.ok(await returned.evaluate(()=>scrollY>0));
+    await returned.setViewportSize({width,height:height+70});
+    await returned.evaluate(()=>scrollTo(0,0));
+    assert.deepEqual(await rect('.ag-home'),banner);
+    assert.deepEqual(await rect('.lobby-art img'),crepe);
+  }
   await scene(returned.locator('.lobby'),'미스틱','moon.jpg');
   assert.equal(await returned.locator('.lobby-options button').count(),2);
   assert.match(await returned.locator('.lobby-page').innerText(),/1\s*\/\s*2/);

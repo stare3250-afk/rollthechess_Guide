@@ -164,7 +164,8 @@ html .cover:has(#mobile-search[aria-expanded="true"]) :is(.brand,.scene,.mobile-
 /* Home. The same bound pages continue beneath the full-width pickup lobby. */
 html[data-view=home]{
   --spine:10px;--edge:4px;--binding:#33594f;--bottom:calc(62px + env(safe-area-inset-bottom));
-  --lobby-height:clamp(190px,100dvh - 610px,223px);--paper-left:clamp(11px,3.6vw,18px);
+  /* Keep the banner and notebook binding still when the address bar slides. */
+  --lobby-height:clamp(159px,100vw - 200px,223px);--paper-left:clamp(11px,3.6vw,18px);
   --paper-right:clamp(12px,3.95vw,20px);--rule:linear-gradient(#77999e15 1px,transparent 1px),linear-gradient(90deg,#77999e15 1px,transparent 1px);
   --grid-paper:linear-gradient(90deg,#dacbad30,transparent 16px),linear-gradient(90deg,transparent 13px,#da836c55 13px 14px,transparent 14px),var(--rule),#fffdf6
 }
@@ -615,7 +616,7 @@ html[data-view=home]{
   [data-view=begin]{--study-offset:0px}
 }
 
-/* Adjust the cover and shelf as the browser's address bar changes height. */
+/* Compact the notebook contents on smaller screens. */
 @media(max-width:350px){
   .toc .quick-links .quick-label{font-size:11.4px}
   .toc .quick-links .icon{right:0}
@@ -632,16 +633,6 @@ html[data-view=home]{
   .record-picked::before{left:-2px;width:14px;height:14px;font-size:10px}
 }
 @media(max-height:803px){
-  html[data-view=home]{--lobby-height:clamp(152px,100dvh - 571px,190px)}
-  [data-view=home] .cover:not(:has([aria-expanded=true])){top:6px}
-  .lobby .lobby-deadline strong{font-size:25px;margin-block:6px 0}
-  .lobby-options button{width:30px;height:30px}
-  /* Keep two full pickup names and the portrait controls above the binding. */
-  .lobby[data-mode=double] .lobby-deadline strong{margin-top:4px}
-  .lobby[data-mode=double] .lobby-until{min-height:20px}
-  .lobby[data-mode=double] .lobby-switch{margin-top:1px}
-  .lobby-until{min-height:23px;font-size:13px}
-  .lobby-art{height:86%;width:51%}
   .toc .quick-links a{min-height:63px}
   .toc .quick-links .quick-art{width:42px}
   .toc .starter{min-height:55px}
@@ -650,10 +641,7 @@ html[data-view=home]{
   .toc .pin-image{max-height:clamp(34px,100dvh - 707px,46px)}
 }
 @media(max-height:739px){
-  html[data-view=home]{--lobby-height:clamp(159px,100dvh - 526px,191px);--bottom:calc(57px + env(safe-area-inset-bottom))}
-  .lobby-label{font-size:11px;padding:3px 5px 3px 7px}
-  .lobby .lobby-label .ag-tag{font-size:12px}
-  .lobby-art{height:89%}
+  html[data-view=home]{--bottom:calc(57px + env(safe-area-inset-bottom))}
   .toc .quick-links{margin-inline:-3px}
   .toc .quick-links a{min-height:60px}
   .toc .quick-links .quick-art{height:39px;width:39px}
@@ -670,13 +658,6 @@ html[data-view=home]{
   #home-stats .record-top,#home-stats .record-source{min-height:20px}
   .toc .pin-image{max-height:clamp(34px,100dvh - 635px,53px)}
 }
-@media(max-height:697px){
-  [data-view=home] .cover:not(:has([aria-expanded=true])){top:4px}
-  .lobby-info{top:23%}
-  .lobby .lobby-deadline strong{font-size:23px;margin-top:3px;padding-bottom:1px}
-  .lobby-until{min-height:21px}
-  .lobby-switch{margin-top:2px}
-}
 @media(max-height:665px){
   .toc .pin>a{position:relative}
   .toc .pins:not(.count-1) .pin-image{height:clamp(40px,100dvh - 600px,55px);max-height:none}
@@ -688,14 +669,37 @@ html[data-view=home]{
   .starter-art{height:48px}
 }
 @media(min-height:804px) and (max-height:864px){.toc .pin-image{max-height:51px}}
-@media(min-height:850px){
+
+/* Match the pickup controls to the width that sets the banner height. */
+@media(min-width:423px){
   .lobby-info{top:26%}
+}
+@media(max-width:390px){
+  [data-view=home] .cover:not(:has([aria-expanded=true])){top:6px}
+  .lobby .lobby-deadline strong{font-size:25px;margin-block:6px 0}
+  .lobby-options button{width:30px;height:30px}
+  /* Keep two full pickup names and the portrait controls above the binding. */
+  .lobby[data-mode=double] .lobby-deadline strong{margin-top:4px}
+  .lobby[data-mode=double] .lobby-until{min-height:20px}
+  .lobby[data-mode=double] .lobby-switch{margin-top:1px}
+  .lobby-until{min-height:23px;font-size:13px}
 }
 @media(max-width:380px){
   .lobby:is([data-mode=group],[data-mode=double]) .lobby-label{gap:3px;padding-inline:5px;font-size:11px;letter-spacing:-.04em}
   .lobby:is([data-mode=group],[data-mode=double]) .lobby-label .ag-tag{font-size:11px;letter-spacing:-.03em}
   .lobby-options button{width:clamp(28px,8.4vw,30px);height:clamp(28px,8.4vw,30px)}
   .lobby-page{padding-left:3px}
+}
+@media(max-width:375px){
+  .lobby-label{font-size:11px;padding:3px 5px 3px 7px}
+  .lobby .lobby-label .ag-tag{font-size:12px}
+}
+@media(max-width:365px){
+  [data-view=home] .cover:not(:has([aria-expanded=true])){top:4px}
+  .lobby-info{top:23%}
+  .lobby .lobby-deadline strong{font-size:23px;margin-top:3px;padding-bottom:1px}
+  .lobby-until{min-height:21px}
+  .lobby-switch{margin-top:2px}
 }
 @media(max-width:340px){
   .lobby-options{gap:4px}

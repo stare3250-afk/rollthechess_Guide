@@ -168,7 +168,26 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await page.locator('#query').fill('리세');
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   assert.equal(await page.locator('#query').inputValue(),'리세');
+  // Check actual samples after gain, including navigation to an internal route.
+  await page.evaluate(()=>{
+    const connect=GainNode.prototype.connect;
+    GainNode.prototype.connect=function(target,...args){
+      if(target===this.context.destination){
+        delete GainNode.prototype.connect;
+        const meter=this.context.createAnalyser();
+        meter.fftSize=32768;
+        connect.call(this,meter);
+        const samples=new Float32Array(meter.fftSize);
+        window.menuTapAudible=()=>{
+          meter.getFloatTimeDomainData(samples);
+          return samples.some(v=>Math.abs(v)>.12);
+        };
+      }
+      return connect.call(this,target,...args);
+    };
+  });
   await page.locator('#tabs a[href="#all"]').click();
+  await page.waitForFunction(()=>window.menuTapAudible?.());
   await page.locator('.guide-covers').waitFor();
   assert.equal(documentChecks,beforeSearch);
   await page.locator('.expanded [data-cover=contents]').click();

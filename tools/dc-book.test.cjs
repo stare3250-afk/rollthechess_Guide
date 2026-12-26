@@ -21,8 +21,9 @@ test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번�
   const dc=list.filter(g=>/https:\/\/(gall|m)\.dcinside\.com\//.test(g.url));
   assert.equal(all.size,dc.length);
   assert.equal(all.get('2628374'),'board');
-  assert.equal(all.get('4041280'),'pve-4041280');
-  assert.ok(!records({...cat,statuses:{pve:'stop'}},[]).has('4041280'));
+  assert.equal(all.get('3933378'),'pve-3933378');
+  assert.ok(!records({...cat,statuses:{pve:'stop'}},[]).has('3933378'));
+  for(const old of cat.legacyBosses)assert.ok(!all.has(old.id.slice(4)));
   for(const held of cat.held||[])assert.ok(![...all.values()].includes(held.id));
   assert.equal(records(cat,['2628374']).size,all.size-1);
   assert.equal(records({...cat,guides:[...cat.guides,...cat.guides]},[]).size,all.size);

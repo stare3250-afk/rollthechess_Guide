@@ -21,6 +21,11 @@ function phoneRelated(g){
   if(g.id==='beginner')return studyIds.map(id=>byId.get(id));
   if(g.id==='rank')return collections.get('level')?.rows.filter(row=>row.title.includes('랭크'))||[];
   if(collections.has(g.id))return [...collections.get(g.id).rows,...guides.filter(x=>x.parent===g.id)];
+  if(g.parent==='pve'){
+    const mode=[...pveModes.values()].find(m=>m.groups.some(group=>group.rows.includes(g)));
+    if(!mode)return [byId.get('pve')].filter(Boolean);
+    return [byId.get('pve'),...mode.groups.flatMap(group=>group.rows).filter(row=>row!==g)];
+  }
   if(g.part)return [byId.get(g.parent)];
   const related=guides.filter(x=>x.parent===g.id);
   const parent=byId.get(g.parent);
@@ -179,7 +184,7 @@ function startPhone(){
     animate(false,()=>{dialog.close();release();});
   }
   function links(rows){
-    return rows.map(g=>`<a class="phone-row" ${guideLink(g)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}${g.parent==='pve'?`<small class="boss-date">${esc(g.mode)} · ${esc(g.date)}</small>`:''}${phoneStamps(g,true)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
+    return rows.map(g=>`<a class="phone-row" ${guideLink(g,true)}>${shortcutIcon(g.id)||svg('call')}<span>${esc(g.title)}${g.parent==='pve'?`<small class="boss-date">${esc(g.mode)} · ${esc(g.date)}</small>`:''}${phoneStamps(g,true)}</span>${svg(externalGuides.has(g.id)?'out':'next')}</a>`).join('');
   }
   function homeScreen(){
     title.textContent='서마터펀';
@@ -194,17 +199,28 @@ function startPhone(){
       ${history.length?`<h3>최근 본 공략</h3>${links(history.map(id=>byId.get(id)))}`:''}
     </section>`;
   }
+  function phoneIndex(g,text=''){
+    if(g.id==='pve'){
+      return [...pveModes.values()].map(mode=>mode.groups.map(group=>{
+        const rows=group.rows.filter(row=>!text.trim()||bossMatch(row,text));
+        const label=group.name===mode.name?mode.name:mode.name+' · '+group.name;
+        return rows.length?`<h4>${esc(label)}</h4>${links(rows)}`:'';
+      }).join('')).join('');
+    }
+    const term=clean(text);
+    return links(phoneRelated(g).filter(row=>clean(row.short||row.title).includes(term)&&(!text.includes('*')||row.title.includes('*'))));
+  }
   function summary(g){
     const set=collections.get(g.id);
     const picture=illustration(g,true)||illustration(byId.get(g.parent),true);
-    const rows=phoneRelated(g);
+    const rows=set?phoneIndex(g):links(phoneRelated(g));
     const isVideo=g.url.startsWith('https://www.youtube.com/');
     return `<section class="phone-note">
       ${picture}<h3>${esc(g.title)}</h3>${phoneStamps(g)}<p>${esc(g.id==='pve'?set.hint:g.summary)}</p>
       ${isVideo?`<a class="phone-video" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
       <h4>${set?set.label:g.id==='beginner'?'기존 목차':'함께 볼 공략'}</h4>
       ${set?`<input type="search" placeholder="${set.placeholder}" aria-label="${set.placeholder}" maxlength="50">`:''}
-      <div class="phone-related">${links(rows)}</div>
+      <div class="phone-related">${rows}</div>
     </section>`;
   }
   function showText(show){
@@ -283,7 +299,7 @@ function startPhone(){
     if(e.defaultPrevented||e.button!==0||!unmodified(e)||(!auto&&!dialog.open))return;
     const link=e.target.closest('a[data-guide]');
     const g=byId.get(link?.dataset.guide);
-    if(!g||externalGuides.has(g.id))return;
+    if(!g||externalGuides.has(g.id)||(g.id==='pve'&&!dialog.open))return;
     e.preventDefault();
     open(g,Boolean(link.closest('.guide-list')));
   }
@@ -318,10 +334,7 @@ function startPhone(){
   });
   screen.addEventListener('input',e=>{
     if(!current||!collections.has(current.id)||!e.target.matches('input'))return;
-    const term=clean(e.target.value);
-    const rows=phoneRelated(current).filter(g=>g.parent==='pve'?bossMatch(g,e.target.value):
-      clean(g.short||g.title).includes(term)&&(!e.target.value.includes('*')||g.title.includes('*')));
-    screen.querySelector('.phone-related').innerHTML=links(rows)||'<p>검색어를 줄여 보세요.</p>';
+    screen.querySelector('.phone-related').innerHTML=phoneIndex(current,e.target.value)||'<p>검색어를 줄여 보세요.</p>';
   });
   window.addEventListener('storage',e=>{
     if(e.key===setting||e.key===null){

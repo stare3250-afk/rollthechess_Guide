@@ -38,7 +38,7 @@ function linkKey(raw){
   return u.origin+u.pathname.replace(/\/$/,'')+u.search+u.hash;
 }
 function validate(data){
-  const {guides,official,indexGroups,sections,topics,chapters,letters,bosses,held=[]}=data;
+  const {guides,official,indexGroups,sections,topics,chapters,letters,bosses,legacyBosses=[],held=[]}=data;
   requireThat(Array.isArray(held),'검토 대기 목록 형식 확인');
   const entries=[...guides,...held];
   for(const g of held)requireThat(g.parent&&!g.section&&validText(g.reviewNote),'보류 글의 원글과 검토 기준 확인 '+g.id);
@@ -51,7 +51,7 @@ function validate(data){
   const images=new Map();
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
     requireThat(slug(k)&&validText(v),'분류 확인 '+k);
-  for(const row of [...entries,...official,...chapters,...letters,...bosses]){
+  for(const row of [...entries,...official,...chapters,...letters,...bosses,...legacyBosses]){
     requireThat(validText(row.title),'제목 누락');
     const k=linkKey(row.url);
     requireThat(!links.has(k),'주소 중복 '+links.get(k)+' / '+row.title);
@@ -59,7 +59,7 @@ function validate(data){
   }
   for(const g of entries){
     requireThat(slug(g.id)&&!ids.has(g.id),'ID 중복 또는 형식 오류 '+g.id);
-    requireThat(audiences.has(g.audience),'공략 대상 확인 '+g.id);
+    requireThat(g.id==='pve'?g.audience==='pve':audiences.has(g.audience),'공략 대상 확인 '+g.id);
     ids.add(g.id);
     requireThat(validText(g.summary)&&validText(g.tags),'요약 또는 검색어 확인 '+g.id);
     requireThat(Array.isArray(g.topics)&&g.topics.length&&g.topics.every(k=>Object.hasOwn(topics,k))
@@ -92,7 +92,7 @@ function validate(data){
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);
   }
-  for(const [parent,rows] of [['level',chapters],['treasure',letters],['pve',bosses]]){
+  for(const [parent,rows] of [['level',chapters],['treasure',letters],['pve',[...bosses,...legacyBosses]]]){
     requireThat(ids.has(parent),'모음글 누락 '+parent);
     for(const r of rows){
       requireThat(slug(r.id)&&!ids.has(r.id),'목차 ID 확인 '+r.id);
@@ -106,6 +106,46 @@ function validate(data){
       ids.add(r.id);
     }
   }
+  for(const g of [...bosses,...Object.values(data.pveInfo)]){
+    requireThat([g.kind,g.headline,g.author,g.summary].every(validText),'실전 노트 제목·작성자·요약 확인 '+g.id);
+    requireThat(Array.isArray(g.steps)&&g.steps.length>0&&g.steps.every(step=>
+      Array.isArray(step)&&step.length===2&&step.every(validText)),'공략 본문 확인 '+g.id);
+    if(g.grid)requireThat(Array.isArray(g.grid)&&g.grid.length>1&&g.grid.every(row=>
+      Array.isArray(row)&&row.length===g.grid[0].length&&row.length>1&&row.every(v=>validText(v)||Number.isFinite(v))),'능력치 표 확인 '+g.id);
+  }
+  for(const [id,info] of Object.entries(data.pveInfo)){
+    requireThat(guides.some(g=>g.id===id&&g.url===info.url)&&info.id===id,'기존 공략의 ID와 원문 확인 '+id);
+  }
+  for(let n=0;n<5;n++)requireThat(fs.existsSync(path.join(root,'art','bosses','clasp-'+n+'.webp')),'진입 컷신 누락 '+n);
+  const modes={frontier:['프론티어'],clash:['차원 대충돌'],abyss:['심해 대격돌'],archive:['이전 시즌']};
+  const cover=data.pveCover;
+  requireThat(cover?.id==='pve'&&cover.cover==='bosses/cover'&&[cover.label,cover.caption,cover.name].every(validText)&&
+    fs.existsSync(path.join(root,'art','bosses','cover.webp')),'보스 PvE 표지 확인');
+  const listed=new Set(), portraits=new Set(), posts=new Map(bosses.map(g=>[g.id,g]));
+  requireThat(data.pveMenus&&Object.keys(data.pveMenus).length===Object.keys(modes).length,'보스 PvE 메뉴 확인');
+  for(const [mode,labels] of Object.entries(modes)){
+    const groups=data.pveMenus[mode], keys=new Set();
+    requireThat(Array.isArray(groups)&&groups.length,'보스 분류 누락 '+mode);
+    if(mode==='frontier')requireThat(groups[0].id==='common','프론티어 공통 메뉴 확인');
+    for(const group of groups){
+      requireThat(slug(group.id)&&!keys.has(group.id)&&validText(group.name),'보스 메뉴 확인 '+group.id);
+      keys.add(group.id);
+      if((mode==='frontier'&&group.id!=='common')||mode==='clash'){
+        requireThat(slug(group.art)&&!portraits.has(group.art)&&
+          fs.existsSync(path.join(root,'art','bosses',group.art+'.webp')),'보스 이미지 누락 또는 중복 '+group.id);
+        portraits.add(group.art);
+      }
+      requireThat(Array.isArray(group.ids)&&(group.ids.length||(mode==='frontier'&&group.id==='r41')),'빈 보스 메뉴 '+group.id);
+      for(const id of group.ids){
+        const row=posts.get(id);
+        requireThat(!listed.has(id)&&(row?labels.includes(row.mode):guides.some(g=>g.id===id&&!g.inline&&id!=='pve'&&g.topics.includes('battle'))),'보스 메뉴 중복 또는 잘못된 분류 '+id);
+        if(!row)requireThat(data.pveInfo[id]?.id===id,'기존 공략의 요약 누락 '+id);
+        listed.add(id);
+      }
+    }
+  }
+  for(const id of Object.keys(data.pveInfo))requireThat(listed.has(id),'공용 글이 목차에서 누락됨 '+id);
+  for(const id of posts.keys())requireThat(listed.has(id),'보스 메뉴에서 빠진 글 '+id);
   const order=Object.keys(sections).flatMap(k=>guides.filter(g=>g.section===k));
   requireThat(order.length>=14&&order.every((g,i)=>i<14?g.no===i+1:!g.no),'01~14 순서 또는 번호 없는 구역 확인');
   requireThat(ids.has('beginner')&&topics.hero&&topics.growth,'입문 원문 또는 사도·육성 연결 누락');
@@ -134,7 +174,7 @@ function validate(data){
   return order;
 }
 function compare(old,data){
-  const rows=(source,key)=>key==='guides'?[...source.guides,...(source.held||[])]:source[key]||[];
+  const rows=(source,key)=>key==='guides'?[...source.guides,...(source.held||[])]:key==='bosses'?[...(source.bosses||[]),...(source.legacyBosses||[])]:source[key]||[];
   for(const [list,key] of [['guides','id'],['official','icon'],['chapters','id'],['letters','id'],['bosses','id']]){
     const next=new Map(rows(data,list).map(g=>[g[key],g]));
     for(const g of rows(old,list)){
@@ -177,9 +217,9 @@ function main([cmd='check',arg]){
     compare(parse(prev),data);
     console.log('기준본 대비 누락·미확인 주소 변경·번호 변경 없음');
   }
-  const cards=data.guides.filter(g=>!g.inline);
+  const cards=data.guides.filter(g=>!g.inline&&g.id!=='pve');
   console.log('공략 '+cards.length+'개 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
-  console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건 / 보스 PvE '+data.bosses.length+'편');
+  console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건 / 보스 PvE '+(data.bosses.length+Object.keys(data.pveInfo).length)+'편');
   console.log(data.indexGroups.map(a=>a.label+' '+cards.filter(g=>g.audience===a.id).length).join(' | '));
   console.log(Object.entries(data.topics).map(([k,v])=>v+' '+cards.filter(g=>g.topics.includes(k)).length).join(' | '));
   if(cmd==='check'||cmd==='add')return;

@@ -35,7 +35,7 @@ for(const changes of [
   {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''},{imageX:50},{imageX:101}
 ])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
 for(const mutate of [
-  a=>a.guides.pop(), a=>a.official.pop(), a=>a.letters.pop(), a=>a.chapters.pop(), a=>a.bosses.pop(), a=>a.guides[0].url='https://example.org/',
+  a=>a.guides.pop(), a=>a.official.pop(), a=>a.letters.pop(), a=>a.chapters.pop(), a=>a.bosses.pop(),a=>a.legacyBosses.pop(), a=>a.guides[0].url='https://example.org/',
   a=>a.guides[0].id='renamed',a=>a.guides[0].no=2,a=>delete a.guides[0].imageX
 ]){
   const a=parse(src);
@@ -51,7 +51,12 @@ for(const mutate of [
   a=>a.shortcuts[0][0]='missing',a=>a.letters[0].id=a.guides[0].id,
   a=>a.guides.find(g=>g.inline).inline=['리세 추천'],
   a=>a.guides.find(g=>g.inline).parent='macro',
-  a=>a.bosses[0].date='2026.02.30',a=>a.bosses[0].id='pve-2',
+  a=>a.pveMenus.clash[0].art='missing',a=>a.pveMenus.frontier[1].art=a.pveMenus.clash[1].art,
+  a=>delete a.pveCover,a=>a.pveMenus.frontier[0].ids.pop(),a=>a.pveMenus.frontier[1].ids.push('pve-4041280'),
+  a=>a.pveMenus.clash[0].ids.push('missing'),a=>a.pveMenus.frontier[1].id='common',
+  a=>a.pveMenus.clash.push(a.pveMenus.frontier.pop()),a=>a.pveMenus.frontier.shift(),
+  a=>a.bosses[0].steps=[],a=>a.pveInfo.spell.url=a.guides[0].url,a=>delete a.pveInfo.spell,
+  a=>a.pveMenus.frontier[2].ids=[],a=>a.bosses[0].date='2026.02.30',a=>a.bosses[0].id='pve-2',
   a=>a.bosses[0].url=a.guides[0].url,a=>a.bosses[0].tags='',
   a=>a.chapters[0].url=a.letters[0].url,a=>a.guides.find(g=>g.parent).parent='missing',
   a=>a.guides.reverse(),a=>a.guides[0].no=13,

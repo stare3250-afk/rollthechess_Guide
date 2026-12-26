@@ -1,6 +1,6 @@
 'use strict';
 // Keep the lazy-loaded card and its stylesheet on the same revision as app.js.
-const appQuery=document.currentScript ? new URL(document.currentScript.src).search : '';
+const appQuery=document.currentScript?.src ? new URL(document.currentScript.src).search : '';
 const $ = sel => document.querySelector(sel);
 const content = $('#content'), query = $('#query'), tabs = $('#tabs');
 const mobile=window.matchMedia?.('(max-width:700px)');
@@ -22,7 +22,9 @@ function sourceKind(g){
   return g.topics.includes('tools')?'외부 도구':'외부 사이트';
 }
 // The two tabs of one guide keep separate destinations but share one list entry.
-const guides=catalog.guides.filter(g=>!g.inline);
+const searchableGuides=catalog.guides.filter(g=>!g.inline);
+// The legacy collection remains searchable and keeps its original bookmark.
+const guides=searchableGuides.filter(g=>g.id!=='pve');
 const byId=new Map(catalog.guides.map(g=>[g.id,g]));
 const inlineLinks=new Map(catalog.guides.filter(g=>g.inline).map(g=>[g.parent,g]));
 const guideId=id=>byId.get(id)?.inline?byId.get(id).parent:id;
@@ -49,12 +51,21 @@ for(const [id,set] of collections){
     const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
       title:letter?row.title+' · 애장품 편지':row.title,
       summary:row.summary||(letter?letterSource(row.url):'뉴비 성장 길라잡이'),tags:row.tags||(letter?'사도별 편지':'성장 연재')};
-    if(id==='pve')child.summary=child.mode+' · '+child.date+' · '+row.summary;
+    if(id==='pve'){
+      child.description=row.summary;
+      child.summary=child.mode+' · '+child.date+' · '+row.summary;
+    }
     byId.set(row.id,child);
     return child;
   });
 }
-const audiences=new Map(indexGroups.map(group=>[group.id,group]));
+// Entries no longer featured can still be opened from old bookmarks.
+if(byId.has('pve'))for(const old of catalog.legacyBosses){
+  byId.set(old.id,{...old,parent:'pve',part:true,short:old.title,topics:['battle'],audience:'pve'});
+}
+const directoryGroups=[...indexGroups];
+directoryGroups.splice(2,0,catalog.pveCover);
+const audiences=new Map(directoryGroups.map(group=>[group.id,group]));
 const forAudience=(id,list=guides)=>id?list.filter(g=>g.audience===id):list;
 const hasTopic=(g,id)=>id==='external'?!!sourceKind(g):!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
 const listRoute=(topic,id)=> (topic?'#topic/'+topic:'#all')+(id?'/'+id:'');
@@ -139,7 +150,7 @@ function recordVisit(e){
 }
 content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
-const guideLink=g=>`data-guide="${g.id}" ${ext(g.url)}`;
+const guideLink=(g,inPhone=false)=>`data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.url)}`;
 // Show the publisher, including the account for independently run GitHub Pages.
 const publishers={
   'mediate1082.github.io':['mediate1082','recommend.webp'],
@@ -363,6 +374,7 @@ function watchRelease(){
   document.addEventListener('visibilitychange',onHome);
 }
 watchRelease();
+
 const shortcutArt={
   'food-web':{file:'food.webp',hint:'사도별 선호 음식'},
   recommend:{file:'recommend.webp',hint:'리세마라 추천표'},
@@ -412,10 +424,12 @@ function saveButton(g){
 function collectionPanel(id){
   const set=collections.get(id);
   if(!set)return '';
+  if(id==='pve')return `<nav class="pve-links" aria-label="보스 PvE 바로가기">${[...pveModes].slice(0,3).map(([key,mode])=>
+    `<a href="#all/pve/${key}">${mode.name}${svg('next')}</a>`).join('')}</nav>`;
   return `<details class="reading ${id==='level'?'shade-0':'shade-1'}" data-collection="${id}">
     <summary>${svg('list')}${set.label} <b>${set.rows.length}${set.unit}</b>${svg('next')}</summary>
     <div class="reading-body">
-      <p>${set.hint}${id==='pve'?` <a ${ext(byId.get(id).url)}>2025년 모음글 ↗</a>`:''}</p>
+      <p>${set.hint}</p>
       <label>${svg('find')}<input type="search" maxlength="50" aria-label="${set.placeholder}" placeholder="${set.placeholder}" autocomplete="off"><output aria-live="polite"></output></label>
       <div class="reading-list"></div>
     </div></details>`;
@@ -424,13 +438,12 @@ function filterReading(panel){
   const set=collections.get(panel.dataset.collection);
   const input=panel.querySelector('input');
   const term=clean(input.value);
-  const rows=set.rows.filter(g=>g.parent==='pve'?bossMatch(g,input.value):
-    matchesTerm(clean(g.short),term)&&(!input.value.includes('*')||g.short.includes('*')));
+  const rows=set.rows.filter(g=>matchesTerm(clean(g.short),term)&&(!input.value.includes('*')||g.short.includes('*')));
   panel.querySelector('output').textContent=rows.length+set.unit;
   const list=panel.querySelector('.reading-list');
   list.innerHTML=rows.map(g=>`<div class="reading-row">
     <a ${guideLink(g)}>
-      ${g.parent==='pve'?`<span class="boss-copy"><strong>${esc(g.short)}</strong><small>${esc(g.mode)} · ${esc(g.date)}</small></span>`:`<strong>${esc(g.short)}</strong>`}
+      <strong>${esc(g.short)}</strong>
       <span class="reading-meta">${stamps(g,true)}${g.parent==='treasure'?`<small>${esc(g.summary)}</small>`:''}</span>${svg('out')}</a>
     ${saveButton(g)}</div>`).join('')||'<p>일치하는 항목이 없어요. 검색어를 줄여 보세요.</p>';
   list.scrollTop=0;
@@ -447,6 +460,8 @@ content.addEventListener('toggle',e=>{
 content.addEventListener('input',e=>{
   const panel=e.target.closest('details.reading');
   if(panel)filterReading(panel);
+  const view=e.target.closest('.pve-page');
+  if(view && e.target.matches('.pve-find input'))refreshBoss(view);
 });
 function supplement(g){
   if(!g.parent)return '';
@@ -457,6 +472,7 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const num = n && n<=14 ? `<span class="number">${String(n).padStart(2,'0')}</span>`:'';
   const audience=audiences.get(g.audience);
   const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
+  if(g.parent==='pve'&&g.steps)return bossRow(g,true);
   const art=illustration(g);
   const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplement(g);
   const alternative=inlineLinks.get(g.id);
@@ -471,7 +487,7 @@ function item(g,n=0,showAudience=false,includePanel=true){
   </div>`;
   return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>
-      <small>${badge}${esc(g.summary)}</small>${stamps(g)}</div>${svg('out')}</a>
+      <small>${badge}${esc(g.summary)}</small>${stamps(g)}</div>${svg(g.id==='pve'?'next':'out')}</a>
     ${saveButton(g)}
     ${includePanel?collectionPanel(g.id):''}
   </div>`;
@@ -507,19 +523,118 @@ function beginner(){
     (byId.has('beginner')?group('갤러리 원문',item(byId.get('beginner')),1):'');
 }
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],sourceKind(g),...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
-  g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
-const terms = new Map(guides.map(g=>[g.id,searchText(g)]));
+  g.audience==='pve'?'보스':g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':'공통 공용'].join(' '));
+const terms = new Map(searchableGuides.map(g=>[g.id,searchText(g)]));
 for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(link));
 function bossMatch(g,text){
-  const fields=[g.title,g.tags,g.summary,g.mode,g.date].join(' ');
+  const forced=text.split(/\s+/).map(q=>bossKeys.get(clean(q))).find(Boolean);
+  if(forced&&!g.bossArt?.startsWith(forced))return false;
+  const year=(g.date||g.basis||'').slice(0,4);
+  const fields=[year&&year+'년',year&&year.slice(2)+'년',g.title,g.tags,g.summary,g.mode,g.date,g.basis,g.kind,g.memo?'일반':'공략'].join(' ');
   return text.split(/\s+/).map(clean).filter(Boolean).every(t=>matchesWords(fields,t));
 }
+// Both the phone index and the notebook resolve the same saved IDs.
+const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mode,{
+  name:{frontier:'프론티어',clash:'대충돌',abyss:'심해 대격돌',archive:'이전 시즌'}[mode],
+  groups:groups.map(({id,name,art,ids})=>({id,name,art,rows:ids.map(key=>byId.has(key)&&(catalog.pveInfo[key]||byId.get(key))).filter(Boolean)}))
+}]));
+const pveCount=groups=>groups.reduce((count,group)=>count+group.rows.length,0);
+const bossKeys=new Map(Object.entries({
+ r41:['R41','흑뉴아','흑리뉴아'],meow:['MEOW','먀오','미야옹','야옹이'],crayon:['크래용사용','크레용사용','용사용'],nipel:['니펠','니펠죽음','죽음','초죽음'],lily:['릴1리','릴리','릴일리'],cerberus:['크브','크르브르스']
+}).flatMap(([key,names])=>names.map(name=>[clean(name),key])));
+let onlyBossGuides=false;
+function bossRow(g,full=false,opened=false){
+  const year=g.date.slice(0,4);
+  const stamp='<time class="posted" datetime="'+g.date.replaceAll('.','-')+'">'+(year<'2026'?'<b class="year-tag" data-year="'+year+'">'+year+'년</b> '+g.date.slice(5):g.date)+'</time>';
+  const grid=g.grid?'<table class="cut-grid"><caption>능력치 비교 · 단위 만</caption><thead><tr>'+g.grid[0].map(s=>'<th scope="col">'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+g.grid.slice(1).map(r=>'<tr><th scope="row">'+esc(r[0])+'</th>'+r.slice(1).map(s=>'<td>'+esc(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'';
+  const heading=full?g.title:g.headline;
+  const label='<span class="bydate">'+(g.memo?'<span class="note-label">일반</span>':'')+'<span class="flavor">'+esc(g.kind)+'</span>'+stamp+'</span>';
+  const line=g.steps.map(([k,v])=>'<p><b>'+esc(k)+'</b> '+esc(v)+'</p>').join('');
+  return '<div class="result boss-line"><details class="brief"'+(opened?' open':'')+'><summary>'+label+'<strong>'+esc(heading)+'</strong><small>'+esc(g.description||g.summary)+'</small><span class="brief-more" aria-hidden="true">'+svg('next')+'</span></summary>'+
+    '<div class="brief-body">'+grid+line+'<footer><span>트릭컬 갤러리 · '+esc(g.author)+'</span><a '+guideLink(g)+' aria-label="'+esc(heading)+' 디시 원문 열기">원문 보기 '+svg('out')+'</a></footer></div></details>'+saveButton(g)+'</div>';
+}
+function pveResults(mode,section,text='',only=false){
+  const {name,groups}=pveModes.get(mode), term=text.trim();
+  if(!term && mode==='frontier' && section==='r41'){
+    return '<div class="waiting"><p>공략 준비 중</p><a href="#all/pve/frontier">프론티어 공통 공략 '+svg('next')+'</a></div>';
+  }
+  const shown=groups.filter(g=>term||!section||g.id===section).map(g=>({...g,rows:g.rows.filter(row=>(!only||(!row.memo&&!row.stat))&&(!term||bossMatch(row,term)))})).filter(g=>g.rows.length);
+  const results=shown.map(group=>{
+    const label=group.id==='common'?'프론티어 공통':group.name;
+    const regular=group.rows.filter(g=>!g.stat), history=group.rows.filter(g=>g.stat);
+    const relevant=!term&&!!section;
+    const rows=regular.map((g,i)=>bossRow(g,false,relevant&&i===0)).join('');
+    const tail=history.length?'<details class="stats-fold"'+(term?' open':'')+'><summary>시즌 기록 · 순위 통계 <b>'+history.length+'편</b>'+svg('next')+'</summary>'+history.map(g=>bossRow(g)).join('')+'</details>':'';
+    return '<section class="pve-group"><h3'+(relevant?' class="sr"':'')+'>'+esc(label)+' <small>'+group.rows.length+'편</small></h3>'+rows+tail+'</section>';
+  }).join('');
+  return results||'<p class="pve-none">조건에 맞는 글이 없어요.</p>';
+}
+
+function refreshBoss(page){
+  const {mode,section}=page.dataset, input=page.querySelector('.pve-find input'), only=page.querySelector('[data-only]').getAttribute('aria-pressed')==='true';
+  page.querySelector('.pve-results').innerHTML=pveResults(mode,section,input.value,only);
+  const term=input.value.trim();
+  page.querySelector('.boss-total').textContent=!term&&section==='r41'?'':page.querySelectorAll('.boss-line').length+'편';
+  page.querySelector('.boss-name').textContent=term?'검색 결과':page.dataset.label;
+}
+content.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-only],[data-seek]');
+ if(!btn)return;
+ const page=btn.closest('.pve-page');
+ if(btn.hasAttribute('data-only')){
+   onlyBossGuides=!onlyBossGuides;btn.setAttribute('aria-pressed',String(onlyBossGuides));refreshBoss(page);
+ }else{
+   const field=page.querySelector('.pve-find'),box=field.querySelector('input');
+   field.hidden=!field.hidden;btn.setAttribute('aria-expanded',String(!field.hidden));
+   if(!field.hidden)box.focus();else{box.value='';refreshBoss(page);btn.focus({preventScroll:true});}
+ }
+});
+content.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&e.target.matches('.pve-find input')){e.preventDefault();e.target.closest('.pve-page').querySelector('[data-seek]').click();}
+});
+function pvePage(key,part){
+  const mode=pveModes.has(key)?key:'frontier';
+  const {name,groups}=pveModes.get(mode);
+  const common=groups.find(g=>g.id==='common');
+  const section=groups.find(g=>g.id===part)?.id||common?.id||'';
+  const active=yes=>yes?' aria-current="page"':'';
+  const bosses=groups.filter(g=>g.art),selected=groups.find(g=>g.id===section);
+  const rows=selected?selected.rows:groups.flatMap(g=>g.rows);
+  const label=section==='common'?'프론티어 공통':selected?.name||(mode==='clash'?'대충돌 전체':name);
+  const modeLink=(key,title)=>`<a href="#all/pve/${key}"${active(mode===key)}>${title}</a>`;
+  const count=[...pveModes.values()].reduce((n,m)=>n+pveCount(m.groups),0);
+  return `<section class="guide-list pve-page" data-mode="${mode}" data-section="${section}" data-label="${esc(label)}">
+    <div class="heading rift"><div class="aperture" aria-hidden="true"></div><span class="impact-scene"><img src="./art/bosses/cover.webp" class="duel" alt="주먹을 맞대는 에르핀(왕도)과 흑뉴아"></span>
+    <div class="r-lines" aria-hidden="true"></div><div class="r-flares" aria-hidden="true">✦<i>✧</i></div>
+    <div class="r-title"><div class="r-code" aria-hidden="true"><i></i> R41 <span></span></div><h2>보스 PvE</h2></div>
+    <span class="r-count">${count}편</span></div>
+    <nav class="pve-modes" aria-label="보스 콘텐츠">
+      ${modeLink('frontier','프론티어')}${modeLink('clash','차원 대충돌')}${modeLink('abyss','심해 대격돌')}${modeLink('archive','이전 시즌')}
+    </nav>
+    <div class="r-sections">
+    ${bosses.length?`<nav class="pve-portraits" aria-label="${name} 보스별 공략">
+      <a href="#all/pve/${mode}"${active(!section||section===common?.id)}><span class="orb plain">${svg('list')}</span><span>${common?'공통':'전체'}</span><small>${common?common.rows.length:pveCount(groups)}</small></a>
+      ${bosses.map(g=>`<a href="#all/pve/${mode}/${g.id}"${active(section===g.id)}><span class="orb"><img src="./art/bosses/${g.art}.webp" alt="" width="84" height="84"></span><span>${esc(g.name)}</span><small>${g.rows.length||"준비 중"}</small></a>`).join('')}
+    </nav>`:''}
+    <div class="r-reading">
+    <div class="r-top"><h3><span class="boss-name">${esc(label)}</span><span class="boss-total">${section==="r41"?"":rows.filter(g=>!onlyBossGuides||(!g.memo&&!g.stat)).length+"편"}</span></h3>
+      ${section!=="r41"&&groups.some(g=>g.rows.some(row=>row.memo||row.stat))?`<button data-only aria-pressed="${onlyBossGuides}" title="일반 탭 후기와 순위 통계 제외"><span>✓</span>공략만</button>`:'<button data-only hidden aria-pressed="false"></button>'}
+      <button data-seek ${section==="r41"?"hidden":""} aria-expanded="false" aria-label="${name} 공략 검색">${svg('find')}${svg('cross')}</button>
+    </div>
+    <label class="pve-find" hidden>${svg('find')}<input type="search" aria-label="${name} 전체 검색" placeholder="${name} 전체에서 보스명·조건 검색" maxlength="50" autocomplete="off"></label>
+    <div class="pve-results" aria-live="polite">${pveResults(mode,section,'',onlyBossGuides)}</div>
+
+    </div></div>
+    <a class="scene-credit" href="https://m.dcinside.com/board/rollthechess/3388670" target="_blank" rel="noopener noreferrer">에르핀 × 흑뉴아 컷신 · 갤러리 카락히른 ${svg('out')}</a>
+  </section>`;
+}
+
 // Leave broad queries on the index. Search individual posts by boss or condition.
 function matchParts(text){
   const found=[];
   for(const [id,set] of collections){
     if(id==='pve'){
-      const specific=text.replace(/보스|pve|피브이이|심화|숙련자|전투|공략/gi,' ');
+      const specific=text.replace(/보스|pve|피브이이|심화|숙련자|뉴비|전투|공략/gi,' ');
       if(clean(specific).length>=2&&!['프티','프론티어','심해','심해대격돌','대충돌','차원대충돌'].includes(clean(specific)))
         found.push(...set.rows.filter(g=>bossMatch(g,specific)));
       continue;
@@ -588,7 +703,7 @@ function results(text){
   const q = clean(text);
   const cardQuestion=q==='카강'||/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
   const tokens = text.split(/\s+/).map(clean).filter(Boolean);
-  const found = guides.filter(g=>tokens.length&&tokens.every(t=>initialQuery(t)?
+  const found = searchableGuides.filter(g=>tokens.length&&tokens.every(t=>initialQuery(t)?
     [g,inlineLinks.get(g.id)].some(row=>row&&(matchesWords(row.title,t)||matchesWords(row.tags||'',t))):
     terms.get(g.id).includes(t)));
   const card=byId.get('card-level');
@@ -615,22 +730,24 @@ function empty(title,msg,label,to='#all'){
 function guideCovers(topic,audience){
   const compact=Boolean(topic||audience);
   return `<nav class="guide-covers ${compact?'compact':'expanded'}" aria-label="공략 분류">
-    ${indexGroups.map(g=>{
+    ${directoryGroups.map(g=>{
       const active=audience===g.id;
       const pool=forAudience(g.id);
+      const count=g.id==='pve'?pveCount([...pveModes.values()].flatMap(m=>m.groups)):pool.length;
       const keep=topic&&pool.some(guide=>hasTopic(guide,topic));
       const href=active?'#all':listRoute(keep?topic:'',g.id);
       const label=active?g.name+' 접기':g.name;
       return `<a class="cover-choice ${g.picture}" data-cover="${g.id}" href="${href}"
           aria-label="${esc(label)}" ${active?'aria-current="page"':''}>
           <span class="cover-photo"><img src="./art/${g.cover}.webp" alt="" decoding="async"></span>
-          <span class="cover-copy"><strong>${esc(g.name)}<span class="cover-count">${pool.length}개</span></strong><span>${esc(g.caption)}</span></span>
+          <span class="cover-copy"><strong>${esc(g.name)}<span class="cover-count">${count}개</span></strong><span>${esc(g.caption)}</span></span>
           <span class="cover-arrow">${svg('next')}</span>
         </a>`;
     }).join('')}
   </nav>`;
 }
-function all(topic,audience=''){
+function all(topic,audience='',mode='',boss=''){
+  if(audience==='pve')return guideCovers('','pve')+pvePage(mode,boss);
   const build=topic==='build';
   if(!build&&!Object.hasOwn(topics,topic))topic='';
   if(!audiences.has(audience))audience='';
@@ -721,7 +838,7 @@ function motionFor(route,topic,text,animate){
   if(!from||!canMove())return null;
   if(name==='search')return from.name==='search'?'typing':'results';
   if(!animate)return from.name==='search'?'results':null;
-  if(name===from.name&&topic===from.topic)return null;
+  if(name===from.name&&(topic===from.topic||(name==='all'&&topic.startsWith('pve/')&&from.topic.startsWith('pve/'))))return null;
   if(['all','topic'].includes(from.name)&&['all','topic'].includes(name))return 'filter';
   return sheetOrder.indexOf(name)>sheetOrder.indexOf(from.name)?'forward':'backward';
 }
@@ -868,7 +985,9 @@ function applyMotion(choice){
   if(next===motionEnabled)return;
   clearTouch();
   stopTurn();
+  if(!next)stopClasp();
   motionEnabled=next;
+  if(next&&content.querySelector('.expanded [data-cover=pve]'))clashFilm.prepare();
   showMotionSetting();
 }
 motionButton.addEventListener('click',()=>{
@@ -979,6 +1098,306 @@ function tapRing(el,x,y,large){
     {duration:large?425:265});
   fade.onfinish=fade.oncancel=end;
 }
+// A single, tap-driven cut-in. The original WebP frames are indexed explicitly
+// so the particles, contact hold and page switch share the same clock.
+const clashFilm=(()=>{
+  const cues=[0,23,44,65,86,107,128,149,170,191,212,233,254,275,293,311,329,350,372,398,428,491,510,528,546,564,582,600,618,636,654,684,720,760,795];
+  // Five vertical WebP strips keep the animation off the homepage.
+  const sheets=[];
+  let still;
+  function prepare(){
+    if(!canMove()||reducedMotion?.matches)return;
+    still=content.querySelector('.expanded [data-cover=pve] .cover-photo img')||still;
+    for(const n of [0,2,1,3,4]){
+      if(sheets[n])continue;
+      const image=sheets[n]=new Image();
+      image.decoding='async';
+      image.onerror=()=>{sheets[n]=null;};
+      image.src='./art/bosses/clasp-'+n+'.webp';
+      image.decode?.().catch(()=>{});
+    }
+  }
+  // Cache fonts and portraits outside the visible document flow, only once.
+  let warmed=false;
+  function warm(){
+    if(warmed||!canMove()||reducedMotion?.matches)return;
+    warmed=true;
+    const precache=()=>{
+      if(bossFX||!content.querySelector('.expanded [data-cover=pve]'))return;
+      const stage=document.createElement('div');
+      stage.inert=true;stage.setAttribute('aria-hidden','true');
+      stage.style.cssText='position:fixed;visibility:hidden;pointer-events:none;inset:0;contain:strict;z-index:-2';
+      stage.innerHTML=pvePage('frontier','');
+      document.body.append(stage);
+      void stage.lastElementChild.offsetHeight;
+      stage.remove();
+    };
+    if(window.requestIdleCallback)requestIdleCallback(precache,{timeout:600});
+    else setTimeout(precache,180);
+  }
+  function at(time){
+    let i=0;
+    while(i+1<cues.length&&cues[i+1]<=time)i++;
+    const sheet=sheets[Math.floor(i/7)];
+    if(sheet?.naturalWidth)return {image:sheet,row:i%7};
+    return still?.naturalWidth?{image:still,row:0}:null;
+  }
+  return {prepare,at,warm,started:()=>!!sheets[0]?.naturalWidth};
+})();
+const impactAt=428,cutEnd=900;
+const limit01=x=>Math.min(1,Math.max(0,x));
+const easeOut=x=>1-Math.pow(1-limit01(x),3);
+const easeS=x=>{x=limit01(x);return x*x*(3-2*x)};
+function drawClasp(canvas,t,origin){
+  const W=canvas._w,H=canvas._h,ctx=canvas.getContext('2d');
+  const age=t-impactAt;
+  const x=W*.5,y=H*.495;
+  const span=Math.min(W*1.28,H*1.94,1440);
+  const u=span/1024;
+  const diag=Math.hypot(W,H);
+  const open=easeOut(t/178),close=easeS((t-646)/237),stay=1-close;
+  const crown=age<0?0:Math.exp(-age/160);
+  const shock=age<0?0:Math.exp(-age/92);
+  const rise=limit01(t/105);
+  const cx=x,cy=y+(origin-y)*(1-open)-span*.049*open;
+  const half=span*.19*open*stay;
+  const kick=shock*Math.sin(age*.13)*u*10;
+  const arc=(a,b,v=0)=>Math.sin(a*49.595+b*15.4+v)*.5+.5;
+  const tilt=-.078;
+  const top=X=>cy+tilt*(X-cx)-half,bot=X=>top(X)+2*half;
+  const poly=(color,...points)=>{
+    ctx.beginPath();ctx.moveTo(points[0],points[1]);
+    for(let k=2;k<points.length;k+=2)ctx.lineTo(points[k],points[k+1]);
+    ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  };
+  function halo(X,Y,R,...col){
+    const g=ctx.createRadialGradient(X,Y,0,X,Y,R);
+    col.forEach((c,i)=>g.addColorStop(i/(col.length-1),c));
+    ctx.fillStyle=g;ctx.fillRect(X-R,Y-R,R*2,R*2);
+  }
+  function star(X,Y,L,ratio,c){
+    const d=L*.12;
+    poly(c,X,Y-L,X+d,Y-d,X+L*ratio,Y,X+d,Y+d,X,Y+L,X-d,Y+d,X-L*ratio,Y,X-d,Y-d);
+  }
+  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+  ctx.clearRect(0,0,W,H);
+  if(t<=0||t>=cutEnd)return;
+  ctx.save();
+  ctx.globalAlpha=rise*stay;
+  ctx.fillStyle='#0c061be6';ctx.fillRect(0,0,W,H);
+  halo(x,y,Math.min(diag,1.2*span),'#4d1b64cc','#30174886','#150e2600');
+  // Split the two colour fields along the angle of the contact.
+  const field=ctx.createLinearGradient(x-span*.5,y-span*.12,x+span*.5,y+span*.12);
+  for(const [p,v] of [[0,'#55122d'],[.2,'#b2364c'],[.36,'#e86a50'],[.48,'#75203e'],[.52,'#341139'],[.76,'#572494'],[1,'#210d49']])field.addColorStop(p,v);
+  ctx.save();
+  poly(field,0,top(0),W,top(W),W,bot(W),0,bot(0));ctx.clip();
+  halo(x,y,span*.38,'#fff4ab','#ff659bc2','#dc408739','#531a7900');
+  // Narrow perspective streaks behind the transparent artwork.
+  ctx.save();ctx.translate(x,y);
+  for(let n=0;n<87;n++){
+    const a=6.283*n/87+.04*Math.sin(n*12);
+    const r=span*(.065+.22*((arc(n,12)+1-t*.003%1)%1));
+    const s=span*(.001+.0045*arc(n,6));
+    ctx.save();ctx.rotate(a);
+    poly(n%4?'#ffe2fc38':'#fffdb881',r,0,r+span*.43,-s,r+diag,s*1.5);
+    ctx.restore();
+  }
+  ctx.restore();
+  if(age>=0)halo(x,y,span*(.19+.26*easeOut(age/350)),'#fffde7','#ffec9cae','#fd91f275','#ff78ae00');
+  const img=clashFilm.at(t);
+  const sc=u*(.98+.02*easeOut(t/360)+.026*crown);
+  const dx=kick,dy=Math.cos(age*.14)*shock*u*6;
+  const hitX=age<0?538:538+25*(1-easeOut(age/144));
+  const hitY=age<0?303:303+14*(1-easeOut(age/144));
+  if(img){
+    const left=x+dx-hitX*sc,upper=y+dy-hitY*sc+(origin-y)*(1-open);
+    const sw=img.image.naturalWidth,sh=sw/2;
+    ctx.drawImage(img.image,0,img.row*sh,sw,sh,left,upper,1024*sc,512*sc);
+    // Fade the cut-out into the stage on very wide displays.
+    if(left>-span*.045||left+1024*sc<W+span*.045){
+      for(const [pos,sign] of [[left,1],[left+1024*sc,-1]]){
+        const g=ctx.createLinearGradient(pos,0,pos+sign*span*.13,0);
+        g.addColorStop(0,sign>0?'#55122d':'#210d49');g.addColorStop(1,'#31143800');
+        ctx.fillStyle=g;ctx.fillRect(sign>0?0:pos-span*.13,0,sign>0?pos+span*.13:W-pos+span*.13,H);
+      }
+    }
+  }
+  // Foreground shards moving in the direction of the punches.
+  for(let i=0;i<29;i++){
+    const sign=i%2?-1:1;
+    const D=(.5+.45*arc(i,9)-((t*.0029+arc(i,45))%1)*.62)*span;
+    const X=x+sign*D,Y=y+(.07+.16*arc(i,24))*span*(i%4<2?1:-1);
+    const L=(.035+arc(i,22)*.21)*sign*span,thick=span*(.0008+arc(i,38)*.0034);
+    if(D<span*.15)continue;
+    poly(i%3===1?'#fff9f6b5':sign>0?'#ec86ffc2':'#ffdb71c9',X,Y,X+L,Y+L*tilt-thick,X+L*1.32,Y+L*1.32*tilt);
+  }
+  ctx.restore();
+  // The hand-drawn strip has a double edge and broken rails.
+  const rail=ctx.createLinearGradient(0,0,W,0);
+  for(const [p,c] of [[0,'#ff8f5a'],[.32,'#fff8ae'],[.54,'#fffdf5'],[.78,'#ffc3ff'],[1,'#aa71ff']])rail.addColorStop(p,c);
+  for(const s of [-1,1]){
+    const edge=s<0?top:bot,th=Math.max(1.4,u*3);
+    poly(rail,0,edge(0),W,edge(W),W,edge(W)+s*th,0,edge(0)+s*th);
+    for(let i=0;i<9;i++){
+      const sign=i%2?1:-1;
+      const X=(i*.371+sign*t*.0014+3)%1*W,L=sign*W*(.035+.34*arc(i,2));
+      const Y=edge(X)+s*(6+arc(i,39)*32)*u;
+      poly(i%3?'#fbd0ef7a':rail,X,Y,X+L,Y+L*tilt,X+L*.29,Y+L*.29*tilt+s*(1+arc(i,8)*4)*u);
+    }
+  }
+  ctx.restore();
+  // First spark, expanding rings, then delayed gold and violet splinters.
+  if(age<0)return;
+  ctx.save();ctx.translate(x+dx,y+dy);ctx.scale(u,u);
+  ctx.globalAlpha=stay;
+  if(age<260){
+    ctx.globalAlpha=(1-easeS((age-60)/200))*.93;
+    halo(0,0,165+shock*78,'#fffdeb','#fff6b182','#ffaecb31','#ff82fc00');
+    ctx.globalAlpha=stay;
+  }
+  for(let k=0;k<3;k++){
+    const p=(age-k*52)/270;
+    if(p<0||p>1)continue;
+    const R=32+easeOut(p)*(314-k*30);
+    ctx.save();ctx.rotate([-.36,.28,.14][k]);ctx.scale([.46,.85,1][k],1);
+    ctx.globalAlpha=(1-p)*.96;
+    ctx.strokeStyle=['#fffbcd','#ffe2fa','#e1acff'][k];ctx.lineWidth=2+(1-p)*6;
+    ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
+  for(let j=0;j<53;j++){
+    const p=(age-(j%3)*51-arc(j,9)*17)/(202+arc(j,1)*165);
+    if(p<0||p>1)continue;
+    const a=j*2.39996+.23*Math.cos(j);
+    const X=(18+easeOut(p)*(.22+.75*arc(j,5))*Math.min(1080,diag*.54/u));
+    const L=(20+arc(j,3)*124)*(1-p),B=(2+arc(j,12)*7)*(1-p);
+    ctx.save();ctx.rotate(a);ctx.globalAlpha=stay*(1-p**2);
+    const c=j%3===1?'#fffbef':Math.cos(a)<0?'#ffcc54':'#ef98ff';
+    if(j%4===1)star(X,0,B*3.9,.64,c);
+    else poly(c,X-L,0,X,-B,X+B*2,0,X-B,B*.5);
+    ctx.restore();
+  }
+  // Three brief accents follow the hit, radiating away from both faces.
+  for(let n=0;n<6;n++){
+    const p=(age-20-Math.floor(n/2)*57)/152;
+    if(p<=0||p>=1)continue;
+    ctx.save();ctx.rotate([1.30,4.47,2.2,5.48,.38,3.39][n]);
+    ctx.scale(.50+.64*easeOut(p*1.65),1);
+    const size=n<2?1:n<4?.83:.68;
+    ctx.scale(size,size);
+    ctx.globalAlpha=stay*(1-easeS((p-.25)/.75));
+    for(let k=0;k<2;k++){
+      const w=k?2.3:6;
+      poly(k?'#fffdee':(n%2?'#ffb12b':'#eb7bff'),28,0,131,-18-w,109,5-w,208,-9-w,185,12-w,348,-11,174,12+w,191,-9+w,91,5+w,109,-17+w);
+    }
+    ctx.restore();
+  }
+  if(age<244){
+    ctx.globalAlpha=1-easeS((age-50)/194);
+    const r=52+64*shock;
+    ctx.rotate(-.19);star(0,0,r*1.8,.37,'#ffe47499');star(0,0,r,1.52,'#fffde4');
+    ctx.rotate(.84);star(0,0,r*.67,1.17,'white');
+    poly('#fff8dcd9',-400,0,-22,-4,409,0,23,4);
+  }
+  ctx.restore();
+}
+
+let bossFX=null,bossReturn=null;
+function revealBoss(run){
+  if(run.shown||location.hash!=='#all/pve')return;
+  run.shown=true;query.value='';
+  if(mobile?.matches)setMobileSearch(false);
+  render(false,true);
+}
+function stopClasp(){
+  const run=bossFX;
+  if(!run)return;
+  bossFX=null;
+  cancelAnimationFrame(run.raf);clearTimeout(run.limit);
+  run.canvas.remove();revealBoss(run);
+}
+function playClasp(origin){
+  clashFilm.prepare();
+  const canvas=document.createElement('canvas');
+  const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1,Math.sqrt(1420000/(w*h)),1320/w);
+  canvas._w=w;canvas._h=h;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+  if(!canvas.getContext('2d'))return;
+  canvas.className='boss-hit';canvas.setAttribute('aria-hidden','true');
+  const run=bossFX={canvas,origin,shown:false,raf:0,start:null,requested:performance.now()};
+  document.body.append(canvas);
+  const tick=now=>{
+    if(run!==bossFX)return;
+    if(location.hash!=='#all/pve')return; // The new route owns cleanup.
+    if(document.hidden||!canMove()||reducedMotion?.matches){stopClasp();return;}
+    if(run.start===null){
+      if(!clashFilm.started()&&now-run.requested<130){run.raf=requestAnimationFrame(tick);return;}
+      run.start=now;
+    }
+    let t=now-run.start;
+    // Drop the backing resolution once on software renderers, never the contact cue.
+    if(!run.adapted && t>40 && t<360 && t-run.last>45 && canvas.width*canvas.height>560000){
+      const scale=Math.sqrt(490000/(w*h));
+      canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+      run.adapted=true;
+    }
+    if(t>=impactAt&&!run.shown){run.start+=t-impactAt;t=impactAt;}
+    if(run.last===impactAt&&t>impactAt+44){run.start+=t-impactAt-44;t=impactAt+44;}
+    run.last=t;
+    try{
+      if(t>=cutEnd){stopClasp();return;}
+      if(t>=impactAt&&!run.shown)revealBoss(run);
+      drawClasp(canvas,t,origin);
+      run.raf=requestAnimationFrame(tick);
+    }catch{stopClasp();}
+  };
+  run.raf=requestAnimationFrame(tick);
+  run.limit=setTimeout(()=>{if(bossFX===run)stopClasp()},1750);
+}
+function interceptBossTap(e){
+  if(bossFX){
+    if(e.target===bossFX.canvas||e.target.closest('.expanded [data-cover="pve"]')){
+      e.preventDefault();if(bossFX.shown)stopClasp();return true;
+    }
+    stopClasp();
+  }
+  const a=e.target.closest('.expanded a[data-cover="pve"]');
+  if(!a||a.hash!=='#all/pve'||!unmodified(e)||e.button>0||a.target==='_blank')return false;
+  const r=a.querySelector('.cover-photo').getBoundingClientRect();
+  e.preventDefault();clearTouch();clearHover();stopTurn();coverPress=null;
+  bossReturn={from:location.hash,y:scrollY,keyboard:e.detail===0,instant:true};
+  location.hash=a.hash;
+  if(canMove()&&!reducedMotion?.matches&&!document.hidden){
+    try{playClasp(r.top+r.height*.55);}catch{stopClasp();}
+  }
+  return true;
+}
+function onBossHash(){
+  const hash=location.hash;
+  const interrupted=Boolean(bossFX&&hash!=='#all/pve');
+  if(interrupted)stopClasp();
+  if(!bossReturn)return false;
+  if(bossReturn.instant&&hash==='#all/pve'){
+    bossReturn.instant=false;
+    if(!bossFX){query.value='';render(false,true);}
+    return true;
+  }
+  if(hash===bossReturn.from||hash==='#all'||hash===''){
+    const {y,keyboard}=bossReturn;bossReturn=null;
+    query.value='';render(false,true);
+    window.scrollTo({top:y,behavior:'instant'});
+    if(keyboard)content.querySelector('.expanded a[data-cover=pve]')?.focus({preventScroll:true});
+    return true;
+  }
+  if(!hash.startsWith('#all/pve'))bossReturn=null;
+  // Do not start a native page snapshot while tearing down an interrupted cut-in.
+  if(interrupted){query.value='';render(false,true);return true;}
+  return false;
+}
+window.addEventListener('pagehide',stopClasp);
+window.addEventListener('resize',()=>{if(bossFX&&Math.abs(bossFX.canvas._w-innerWidth)>12)stopClasp()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClasp()});
+document.addEventListener('keydown',e=>{if(bossFX&&['Escape','Tab','Enter',' '].includes(e.key)){if(e.key!=='Tab')e.preventDefault();stopClasp();}});
+reducedMotion?.addEventListener?.('change',()=>{if(reducedMotion.matches)stopClasp();else if(content.querySelector('.expanded [data-cover=pve]'))clashFilm.prepare()});
+
 function respondToClick(e){
   if(!canMove()||!unmodified(e)||e.button>0)return;
   const el=e.target.closest(touchTargets);
@@ -1376,7 +1795,7 @@ function render(animate=true,resetScroll=false){
   // Keep previously shared links pointing to the original study section.
   const oldCards=location.hash==='#topic/cards'||location.hash.startsWith('#topic/cards/');
   if(oldCards)history.replaceState(history.state,'','#begin');
-  const [route,topic='',audience='']=location.hash.slice(1).split('/');
+  const [route,topic='',audience='',boss='']=location.hash.slice(1).split('/');
   clearHover();
   releaseTouch();
   stopTurn();
@@ -1384,13 +1803,13 @@ function render(animate=true,resetScroll=false){
   const text=query.value.trim();
   const initial=page===null;
   const mode=motionFor(route,topic+'/'+audience,text,animate&&!(mobile?.matches&&reducedMotion?.matches));
-  const view={route,topic,audience,text,initial,oldCards,resetScroll};
+  const view={route,topic,audience,boss,text,initial,oldCards,resetScroll};
   if(mobile?.matches&&(mode==='forward'||mode==='backward')){
     return mobileTurn(mode,()=>drawView(view,null));
   }
   drawView(view,mode);
 }
-function drawView({route,topic,audience,text,initial,oldCards,resetScroll},mode){
+function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},mode){
   document.documentElement.dataset.view=page.name;
   if(mobile?.matches&&page.name==='begin')$('#mobile-title small').textContent=studyIds.length+'개';
   const origin=mode==='filter'?directoryState():null;
@@ -1408,18 +1827,19 @@ function drawView({route,topic,audience,text,initial,oldCards,resetScroll},mode)
   if(text)body=results(text);
   else if(route==='begin')body=beginner();
   else if(route==='topic')body=all(topic,audience);
-  else if(route==='all')body=all('',topic);
+  else if(route==='all')body=all('',topic,audience,boss);
   else if(route==='saved')body=bookmarkPage();
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
+  if(content.querySelector('.expanded [data-cover=pve]')){clashFilm.prepare();clashFilm.warm();}
   updateBackTop();
   if(content.querySelector('.toc')){
     const view=pendingRecord;
     pendingRecord='';
     loadRecords().then(m=>m.mount(content,view)).catch(err=>console.warn('최근 집계',err));
   }
-  if(initial&&canMove()){
+  if(initial&&canMove()&&!reducedMotion?.matches){
     content.querySelector('.toc')?.classList.add('intro');
     revealRows('.expanded .cover-choice,.guide-list .result,.channels a',35);
   }
@@ -1429,7 +1849,7 @@ function drawView({route,topic,audience,text,initial,oldCards,resetScroll},mode)
   if(resetScroll){
     let y=targetY;
     const first=content.querySelector('.guide-list .result');
-    if(first&&!mobile?.matches){
+    if(first&&!mobile?.matches&&topic!=='pve'){
       const needed=window.scrollY+first.getBoundingClientRect().bottom+12-window.innerHeight;
       const limit=window.scrollY+leaves.getBoundingClientRect().top;
       y=Math.max(y,Math.min(limit,needed));
@@ -1446,6 +1866,7 @@ function drawView({route,topic,audience,text,initial,oldCards,resetScroll},mode)
   if(mode)animateView(mode,outgoing,nav[idx],origin);
 }
 document.addEventListener('click',e=>{
+  if(interceptBossTap(e))return;
   respondToClick(e);
   const schedule=e.target.closest('[data-schedule]');
   if(schedule){
@@ -1542,6 +1963,7 @@ document.addEventListener('click',e=>{
 // release animation. A newer navigation always supersedes this one.
 let queryHash='';
 window.addEventListener('hashchange',async()=>{
+  if(onBossHash())return;
   // A new search can already have rendered between the URL change and this event.
   if(queryHash===location.hash&&query.value.trim()&&document.activeElement===query)return;
   if(mobile?.matches)setMobileSearch(false);

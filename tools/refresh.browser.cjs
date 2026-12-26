@@ -5,12 +5,12 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
-const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
+const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css',
   'butter.js','mobile.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp',...['shortcuts','pickups'].flatMap(dir=>
+  const art=new Map(['art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides'].flatMap(dir=>
     fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png)$/.test(n)).map(n=>'art/'+dir+'/'+n)
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
@@ -354,8 +354,24 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.setViewportSize({width:360,height:680});
   await returned.locator('.guide-covers.expanded').waitFor();
   await returned.locator('.cover .game-title img').waitFor();
+  const boss=returned.locator('.expanded [data-cover=pve]');
+  await returned.waitForFunction(()=>!document.documentElement.dataset.pageTurn);
+  assert.equal(await boss.locator('.cover-count').textContent(),'49개');
+  await boss.evaluate(a=>a.scrollIntoView({block:'center',behavior:'instant'}));
+  const beforeBoss=await returned.evaluate(()=>scrollY);
+  await boss.tap();
+  await returned.locator('.boss-hit').waitFor({state:'attached'});
+  await returned.locator('.boss-hit').waitFor({state:'detached'});
+  assert.equal(await returned.locator('.pve-page .boss-line').count(),4);
+  await returned.goBack();
+  await boss.waitFor();
+  await returned.waitForFunction(y=>Math.abs(scrollY-y)<3,beforeBoss);
+  // The fourth cover extends past the fold on short screens. Check that the
+  // external link is completely clear of the fixed tab bar after scrolling.
+  await returned.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
   const jump=await rect('.guide-jumps a');
   assert.ok(jump.y+jump.height<=(await rect('#tabs')).y);
+  await returned.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
   await returned.setViewportSize({width:390,height:810});
   for(const pressed of ['true','false']){
     assert.equal(await returned.locator('#motion').getAttribute('aria-pressed'),pressed);

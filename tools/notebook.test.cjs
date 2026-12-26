@@ -13,9 +13,10 @@ const store={
 const element=()=>({
   handlers:{},value:'',style:{setProperty(){},removeProperty(){}},
   classList:{add(){},remove(){}},focus(){},setAttribute(){},removeAttribute(){},
-  querySelector:()=>null,querySelectorAll:()=>[],addEventListener(k,f){this.handlers[k]=f}
+  querySelector:()=>null,querySelectorAll:()=>[],addEventListener(k,f){const old=this.handlers[k];this.handlers[k]=old?(e=>{old(e);f(e)}):f}
 });
 function setup(storage,tabStorage=store,reduce=true){
+  elements.clear();
   const document={...element(),documentElement:{dataset:{}},querySelector(k){
     if(!elements.has(k))elements.set(k,element());
     return elements.get(k);
@@ -30,7 +31,7 @@ function setup(storage,tabStorage=store,reduce=true){
 }
 const run=setup(store),list=()=>Array.from(run('recent'));
 const click=(id,type='click',button=0)=>elements.get('#content').handlers[type]({
-  type,button,target:{closest:()=>id?{dataset:{guide:id}}:null}
+  type,button,target:{closest:s=>s==='a[data-guide]'&&id?{dataset:{guide:id}}:null}
 });
 const dispatch=selector=>{
   const control={setAttribute(){},remove(){}};
@@ -64,9 +65,9 @@ assert.doesNotMatch(front,/feed-switch|aria-controls="home-(news|stats)"/);
 assert.match(front,/id="home-news"[\s\S]*?lounge-board[\s\S]*?id="home-stats"/);
 const covers=run('all("")');
 assert.doesNotMatch(covers,/data-guide=|class="result"|class="jump"/);
-assert.equal((covers.match(/data-cover=/g)||[]).length,3);
-assert.equal((covers.match(/<img /g)||[]).length,3);
-for(const id of ['newbie','advanced','common'])assert.ok(covers.includes('href="#all/'+id+'"'));
+assert.equal((covers.match(/data-cover=/g)||[]).length,4);
+assert.equal((covers.match(/<img /g)||[]).length,4);
+for(const id of ['newbie','advanced','common','pve'])assert.ok(covers.includes('href="#all/'+id+'"'));
 assert.match(covers,/심화 공략/);
 assert.equal((run('beginner()').match(/class="number"/g)||[]).length,14);
 assert.match(run('results("평농")'),/data-guide="farm"/);
@@ -129,10 +130,16 @@ assert.ok(linked(run('results("성장 40지")')).includes('level-2974883'));
 assert.ok(linked(run('results("왕사탕 빙고")')).includes('lunch'));
 assert.ok(linked(run('results("구글 플레이 엔비디아")')).includes('pc-freeze'));
 assert.ok(!linked(run('results("프티")')).includes('artifact'));
-assert.match(run('all("battle","advanced")'),/data-collection="pve"/);
+const battle=run('all("battle","advanced")');
+assert.doesNotMatch(battle,/data-guide="pve"|data-collection="pve"/);
+assert.match(battle,/data-cover="pve" href="#all\/pve"/);
+const tabs=read('index.html').split('id="tabs"')[1].split('</nav>')[0];
+assert.deepEqual(Array.from(tabs.matchAll(/<a href="#([a-z]+)"/g),m=>m[1]),['home','all','saved','official']);
+assert.ok(run('all("","pve")').includes('data-cover="pve" href="#all"'));
+assert.ok(run('results("보스 PvE")').includes('data-guide="pve" href="#all/pve"'));
 assert.deepEqual(linked(run('results("보스 PvE")')),['pve']);
 assert.deepEqual(linked(run('results("크브 저항컷 미달")')),['pve-4006020']);
-assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4041280']);
+assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),[]);
 assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'));
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
@@ -142,10 +149,31 @@ assert.doesNotMatch(run('all("hero","advanced")'),/data-guide="treasure"/);
 const letters=run('catalog.letters');
 const panel={dataset:{collection:'treasure'},input:{value:''},list:{},out:{},querySelector(k){return k==='input'?this.input:k==='output'?this.out:this.list}};
 const panelUI=run('filterReading');
-const bossPanel={...panel,dataset:{collection:'pve'},input:{value:''}};
-panelUI(bossPanel);assert.equal(linked(bossPanel.list.innerHTML).length,run('catalog.bosses.length'));
-bossPanel.input.value='크브 30지';panelUI(bossPanel);
-assert.deepEqual(linked(bossPanel.list.innerHTML).sort(),['pve-4002893','pve-4004710','pve-4006020']);
+const pvePage=run('pvePage'),pveResults=run('pveResults');
+const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0-9-]+\.webp"[^>]*><\/span><span>([^<]+)<\/span>/g),m=>m[1]);
+assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니펠(죽음)']);
+assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);
+assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','pve','common']);
+assert.match(covers,/보스 PvE<span class="cover-count">49개/);
+assert.match(pvePage(),/class="r-count">49편/);
+assert.match(pvePage('frontier','r41'),/공략 준비 중/);
+assert.deepEqual(linked(pvePage('frontier','r41')),[]);
+assert.match(pvePage('frontier','meow'),/data-year="2025"/);
+assert.match(pvePage('clash','cerberus'),/class="cut-grid"/);
+assert.ok(linked(pvePage('frontier','nipel')).includes('pve-3933378'));
+assert.deepEqual(linked(pvePage('constructor','toString')),['frontier','pve-3884893','spell','pve-1246579']);
+assert.deepEqual(linked(pveResults('frontier','common','크브')),[]);
+assert.ok(linked(pveResults('clash','lily','크브 30지')).includes('pve-4002893'));
+assert.equal(linked(pveResults('clash','','크레용사용')).length,4);
+assert.equal(linked(pvePage('clash')).length,15);
+assert.equal(linked(pveResults('clash','','',true)).length,10);
+assert.equal(linked(pvePage('abyss')).length,9);
+assert.equal(linked(pvePage('archive')).length,7);
+for(const [mode,groups] of Object.entries(run('catalog.pveMenus'))){
+  for(const g of groups)assert.deepEqual(linked(pvePage(mode,g.id)).sort(),Array.from(g.ids).sort());
+}
+const bossPosts=['frontier','clash','abyss','archive'].flatMap(mode=>linked(pveResults(mode,''))).filter(id=>id.startsWith('pve-'));
+assert.deepEqual(bossPosts.sort(),Array.from(run('catalog.bosses.map(g=>g.id)')).sort());
 run('saved.add("pve-4041280")');
 assert.deepEqual(linked(run('bookmarkPage()')),['pve-4041280']);
 run('saved.clear()');

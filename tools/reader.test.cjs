@@ -32,6 +32,10 @@ const mobile=ctx.window,stack=[{guideRelease:'known'}];
 const bosses=data.bosses.map(g=>({...g,parent:'pve',part:true}));
 for(const g of bosses)ctx.byId.set(g.id,g);
 ctx.collections.set('pve',{rows:bosses,label:'보스별 공략',hint:'2025년 모음글'});
+ctx.pveModes=new Map(Object.entries(data.pveMenus).map(([id,groups])=>[id,{
+  name:{frontier:'프론티어',clash:'대충돌',abyss:'심해 대격돌',archive:'이전 시즌'}[id],
+  groups:groups.map(g=>({...g,rows:g.ids.map(key=>ctx.byId.get(key))}))
+}]));
 let pos=0;
 const nav={
   get state(){return stack[pos]},
@@ -45,7 +49,7 @@ vm.createContext(ctx);vm.runInContext(read('reader.js'),ctx);
 assert.equal(ctx.phoneFrame(ctx.byId.get('tasks'),false),'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403#container');
 const button=phone=>dialog.emit('click',{target:{closest:()=>({...element(),dataset:{phone}})}});
 function click(id,options={}){
-  const link={dataset:{guide:id},closest:selector=>selector==='.guide-list'&&options.directory};
+  const link={hash:options.hash,dataset:{guide:id},closest:selector=>selector==='.guide-list'&&options.directory};
   const event={button:0,target:{closest:()=>link},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...options};
   (options.inPhone?screen:content).emit('click',event);
   return event.defaultPrevented;
@@ -66,13 +70,21 @@ assert.equal(screen.innerHTML.match(/data-guide="package"/g).length,1);
 assert.ok(screen.innerHTML.indexOf('공략을 폰에서 열기')<screen.innerHTML.indexOf('최근 본 공략'));
 assert.match(screen.innerHTML,/보드 색칠 가이드/);
 button('close');assert.ok(!dialog.open);
-assert.ok(click('pve',{directory:true}));
+assert.ok(!click('pve',{directory:true,hash:'#all/pve'}));
+assert.ok(!dialog.open);
+select('#phone-dock').emit('click',{});
+assert.ok(click('pve',{inPhone:true}));
 assert.ok(screen.child.hidden);
 assert.match(screen.innerHTML,/보스별 공략/);
-assert.match(screen.innerHTML,/흑뉴아 마그맛/);
+assert.match(screen.innerHTML,/프론티어 · 공통/);
+assert.match(screen.innerHTML,/프론티어 · 니펠/);
+assert.match(screen.innerHTML,/대충돌 · 크르브르스/);
+assert.doesNotMatch(screen.innerHTML,/흑뉴아 마그맛/);
 button('mode');assert.match(screen.child.src,/2347028$/);
-button('mode');assert.ok(click('pve-4041280',{inPhone:true}));
-assert.match(screen.child.src,/4041280$/);assert.match(screen.innerHTML,/data-guide="pve"/);
+button('mode');assert.ok(click('pve-3933378',{inPhone:true}));
+assert.match(screen.child.src,/3933378$/);assert.match(screen.innerHTML,/data-guide="pve"/);
+assert.match(screen.innerHTML,/우이 고학년 두 번/);
+assert.doesNotMatch(screen.innerHTML,/크르브르스|360m/);
 button('close');assert.ok(click('rank'));assert.match(screen.innerHTML,/12랭크/);button('close');
 assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(screen.child.hidden);
 button('mode');assert.match(screen.child.src,/2859655$/);

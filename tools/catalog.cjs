@@ -116,7 +116,7 @@ function validate(data){
   for(const [id,info] of Object.entries(data.pveInfo)){
     requireThat(guides.some(g=>g.id===id&&g.url===info.url)&&info.id===id,'기존 공략의 ID와 원문 확인 '+id);
   }
-  for(let n=0;n<5;n++)requireThat(fs.existsSync(path.join(root,'art','bosses','clasp-'+n+'.webp')),'진입 컷신 누락 '+n);
+  for(const size of ['phone','wide'])requireThat(fs.existsSync(path.join(root,'art','bosses','clasp-'+size+'.mp4')),'진입 컷신 누락 '+size);
   const modes={frontier:['프론티어'],clash:['차원 대충돌'],abyss:['심해 대격돌'],archive:['이전 시즌']};
   const cover=data.pveCover;
   requireThat(cover?.id==='pve'&&cover.cover==='bosses/cover'&&[cover.label,cover.caption,cover.name].every(validText)&&

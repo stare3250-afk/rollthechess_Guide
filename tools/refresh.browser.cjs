@@ -11,13 +11,13 @@ const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agend
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
   const art=new Map(['art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides'].flatMap(dir=>
-    fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png)$/.test(n)).map(n=>'art/'+dir+'/'+n)
+    fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png|mp4)$/.test(n)).map(n=>'art/'+dir+'/'+n)
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
     if(art.has(name)){
-      const type={'.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'}[path.extname(name)];
+      const type={'.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.mp4':'video/mp4'}[path.extname(name)];
       res.writeHead(200,{'Content-Type':type}).end(art.get(name));return;
     }
     if(!files.has(name)){res.writeHead(404).end();return;}
@@ -133,6 +133,26 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await page.locator('#tabs a[href="#all"]').click();
   await page.locator('.guide-covers').waitFor();
   assert.equal(documentChecks,beforeSearch);
+  // Require a moving frame from a fresh player each time, not just the
+  // presence of a transient overlay (which may be the fallback cover).
+  const expectCutIn=async (tab,width)=>{
+    await tab.waitForFunction(w=>{
+      const video=document.querySelector('.boss-hit.playing video');
+      return video?.videoWidth===w&&video.muted&&video.playsInline&&video.currentTime>.06&&video.currentTime<.8;
+    },width);
+    await tab.locator('.boss-hit').waitFor({state:'detached'});
+    assert.equal(await tab.locator('.pve-page .boss-line').count(),4);
+    assert.ok(await tab.locator('.book').isVisible());
+  };
+  const entry=page.locator('[data-cover=pve][href="#all/pve"]');
+  await entry.click();
+  await expectCutIn(page,1248);
+  await page.goBack();
+  await entry.click();
+  await expectCutIn(page,1248);
+  await page.locator('.compact [data-cover=advanced]').click();
+  await page.locator('.compact [data-cover=pve][href="#all/pve"]').click();
+  await expectCutIn(page,1248);
   await page.locator('#tabs a[href="#home"]').click();
   await page.locator('body[data-test-release="3"] .record-toggle').waitFor();
   await page.waitForLoadState('load');
@@ -359,13 +379,13 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await boss.locator('.cover-count').textContent(),'49개');
   await boss.evaluate(a=>a.scrollIntoView({block:'center',behavior:'instant'}));
   const beforeBoss=await returned.evaluate(()=>scrollY);
-  await boss.tap();
-  await returned.locator('.boss-hit').waitFor({state:'attached'});
-  await returned.locator('.boss-hit').waitFor({state:'detached'});
-  assert.equal(await returned.locator('.pve-page .boss-line').count(),4);
-  await returned.goBack();
-  await boss.waitFor();
-  await returned.waitForFunction(y=>Math.abs(scrollY-y)<3,beforeBoss);
+  for(let visit=0;visit<2;visit++){
+    await boss.tap();
+    await expectCutIn(returned,672);
+    await returned.goBack();
+    await boss.waitFor();
+    await returned.waitForFunction(y=>Math.abs(scrollY-y)<3,beforeBoss);
+  }
   // The fourth cover extends past the fold on short screens. Check that the
   // external link is completely clear of the fixed tab bar after scrolling.
   await returned.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));

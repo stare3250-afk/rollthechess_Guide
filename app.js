@@ -987,7 +987,7 @@ function applyMotion(choice){
   stopTurn();
   if(!next)stopClasp();
   motionEnabled=next;
-  if(next&&content.querySelector('.expanded [data-cover=pve]'))clashFilm.prepare();
+  if(!next)clashFilm.reset();else if(content.querySelector(bossEntry))clashFilm.prepare();
   showMotionSetting();
 }
 motionButton.addEventListener('click',()=>{
@@ -1098,305 +1098,156 @@ function tapRing(el,x,y,large){
     {duration:large?425:265});
   fade.onfinish=fade.oncancel=end;
 }
-// A single, tap-driven cut-in. The original WebP frames are indexed explicitly
-// so the particles, contact hold and page switch share the same clock.
+// Keep the short clips in memory, but never reuse an ended player. Preparing
+// one detached video on the directory avoids buffering during the punches.
+const bossEntry='a[data-cover="pve"][href="#all/pve"],a[data-guide="pve"][href="#all/pve"]';
 const clashFilm=(()=>{
-  const cues=[0,23,44,65,86,107,128,149,170,191,212,233,254,275,293,311,329,350,372,398,428,491,510,528,546,564,582,600,618,636,654,684,720,760,795];
-  // Five vertical WebP strips keep the animation off the homepage.
-  const sheets=[];
-  let still;
+  const clips=new Map();
+  let standby;
+  function release(clip){
+    if(!clip)return;
+    clip.disposed=true;
+    const {video,url}=clip;
+    video.onplaying=video.onended=video.onerror=null;
+    video.pause();
+    if(url){
+      video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(url);
+    }
+  }
+  function reset(){release(standby);standby=null;}
   function prepare(){
     if(!canMove()||reducedMotion?.matches)return;
-    still=content.querySelector('.expanded [data-cover=pve] .cover-photo img')||still;
-    for(const n of [0,2,1,3,4]){
-      if(sheets[n])continue;
-      const image=sheets[n]=new Image();
-      image.decoding='async';
-      image.onerror=()=>{sheets[n]=null;};
-      image.src='./art/bosses/clasp-'+n+'.webp';
-      image.decode?.().catch(()=>{});
+    const src='./art/bosses/clasp-'+(mobile?.matches?'phone':'wide')+'.mp4';
+    if(standby?.src===src)return;
+    reset();
+    if(!clips.has(src)){
+      const request=fetch(src).then(response=>{
+        if(!response.ok)throw Error('Missing cut-in');
+        return response.blob();
+      }).catch(()=>{clips.delete(src);return null;});
+      clips.set(src,request);
     }
+    const video=document.createElement('video');
+    video.muted=true;video.defaultMuted=true;video.playsInline=true;
+    video.preload='auto';video.disablePictureInPicture=true;video.tabIndex=-1;
+    const clip=standby={src,video};
+    clip.ready=clips.get(src).then(blob=>{
+      if(!blob||clip.disposed)return false;
+      video.src=clip.url=URL.createObjectURL(blob);
+      return true;
+    }).catch(()=>false);
   }
-  // Cache fonts and portraits outside the visible document flow, only once.
-  let warmed=false;
-  function warm(){
-    if(warmed||!canMove()||reducedMotion?.matches)return;
-    warmed=true;
-    const precache=()=>{
-      if(bossFX||!content.querySelector('.expanded [data-cover=pve]'))return;
-      const stage=document.createElement('div');
-      stage.inert=true;stage.setAttribute('aria-hidden','true');
-      stage.style.cssText='position:fixed;visibility:hidden;pointer-events:none;inset:0;contain:strict;z-index:-2';
-      stage.innerHTML=pvePage('frontier','');
-      document.body.append(stage);
-      void stage.lastElementChild.offsetHeight;
-      stage.remove();
-    };
-    if(window.requestIdleCallback)requestIdleCallback(precache,{timeout:600});
-    else setTimeout(precache,180);
+  function take(){
+    prepare();
+    const clip=standby;standby=null;
+    return clip;
   }
-  function at(time){
-    let i=0;
-    while(i+1<cues.length&&cues[i+1]<=time)i++;
-    const sheet=sheets[Math.floor(i/7)];
-    if(sheet?.naturalWidth)return {image:sheet,row:i%7};
-    return still?.naturalWidth?{image:still,row:0}:null;
-  }
-  return {prepare,at,warm,started:()=>!!sheets[0]?.naturalWidth};
+  return {prepare,take,release,reset};
 })();
-const impactAt=428,cutEnd=900;
-const limit01=x=>Math.min(1,Math.max(0,x));
-const easeOut=x=>1-Math.pow(1-limit01(x),3);
-const easeS=x=>{x=limit01(x);return x*x*(3-2*x)};
-function drawClasp(canvas,t,origin){
-  const W=canvas._w,H=canvas._h,ctx=canvas.getContext('2d');
-  const age=t-impactAt;
-  const x=W*.5,y=H*.495;
-  const span=Math.min(W*1.28,H*1.94,1440);
-  const u=span/1024;
-  const diag=Math.hypot(W,H);
-  const open=easeOut(t/178),close=easeS((t-646)/237),stay=1-close;
-  const crown=age<0?0:Math.exp(-age/160);
-  const shock=age<0?0:Math.exp(-age/92);
-  const rise=limit01(t/105);
-  const cx=x,cy=y+(origin-y)*(1-open)-span*.049*open;
-  const half=span*.19*open*stay;
-  const kick=shock*Math.sin(age*.13)*u*10;
-  const arc=(a,b,v=0)=>Math.sin(a*49.595+b*15.4+v)*.5+.5;
-  const tilt=-.078;
-  const top=X=>cy+tilt*(X-cx)-half,bot=X=>top(X)+2*half;
-  const poly=(color,...points)=>{
-    ctx.beginPath();ctx.moveTo(points[0],points[1]);
-    for(let k=2;k<points.length;k+=2)ctx.lineTo(points[k],points[k+1]);
-    ctx.closePath();ctx.fillStyle=color;ctx.fill();
-  };
-  function halo(X,Y,R,...col){
-    const g=ctx.createRadialGradient(X,Y,0,X,Y,R);
-    col.forEach((c,i)=>g.addColorStop(i/(col.length-1),c));
-    ctx.fillStyle=g;ctx.fillRect(X-R,Y-R,R*2,R*2);
-  }
-  function star(X,Y,L,ratio,c){
-    const d=L*.12;
-    poly(c,X,Y-L,X+d,Y-d,X+L*ratio,Y,X+d,Y+d,X,Y+L,X-d,Y+d,X-L*ratio,Y,X-d,Y-d);
-  }
-  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-  ctx.clearRect(0,0,W,H);
-  if(t<=0||t>=cutEnd)return;
-  ctx.save();
-  ctx.globalAlpha=rise*stay;
-  ctx.fillStyle='#0c061be6';ctx.fillRect(0,0,W,H);
-  halo(x,y,Math.min(diag,1.2*span),'#4d1b64cc','#30174886','#150e2600');
-  // Split the two colour fields along the angle of the contact.
-  const field=ctx.createLinearGradient(x-span*.5,y-span*.12,x+span*.5,y+span*.12);
-  for(const [p,v] of [[0,'#55122d'],[.2,'#b2364c'],[.36,'#e86a50'],[.48,'#75203e'],[.52,'#341139'],[.76,'#572494'],[1,'#210d49']])field.addColorStop(p,v);
-  ctx.save();
-  poly(field,0,top(0),W,top(W),W,bot(W),0,bot(0));ctx.clip();
-  halo(x,y,span*.38,'#fff4ab','#ff659bc2','#dc408739','#531a7900');
-  // Narrow perspective streaks behind the transparent artwork.
-  ctx.save();ctx.translate(x,y);
-  for(let n=0;n<87;n++){
-    const a=6.283*n/87+.04*Math.sin(n*12);
-    const r=span*(.065+.22*((arc(n,12)+1-t*.003%1)%1));
-    const s=span*(.001+.0045*arc(n,6));
-    ctx.save();ctx.rotate(a);
-    poly(n%4?'#ffe2fc38':'#fffdb881',r,0,r+span*.43,-s,r+diag,s*1.5);
-    ctx.restore();
-  }
-  ctx.restore();
-  if(age>=0)halo(x,y,span*(.19+.26*easeOut(age/350)),'#fffde7','#ffec9cae','#fd91f275','#ff78ae00');
-  const img=clashFilm.at(t);
-  const sc=u*(.98+.02*easeOut(t/360)+.026*crown);
-  const dx=kick,dy=Math.cos(age*.14)*shock*u*6;
-  const hitX=age<0?538:538+25*(1-easeOut(age/144));
-  const hitY=age<0?303:303+14*(1-easeOut(age/144));
-  if(img){
-    const left=x+dx-hitX*sc,upper=y+dy-hitY*sc+(origin-y)*(1-open);
-    const sw=img.image.naturalWidth,sh=sw/2;
-    ctx.drawImage(img.image,0,img.row*sh,sw,sh,left,upper,1024*sc,512*sc);
-    // Fade the cut-out into the stage on very wide displays.
-    if(left>-span*.045||left+1024*sc<W+span*.045){
-      for(const [pos,sign] of [[left,1],[left+1024*sc,-1]]){
-        const g=ctx.createLinearGradient(pos,0,pos+sign*span*.13,0);
-        g.addColorStop(0,sign>0?'#55122d':'#210d49');g.addColorStop(1,'#31143800');
-        ctx.fillStyle=g;ctx.fillRect(sign>0?0:pos-span*.13,0,sign>0?pos+span*.13:W-pos+span*.13,H);
-      }
-    }
-  }
-  // Foreground shards moving in the direction of the punches.
-  for(let i=0;i<29;i++){
-    const sign=i%2?-1:1;
-    const D=(.5+.45*arc(i,9)-((t*.0029+arc(i,45))%1)*.62)*span;
-    const X=x+sign*D,Y=y+(.07+.16*arc(i,24))*span*(i%4<2?1:-1);
-    const L=(.035+arc(i,22)*.21)*sign*span,thick=span*(.0008+arc(i,38)*.0034);
-    if(D<span*.15)continue;
-    poly(i%3===1?'#fff9f6b5':sign>0?'#ec86ffc2':'#ffdb71c9',X,Y,X+L,Y+L*tilt-thick,X+L*1.32,Y+L*1.32*tilt);
-  }
-  ctx.restore();
-  // The hand-drawn strip has a double edge and broken rails.
-  const rail=ctx.createLinearGradient(0,0,W,0);
-  for(const [p,c] of [[0,'#ff8f5a'],[.32,'#fff8ae'],[.54,'#fffdf5'],[.78,'#ffc3ff'],[1,'#aa71ff']])rail.addColorStop(p,c);
-  for(const s of [-1,1]){
-    const edge=s<0?top:bot,th=Math.max(1.4,u*3);
-    poly(rail,0,edge(0),W,edge(W),W,edge(W)+s*th,0,edge(0)+s*th);
-    for(let i=0;i<9;i++){
-      const sign=i%2?1:-1;
-      const X=(i*.371+sign*t*.0014+3)%1*W,L=sign*W*(.035+.34*arc(i,2));
-      const Y=edge(X)+s*(6+arc(i,39)*32)*u;
-      poly(i%3?'#fbd0ef7a':rail,X,Y,X+L,Y+L*tilt,X+L*.29,Y+L*.29*tilt+s*(1+arc(i,8)*4)*u);
-    }
-  }
-  ctx.restore();
-  // First spark, expanding rings, then delayed gold and violet splinters.
-  if(age<0)return;
-  ctx.save();ctx.translate(x+dx,y+dy);ctx.scale(u,u);
-  ctx.globalAlpha=stay;
-  if(age<260){
-    ctx.globalAlpha=(1-easeS((age-60)/200))*.93;
-    halo(0,0,165+shock*78,'#fffdeb','#fff6b182','#ffaecb31','#ff82fc00');
-    ctx.globalAlpha=stay;
-  }
-  for(let k=0;k<3;k++){
-    const p=(age-k*52)/270;
-    if(p<0||p>1)continue;
-    const R=32+easeOut(p)*(314-k*30);
-    ctx.save();ctx.rotate([-.36,.28,.14][k]);ctx.scale([.46,.85,1][k],1);
-    ctx.globalAlpha=(1-p)*.96;
-    ctx.strokeStyle=['#fffbcd','#ffe2fa','#e1acff'][k];ctx.lineWidth=2+(1-p)*6;
-    ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);ctx.stroke();ctx.restore();
-  }
-  for(let j=0;j<53;j++){
-    const p=(age-(j%3)*51-arc(j,9)*17)/(202+arc(j,1)*165);
-    if(p<0||p>1)continue;
-    const a=j*2.39996+.23*Math.cos(j);
-    const X=(18+easeOut(p)*(.22+.75*arc(j,5))*Math.min(1080,diag*.54/u));
-    const L=(20+arc(j,3)*124)*(1-p),B=(2+arc(j,12)*7)*(1-p);
-    ctx.save();ctx.rotate(a);ctx.globalAlpha=stay*(1-p**2);
-    const c=j%3===1?'#fffbef':Math.cos(a)<0?'#ffcc54':'#ef98ff';
-    if(j%4===1)star(X,0,B*3.9,.64,c);
-    else poly(c,X-L,0,X,-B,X+B*2,0,X-B,B*.5);
-    ctx.restore();
-  }
-  // Three brief accents follow the hit, radiating away from both faces.
-  for(let n=0;n<6;n++){
-    const p=(age-20-Math.floor(n/2)*57)/152;
-    if(p<=0||p>=1)continue;
-    ctx.save();ctx.rotate([1.30,4.47,2.2,5.48,.38,3.39][n]);
-    ctx.scale(.50+.64*easeOut(p*1.65),1);
-    const size=n<2?1:n<4?.83:.68;
-    ctx.scale(size,size);
-    ctx.globalAlpha=stay*(1-easeS((p-.25)/.75));
-    for(let k=0;k<2;k++){
-      const w=k?2.3:6;
-      poly(k?'#fffdee':(n%2?'#ffb12b':'#eb7bff'),28,0,131,-18-w,109,5-w,208,-9-w,185,12-w,348,-11,174,12+w,191,-9+w,91,5+w,109,-17+w);
-    }
-    ctx.restore();
-  }
-  if(age<244){
-    ctx.globalAlpha=1-easeS((age-50)/194);
-    const r=52+64*shock;
-    ctx.rotate(-.19);star(0,0,r*1.8,.37,'#ffe47499');star(0,0,r,1.52,'#fffde4');
-    ctx.rotate(.84);star(0,0,r*.67,1.17,'white');
-    poly('#fff8dcd9',-400,0,-22,-4,409,0,23,4);
-  }
-  ctx.restore();
-}
 
 let bossFX=null,bossReturn=null;
-function revealBoss(run){
-  if(run.shown||location.hash!=='#all/pve')return;
-  run.shown=true;query.value='';
-  if(mobile?.matches)setMobileSearch(false);
-  render(false,true);
-}
 function stopClasp(){
   const run=bossFX;
   if(!run)return;
   bossFX=null;
-  cancelAnimationFrame(run.raf);clearTimeout(run.limit);
-  run.canvas.remove();revealBoss(run);
+  clearTimeout(run.limit);
+  run.layer.remove();
+  clashFilm.release(run.clip);
+  // Avoid competing with the video decoder and impact frames for layout
+  // and painting. A newer route always owns its own content.
+  if(location.hash!=='#all/pve')return;
+  query.value='';
+  if(mobile?.matches)setMobileSearch(false);
+  render(false,true);
 }
-function playClasp(origin){
-  clashFilm.prepare();
-  const canvas=document.createElement('canvas');
-  const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1,Math.sqrt(1420000/(w*h)),1320/w);
-  canvas._w=w;canvas._h=h;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
-  if(!canvas.getContext('2d'))return;
-  canvas.className='boss-hit';canvas.setAttribute('aria-hidden','true');
-  const run=bossFX={canvas,origin,shown:false,raf:0,start:null,requested:performance.now()};
-  document.body.append(canvas);
-  const tick=now=>{
-    if(run!==bossFX)return;
-    if(location.hash!=='#all/pve')return; // The new route owns cleanup.
-    if(document.hidden||!canMove()||reducedMotion?.matches){stopClasp();return;}
-    if(run.start===null){
-      if(!clashFilm.started()&&now-run.requested<130){run.raf=requestAnimationFrame(tick);return;}
-      run.start=now;
+function enterBoss(origin){
+  if(!canMove()||reducedMotion?.matches||document.hidden)return;
+  const layer=document.createElement('div');
+  layer.className='boss-hit';
+  layer.setAttribute('aria-hidden','true');
+  layer.style.setProperty('--origin',Math.round(origin-innerHeight*.495)+'px');
+  const run=bossFX={layer,started:false};
+  document.body.append(layer);
+  const finish=()=>{if(run===bossFX)stopClasp();};
+  const start=still=>{
+    if(run!==bossFX||run.started||location.hash!=='#all/pve')return;
+    run.started=true;
+    clearTimeout(run.limit);
+    if(still){
+      run.clip?.video.pause();
+      layer.replaceChildren();
     }
-    let t=now-run.start;
-    // Drop the backing resolution once on software renderers, never the contact cue.
-    if(!run.adapted && t>40 && t<360 && t-run.last>45 && canvas.width*canvas.height>560000){
-      const scale=Math.sqrt(490000/(w*h));
-      canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
-      run.adapted=true;
-    }
-    if(t>=impactAt&&!run.shown){run.start+=t-impactAt;t=impactAt;}
-    if(run.last===impactAt&&t>impactAt+44){run.start+=t-impactAt-44;t=impactAt+44;}
-    run.last=t;
-    try{
-      if(t>=cutEnd){stopClasp();return;}
-      if(t>=impactAt&&!run.shown)revealBoss(run);
-      drawClasp(canvas,t,origin);
-      run.raf=requestAnimationFrame(tick);
-    }catch{stopClasp();}
+    layer.classList.add(still?'still':'playing');
+    run.limit=setTimeout(finish,still?470:1150);
   };
-  run.raf=requestAnimationFrame(tick);
-  run.limit=setTimeout(()=>{if(bossFX===run)stopClasp()},1750);
+  // The cover flash keeps navigation usable on blocked media or slow data.
+  run.limit=setTimeout(()=>start(true),420);
+  try{
+    const clip=run.clip=clashFilm.take();
+    clip.ready.then(ready=>{
+      if(run!==bossFX||run.started)return;
+      const {video}=clip;
+      if(!ready||video.error){start(true);return;}
+      video.onplaying=()=>start(false);
+      video.onended=finish;
+      video.onerror=()=>{if(run.started)finish();else start(true);};
+      layer.append(video);
+      return video.play();
+    }).catch(()=>start(true));
+  }catch{start(true);}
 }
 function interceptBossTap(e){
+  const a=e.target.closest(bossEntry);
   if(bossFX){
-    if(e.target===bossFX.canvas||e.target.closest('.expanded [data-cover="pve"]')){
-      e.preventDefault();if(bossFX.shown)stopClasp();return true;
+    if(bossFX.layer.contains(e.target)||a){
+      e.preventDefault();
+      // Do not turn the second tap of a double-click into "skip".
+      if(bossFX.clip?.video.currentTime>=.428)stopClasp();
+      return true;
     }
     stopClasp();
   }
-  const a=e.target.closest('.expanded a[data-cover="pve"]');
-  if(!a||a.hash!=='#all/pve'||!unmodified(e)||e.button>0||a.target==='_blank')return false;
-  const r=a.querySelector('.cover-photo').getBoundingClientRect();
-  e.preventDefault();clearTouch();clearHover();stopTurn();coverPress=null;
-  bossReturn={from:location.hash,y:scrollY,keyboard:e.detail===0,instant:true};
+  if(!a||!content.contains(a)||!unmodified(e)||e.button>0||a.target==='_blank')return false;
+  const r=(a.querySelector('.cover-photo')||a).getBoundingClientRect();
+  e.preventDefault();clearTouch();stopTurn();coverPress=null;
+  const same=location.hash===a.hash;
+  bossReturn=same?null:{from:location.hash,y:scrollY,keyboard:e.detail===0,instant:true};
   location.hash=a.hash;
-  if(canMove()&&!reducedMotion?.matches&&!document.hidden){
-    try{playClasp(r.top+r.height*.55);}catch{stopClasp();}
-  }
+  enterBoss(r.top+r.height*.55);
+  if(same&&!bossFX){query.value='';render(false,true);}
   return true;
 }
 function onBossHash(){
   const hash=location.hash;
   const interrupted=Boolean(bossFX&&hash!=='#all/pve');
   if(interrupted)stopClasp();
-  if(!bossReturn)return false;
-  if(bossReturn.instant&&hash==='#all/pve'){
+  if(bossReturn?.instant&&hash==='#all/pve'){
     bossReturn.instant=false;
     if(!bossFX){query.value='';render(false,true);}
     return true;
   }
-  if(hash===bossReturn.from||hash==='#all'||hash===''){
+  // History forward from either cover grid has no click event of its own.
+  if(hash==='#all/pve'&&!bossFX&&content.querySelector('.guide-covers [data-cover=pve]:not([aria-current])')){
+    enterBoss(innerHeight*.495);
+    if(bossFX)return true;
+  }
+  if(bossReturn&&hash===bossReturn.from){
     const {y,keyboard}=bossReturn;bossReturn=null;
     query.value='';render(false,true);
     window.scrollTo({top:y,behavior:'instant'});
-    if(keyboard)content.querySelector('.expanded a[data-cover=pve]')?.focus({preventScroll:true});
+    if(keyboard)content.querySelector(bossEntry)?.focus({preventScroll:true});
     return true;
   }
   if(!hash.startsWith('#all/pve'))bossReturn=null;
-  // Do not start a native page snapshot while tearing down an interrupted cut-in.
   if(interrupted){query.value='';render(false,true);return true;}
   return false;
 }
 window.addEventListener('pagehide',stopClasp);
-window.addEventListener('resize',()=>{if(bossFX&&Math.abs(bossFX.canvas._w-innerWidth)>12)stopClasp()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClasp()});
 document.addEventListener('keydown',e=>{if(bossFX&&['Escape','Tab','Enter',' '].includes(e.key)){if(e.key!=='Tab')e.preventDefault();stopClasp();}});
-reducedMotion?.addEventListener?.('change',()=>{if(reducedMotion.matches)stopClasp();else if(content.querySelector('.expanded [data-cover=pve]'))clashFilm.prepare()});
+reducedMotion?.addEventListener?.('change',()=>{if(reducedMotion.matches){stopClasp();clashFilm.reset();}else if(content.querySelector(bossEntry))clashFilm.prepare()});
 
 function respondToClick(e){
   if(!canMove()||!unmodified(e)||e.button>0)return;
@@ -1832,7 +1683,7 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home();
   content.innerHTML=body;
-  if(content.querySelector('.expanded [data-cover=pve]')){clashFilm.prepare();clashFilm.warm();}
+  if(content.querySelector('.guide-covers a[data-cover=pve]:not([aria-current])'))clashFilm.prepare();else clashFilm.reset();
   updateBackTop();
   if(content.querySelector('.toc')){
     const view=pendingRecord;

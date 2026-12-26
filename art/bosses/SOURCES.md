@@ -5,7 +5,7 @@
 | 표시 위치 | 파일 | 화면 출처 |
 | --- | --- | --- |
 | 프론티어 흑뉴아 | `r41.webp` | [이새아의 R41 리뉴아 화면](https://x.com/daewon05_sa/status/1816828249206554670) |
-| 전체 공략 표지와 보스 PvE 배너, 입장 효과 | cover.webp, clasp-0.webp ~ clasp-4.webp | [카락히른의 프론티어 에르핀·흑뉴아 컷신](https://m.dcinside.com/board/rollthechess/3388670) |
+| 전체 공략 표지와 보스 PvE 배너, 입장 효과 | `cover.webp`, `clasp-phone.mp4`, `clasp-wide.mp4` | [카락히른의 프론티어 에르핀·흑뉴아 컷신](https://m.dcinside.com/board/rollthechess/3388670) |
 | 프론티어 MEOW | `meow.webp` | [에리아스 프론티어 게시판](https://z.wikiwiki.jp/trickcalrevive/topic/82) · [전투 화면](https://zpic.wikiwiki.jp/files/trickcalrevive/fbdb818923dc6.png) |
 | 프론티어 크래용사용 | `crayon-frontier.webp` | [트릭컬 갤러리 4020888번 전투 화면](https://gall.dcinside.com/rollthechess/4020888) |
 | 프론티어 니펠(죽음) | `nipel.webp` | [트릭컬 갤러리 3939187번 전투 결과](https://gall.dcinside.com/rollthechess/3939187) |

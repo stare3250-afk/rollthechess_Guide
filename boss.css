@@ -212,7 +212,38 @@ html[data-theme=dark] #content .cover-choice[data-cover=pve]{--tint:#482d50;--co
 @media(min-width:701px){#content .rift .duel{height:185%;top:-36%;left:52%}}
 @media(max-width:370px){#content .rift .impact-scene{width:61%}#content .rift .duel{height:142%;left:56%;top:-17%}}
 #content .rift .impact-scene::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#19071b45,transparent 23%,transparent 80%,#250f3938)}
-.boss-hit{position:fixed;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:none;z-index:2147483600;contain:strict;user-select:none}
+/* Skip painting the notebook through an opaque cut-in. Retain its geometry
+   for history scroll restoration and release it on every exit path. */
+body:has(>.boss-hit.playing){background:#190f29}
+body:has(>.boss-hit.playing)>.book{visibility:hidden}
+.boss-hit{
+  position:fixed;inset:0;z-index:2147483600;contain:strict;overflow:hidden;
+  pointer-events:auto;touch-action:none;user-select:none;
+  opacity:0;background:#170d27;
+}
+.boss-hit.playing{opacity:1}
+.boss-hit video{
+  position:absolute;top:50%;left:50%;width:min(100%,210vh);height:auto;
+  display:block;transform:translate(-50%,-50%);pointer-events:none;
+}
+.boss-hit.playing video{animation:boss-lift .18s cubic-bezier(.2,.76,.25,1) both}
+@keyframes boss-lift{from{transform:translate(-50%,calc(-50% + var(--origin)))}}
+@keyframes boss-curtain{0%{opacity:0}12%,100%{opacity:1}}
+.boss-hit.still{animation:boss-curtain .47s linear both}
+.boss-hit.still::before,.boss-hit.still::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+}
+.boss-hit.still::before{
+  background:url("./art/bosses/cover.webp") center 51% / min(124vw,185vh) auto no-repeat,linear-gradient(105deg,#962240,#40125c);
+  clip-path:polygon(0 calc(50% - min(18vw,26vh)),100% calc(50% - min(26vw,36vh)),100% calc(50% + min(14vw,20vh)),0 calc(50% + min(22vw,30vh)));
+  animation:boss-strike .47s ease-out both;
+}
+.boss-hit.still::after{
+  background:radial-gradient(closest-side,#fffddd,#ffbb62a4 18%,#ea88fc4a 50%,transparent);
+  animation:boss-spark .35s .07s ease-out both;
+}
+@keyframes boss-strike{from{transform:scale(.83)}40%{transform:scale(1.06)}to{transform:scale(1)}}
+@keyframes boss-spark{0%{transform:scale(.15);opacity:0}28%{opacity:1}100%{transform:scale(1.45);opacity:0}}
 #content .r-reading .r-top button[hidden],#content .pve-find[hidden]{display:none}
 #content .result.boss-line{display:block;position:relative;padding:0;overflow:visible}
 #content .result.boss-line>.save{position:absolute;right:0;top:0;margin:2px 0 0 0;background:none}

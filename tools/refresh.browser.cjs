@@ -442,4 +442,26 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.result').first().waitFor();
   await returned.locator('#mobile-search').tap();
   await returned.locator('.home-feed').waitFor();
+
+  // The slim handset keeps the same margins in both palettes, including
+  // on narrow devices and after a change in browser toolbar height.
+  const handset=returned.locator('#phone');
+  for(const color of ['light','dark']){
+    if(await palette(returned)!==color)await returned.locator('#theme-toggle').tap();
+    await returned.locator('#mobile-search').tap();
+    await returned.locator('#phone-dock').tap();
+    await handset.locator('.dialer').waitFor();
+    await handset.evaluate(async el=>{await Promise.all(el.getAnimations().map(a=>a.finished));});
+    for(const [width,height] of [[320,640],[384,800],[384,870],[430,932]]){
+      await returned.setViewportSize({width,height});
+      assert.deepEqual(await rect('#phone'),{x:6,y:12,width:width-12,height:height-24});
+      assert.equal((await rect('#phone-screen')).width,width-24);
+      assert.ok(await handset.locator('.dialer').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    }
+    assert.equal(await handset.evaluate(el=>getComputedStyle(el).borderTopColor),
+      color==='dark'?'rgb(12, 23, 43)':'rgb(51, 37, 47)');
+    await handset.locator(color==='dark'?'.phone-handle':'.phone-titlebar [data-phone=close]').tap();
+    await handset.waitFor({state:'hidden'});
+    await returned.locator('#mobile-search').tap();
+  }
 });

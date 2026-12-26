@@ -262,8 +262,26 @@ html[data-theme=dark] .ag-item:is(:hover,:focus-visible),
 html[data-theme=dark] .ag-item[data-agenda-item]:focus{background:var(--surface)}
 html[data-theme=dark] .ag-list{scrollbar-color:var(--edge-line) transparent}
 
+/* Match the case, camera and launcher to the notebook. */
+html[data-theme=dark] .handset{
+  --rim:#0e192e;--glass:linear-gradient(155deg,#425475,#19263f);
+  background:linear-gradient(125deg,#526887 2%,#283a57 21%,#14223a 74%,#435c7e);
+  border-color:#0c172b;
+  box-shadow:inset 0 0 0 1px #91adcc77,inset 2px -3px #0f1c3266,0 0 0 1px #627d9d,0 14px 28px #0309197a
+}
+html[data-theme=dark] #phone-dock{box-shadow:inset 0 0 0 1px #6f87ab,0 0 0 2px #3c506c,0 4px 14px #07112385}
+html[data-theme=dark] .handset .phone-glass{border-color:#101928}
+html[data-theme=dark] .handset .phone-glass::before{box-shadow:0 1px #586e90}
+html[data-theme=dark] .handset .phone-glass::after{
+  border-color:#18253b;background:radial-gradient(circle at 60% 25%,#b9defd 3%,#557394 18%,#263c5f 38%,#060d18 70%)
+}
+html[data-theme=dark] #phone::before,html[data-theme=dark] #phone::after{background:#394f73;box-shadow:inset 1px 0 #8aa3c2}
+html[data-theme=dark] .phone-handle::before{background:#aec2e0}
+html[data-theme=dark] .phone-resize::before{background:repeating-linear-gradient(135deg,transparent 0 3px,#98aecf 3px 5px)}
+html[data-theme=dark] .phone-bar i{box-shadow:inset 0 0 0 1px var(--surface)}
+html[data-theme=dark] #phone::backdrop{background:#050e21a6;backdrop-filter:blur(3px)}
+
 /* Only the local reader is themed. Leave article images and remote frames intact. */
-html[data-theme=dark] .handset{--glass:linear-gradient(155deg,#425475,#19263f);outline:3px solid var(--edge-line)}
 html[data-theme=dark] #phone .phone-glass{background:var(--deep)}
 html[data-theme=dark] :is(.phone-bar,.phone-titlebar){background:var(--surface);border-color:var(--edge-line)}
 html[data-theme=dark] .dialer{background:linear-gradient(145deg,#435477,#263652 45%,#111a30)}
@@ -278,3 +296,14 @@ html[data-theme=dark] :is(.quick-meta,.quick-cite){border-color:var(--edge-line)
 html[data-theme=dark] .quick-copy{color:var(--ink)}
 html[data-theme=dark] :is(.quick-copy p a,.quick-cite a){color:var(--sub)}
 html[data-theme=dark] .quick-external{background:var(--surface);color:var(--sub)}
+@media(max-width:700px){
+  html[data-theme=dark] .quick-article{
+    background-image:linear-gradient(#859ed10c 1px,transparent 1px),linear-gradient(90deg,#859ed10c 1px,transparent 1px)
+  }
+  html[data-theme=dark] :is(.phone-titlebar,.phone-bar){background:#253754}
+  html[data-theme=dark] .phone-titlebar button{background:#354a69}
+  html[data-theme=dark] .phone-titlebar button:is(:active,:focus-visible){background:#435c82}
+  html[data-theme=dark] .quick-external{background:#253b57;border:1px solid #355470}
+  html[data-theme=dark] #phone-actions{background:#121d31;border-color:#354961}
+  html[data-theme=dark] #phone-actions [data-phone=dc]{color:#96e5cf;background:#1f4148}
+}

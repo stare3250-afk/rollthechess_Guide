@@ -5,6 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>트릭컬 갤러리 공략 모음</title>
   <meta name="theme-color" content="#fff0cf">
+  <script>
+    // Resolve the palette before the first paint, including on a deep link.
+    (()=>{
+      const key='rollthechess.theme.1';
+      const system=matchMedia('(prefers-color-scheme: dark)');
+      const root=document.documentElement;
+      const bar=document.querySelector('meta[name="theme-color"]');
+      const light=bar.content;
+      let choice,button;
+      function apply(){
+        const dark=choice==='dark'||(choice!=='light'&&system.matches);
+        root.dataset.theme=dark?'dark':'light';
+        bar.content=dark?'#182237':light;
+        if(button){
+          button.title=dark?'라이트 모드로 전환':'다크 모드로 전환';
+          button.setAttribute('aria-label',button.title);
+        }
+      }
+      function restore(){
+        try{choice=localStorage.getItem(key);}catch{}
+        apply();
+      }
+      restore();
+      system.addEventListener?.('change',apply);
+      window.addEventListener('storage',e=>{
+        if(e.key===key||e.key===null)restore();
+      });
+      window.addEventListener('pageshow',e=>{if(e.persisted)restore();});
+      document.addEventListener('DOMContentLoaded',()=>{
+        button=document.getElementById('theme-toggle');
+        apply();
+        button.addEventListener('click',()=>{
+          choice=root.dataset.theme==='dark'?'light':'dark';
+          try{localStorage.setItem(key,choice);}catch{ /* Keep this tab's choice. */ }
+          apply();
+        });
+      });
+    })();
+  </script>
   <meta name="description" content="트릭컬 리바이브 뉴비 가이드, 사도와 전투 공략, 교단과 상점 정보, 볼갤 유틸을 한곳에서 찾아보세요.">
   <meta property="og:title" content="트릭컬 갤러리 공략 모음">
   <meta property="og:description" content="뉴비 가이드부터 볼갤 유틸까지, 필요한 공략을 찾아 책갈피에 담아 보세요.">
@@ -39,6 +78,7 @@
 }
   </script>
   <link rel="stylesheet" href="./agenda.css?v=6">
+  <link rel="stylesheet" href="./theme.css?v=1">
   <script defer src="./catalog.js?v=20"></script>
   <script defer src="./pickup-races.js?v=1"></script>
   <script defer src="./agenda.js?v=11"></script>
@@ -98,6 +138,10 @@
             <a href="#home" class="game-title" hidden><img src="./art/trickcal-logo.webp" width="600" height="325" alt="트릭컬" loading="lazy"><span>갤러리 <em>공략 모음</em></span></a>
           </h1>
         </div>
+        <button id="theme-toggle" type="button" aria-label="다크 모드로 전환">
+          <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.7 4.7l1.9 1.9m10.8 10.8 1.9 1.9M4.7 19.3l1.9-1.9M17.4 6.6l1.9-1.9"/></svg>
+          <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.8a9.4 9.4 0 1 0 11 11 8.1 8.1 0 0 1-11-11Z"/><path d="M17 3.7V9m-2.7-2.7h5.4"/></svg>
+        </button>
         <button id="mobile-search" hidden type="button" aria-controls="search" aria-expanded="false" aria-label="검색 열기">
           <svg class="icon" aria-hidden="true"><use href="#i-find"/></svg>
         </button>

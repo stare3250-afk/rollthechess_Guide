@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css',
-  'butter.js','mobile.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
+  'butter.js','mobile.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
@@ -44,7 +44,13 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   const context=await browser.newContext();
   context.setDefaultTimeout(6000);
   const first=await context.newPage();
+  await first.emulateMedia({colorScheme:'dark'});
   await first.goto(home);
+  const palette=tab=>tab.locator('html').getAttribute('data-theme');
+  assert.equal(await palette(first),'dark');
+  assert.equal(await first.locator('html').evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+  await first.getByRole('button',{name:'라이트 모드로 전환'}).click();
+  assert.equal(await palette(first),'light');
   await first.waitForFunction(()=>navigator.serviceWorker.controller||
     navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'));
   // PC displays each announcement once, including simultaneous pickups.
@@ -108,9 +114,12 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await first.locator('#content .ag-ticket').waitFor();
   release++;
   const page=await context.newPage();
+  await page.emulateMedia({colorScheme:'dark'});
   let loads=0;
   page.on('load',()=>loads++);
   await page.goto(home);
+  // An explicit selection wins over the OS, even on a fresh visit.
+  assert.equal(await palette(page),'light');
   await page.locator('.record-toggle').waitFor();
   assert.equal(await page.locator('body').getAttribute('data-test-release'),'2');
   assert.equal(loads,1);
@@ -196,6 +205,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
 
   // Search a pickup by member, open its row, and jump to both record views.
   await returned.locator('#mobile-search').tap();
+  assert.ok(await returned.locator('#theme-toggle').isHidden());
   const query=returned.locator('#query');
   for(const [term,id] of [['ㄹㅅ','macro'],['ㅍㅋㅈ','package'],['음취표','food-web'],['트릭컬도우미','helper'],['패계','package']]){
     await query.fill(term);
@@ -233,6 +243,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.ok((await rect('.record-review')).y+(await rect('.record-review')).height<=(await rect('#tabs')).y);
     assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.ok(await returned.locator('#mobile-search').isVisible());
+    const theme=await rect('#theme-toggle');
+    assert.ok(theme.x>title.x+title.width && theme.x+theme.width<=(await rect('#mobile-search')).x);
   }
   assert.match(await returned.locator('.lobby-label').innerText(),/D-6/);
   const portraits=()=>returned.locator('.lobby-art img').evaluateAll(async imgs=>{
@@ -241,6 +253,10 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   });
   await checkEpithet(returned.locator('.lobby-deadline .ag-epithet'));
   assert.deepEqual(await portraits(),['crepe']);
+  const portrait=await rect('.lobby-art img');
+  await returned.getByRole('button',{name:'다크 모드로 전환'}).tap();
+  assert.equal(await palette(returned),'dark');
+  assert.deepEqual(await rect('.lobby-art img'),portrait);
   // Returning to the top can precede the address bar expanding again.
   for(const [width,height] of [[360,710],[390,780]]){
     await returned.setViewportSize({width,height});
@@ -253,6 +269,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.deepEqual(await rect('.ag-home'),banner);
     assert.deepEqual(await rect('.lobby-art img'),crepe);
   }
+  await returned.getByRole('button',{name:'라이트 모드로 전환'}).tap();
+  assert.equal(await palette(returned),'light');
   await scene(returned.locator('.lobby'),'미스틱','moon.jpg');
   assert.equal(await returned.locator('.lobby-options button').count(),2);
   assert.match(await returned.locator('.lobby-page').innerText(),/1\s*\/\s*2/);

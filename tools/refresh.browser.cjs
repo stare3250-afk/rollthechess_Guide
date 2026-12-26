@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css','guide-scenes.js','guide-scenes.css',
-  'butter.js','mobile.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
+  'butter.js','mobile.css','desktop-home.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;

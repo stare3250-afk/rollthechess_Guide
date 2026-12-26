@@ -423,9 +423,7 @@ function home(){
       <div id="home-stats"></div>
     </aside>`;
   // Keep reading and keyboard focus in the same order as the visible cards.
-  const sections=compact
-    ? [schedule,quickLinks(),starter,shelf,lunch,feed]
-    : [quickLinks(),schedule,lunch,starter,feed,shelf];
+  const sections=[schedule,quickLinks(),starter,shelf,lunch,feed];
   return `<div class="toc">
     ${sections.join('\n    ')}
     <div class="recent-slot">${recentList()}</div>

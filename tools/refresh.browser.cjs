@@ -234,7 +234,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   const rect=selector=>returned.locator(selector).boundingBox();
   const feed=await rect('.home-feed'),tools=await rect('.quick-links'),bar=await rect('#tabs');
   assert.ok((await rect('.lobby')).y<tools.y && tools.y+tools.height<=feed.y);
-  assert.ok(feed.y+feed.height<=bar.y);
+  const reminder=await rect('.lunch-note');
+  assert.ok(reminder.y+reminder.height<=bar.y && reminder.y+reminder.height<=feed.y);
   assert.equal(bar.y+bar.height,returned.viewportSize().height);
   const rings=await rect('.book .rings');
   assert.ok(rings && rings.width>0 && rings.x+rings.width<=tools.x);
@@ -314,13 +315,27 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     const title=await rect('.lobby h1'),options=await rect('.lobby-options'),buttons=await rect('.quick-links');
     assert.ok(title.y>0 && options.y+options.height<=buttons.y);
     assert.ok(title.y+title.height<=(await rect('.lobby-label')).y);
-    const note=await rect('.lunch-note');
-    assert.ok(note.y>=buttons.y+buttons.height && note.y+note.height<=(await rect('.starter')).y);
+    const starter=await rect('.starter'),shelf=await rect('.pin-shelf'),note=await rect('.lunch-note');
+    assert.ok(buttons.y+buttons.height<=starter.y && starter.y+starter.height<=shelf.y);
+    assert.ok(shelf.y+shelf.height<=note.y && note.y+note.height<=(await rect('#tabs')).y);
+    for(const warning of await returned.locator('.pin .mark-caution').all()){
+      const pin=warning.locator('xpath=ancestor::article[1]');
+      const badge=await warning.boundingBox(),art=await pin.locator('.pin-image').boundingBox();
+      const bookmark=await pin.locator('.ribbon').boundingBox();
+      assert.match(await warning.textContent(),/주의/);
+      assert.ok(Math.abs(badge.x-art.x)<6 && Math.abs(badge.y-art.y)<6);
+      assert.ok(badge.x+badge.width<bookmark.x && badge.y+badge.height<art.y+art.height);
+    }
     assert.equal(await returned.locator('.lunch-clock strong').innerText(),'D-6');
-    assert.ok((await rect('.home-feed')).y>=(await rect('.starter')).y);
+    assert.ok((await rect('.home-feed')).y>=note.y+note.height);
     const news=await rect('#home-news'),stats=await rect('#home-stats');
     assert.equal(Math.round(stats.y-news.y-news.height),14);
-    assert.ok((await rect('.record-review')).y+(await rect('.record-review')).height<=(await rect('#tabs')).y);
+    // The feed follows recommendations. The last row must clear the fixed tabs on scroll.
+    assert.ok(await returned.evaluate(()=>{
+      const bottom=document.querySelector('.record-review').getBoundingClientRect().bottom+scrollY;
+      const tabs=document.querySelector('#tabs').getBoundingClientRect();
+      return bottom<=document.documentElement.scrollHeight-tabs.height;
+    }));
     assert.equal(await returned.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.ok(await returned.locator('#mobile-search').isVisible());
     const theme=await rect('#theme-toggle');

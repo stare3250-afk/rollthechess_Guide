@@ -260,8 +260,8 @@ html:has(.ag-sheet[open]),body:has(.ag-sheet[open]){overflow:hidden}
 .lunch-info a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--jam);background:var(--jam-wash);border-radius:7px;font-size:15px}
 .lunch-info a .icon:last-child{width:14px}
 @media(max-width:700px){
- .lunch-note{margin-top:11px;font-size:clamp(14px,4vw,16px)}
- .lunch-note summary{padding:7px 9px;gap:7px}
+ .lunch-note{margin-top:min(12px,var(--home-gap));font-size:clamp(14px,4vw,16px)}
+ .lunch-note summary{padding:7px 12px;gap:9px}
  .lunch-art{width:37px}
  .lunch-copy{gap:3px}
  .lunch-copy em{font-size:11px;padding:2px 5px}
@@ -271,7 +271,6 @@ html:has(.ag-sheet[open]),body:has(.ag-sheet[open]){overflow:hidden}
  .lunch-info{margin-inline:10px}
  .lunch-info p{font-size:13px}
  .lunch-dates time{font-size:16px}
- .toc .lunch-note+.starter{margin-top:10px}
 }
 @media(max-width:359px){
  .lunch-note summary{gap:4px;padding-inline:6px}
@@ -279,18 +278,21 @@ html:has(.ag-sheet[open]),body:has(.ag-sheet[open]){overflow:hidden}
  .lunch-copy>span{gap:4px}
  .lunch-clock strong{padding-left:6px}
 }
+@media(max-width:700px) and (max-height:803px),(min-width:400px) and (max-width:700px) and (max-height:832px){
+ .lunch-note summary{padding-block:5px;min-height:42px}
+}
 @media(max-width:700px) and (max-height:780px){
- .lunch-note{margin-top:7px}
- .lunch-note summary{padding:3px 8px;gap:6px;min-height:42px}
  .lunch-art{width:32px}
  .lunch-copy{gap:1px}
  .lunch-clock strong{padding:2px 0 2px 8px;font-size:18px}
- .toc .lunch-note+.starter{margin-top:7px;margin-bottom:15px}
 }
-@media(max-width:700px) and (max-height:709px){
- .toc:has(.lunch-note) .quick-links{margin-top:6px}
+@media(max-width:700px) and (max-height:709px),(max-height:780px) and (min-aspect-ratio:21/40) and (max-width:700px){
+ .toc:has(.lunch-note){--home-gap:clamp(7px,(var(--home-room) - 450px) / 5,11px)}
+ .lunch-note summary{padding-block:3px}
+ .toc:has(.lunch-note) .starter{padding-block:2px}
  .toc:has(.lunch-note) .quick-links a{gap:2px;min-height:55px}
  .toc:has(.lunch-note) .lounge-card{padding-block:3px 7px}
+ .toc:has(.lunch-note) .lounge-switch{top:3px}
  .toc:has(.lunch-note) .lounge-card ul{gap:3px;padding-top:4px}
  .toc:has(.lunch-note) #home-stats .record-rates{padding-block:4px}
  .toc:has(.lunch-note) #home-stats .record-review{padding-bottom:1px}

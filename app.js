@@ -408,21 +408,26 @@ function quickLinks(){
   }).join('')}</nav>`;
 }
 function home(){
-  const schedule=window.guideAgenda?.home(lounge?.events,!!mobile?.matches)||'';
-  const lunch=byId.get('lunch');
-  return `<div class="toc">
-    ${mobile?.matches?schedule+quickLinks():quickLinks()+schedule}
-    ${lunch&&window.guideAgenda?.lunch?window.guideAgenda.lunch(guideLink(lunch)):''}
-    <a class="starter" href="#begin">
+  const compact=!!mobile?.matches;
+  const schedule=window.guideAgenda?.home(lounge?.events,compact)||'';
+  const guide=byId.get('lunch');
+  const lunch=guide&&window.guideAgenda?.lunch?window.guideAgenda.lunch(guideLink(guide)):'';
+  const starter=`<a class="starter" href="#begin">
       <span class="starter-art"><img src="./art/guides/beginner.webp" alt="" width="504" height="252"></span>
-      <span class="starter-copy"><small>${mobile?.matches?'뭐부터 해야 돼?':'처음 시작했다면?'}</small><strong>뉴비 필독 <em>가이드</em></strong></span>
+      <span class="starter-copy"><small>${compact?'뭐부터 해야 돼?':'처음 시작했다면?'}</small><strong>뉴비 필독 <em>가이드</em></strong></span>
       <span class="starter-arrow">${svg('next')}</span>
-    </a>
-    <aside class="home-feed" aria-label="소식과 전투 기록">
+    </a>`;
+  const shelf=`<section class="pin-shelf">${pinShelf()}</section>`;
+  const feed=`<aside class="home-feed" aria-label="소식과 전투 기록">
       <section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>
       <div id="home-stats"></div>
-    </aside>
-    <section class="pin-shelf">${pinShelf()}</section>
+    </aside>`;
+  // Keep reading and keyboard focus in the same order as the visible cards.
+  const sections=compact
+    ? [schedule,quickLinks(),starter,shelf,lunch,feed]
+    : [quickLinks(),schedule,lunch,starter,feed,shelf];
+  return `<div class="toc">
+    ${sections.join('\n    ')}
     <div class="recent-slot">${recentList()}</div>
   </div>`;
 }

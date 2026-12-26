@@ -61,6 +61,13 @@ assert.match(front,/class="starter" href="#begin"[\s\S]*?art\/guides\/beginner\.
 assert.ok(front.indexOf('quick-links')<front.indexOf('class="starter"'));
 assert.ok(front.indexOf('class="starter"')<front.indexOf('class="home-feed"'));
 assert.ok(front.indexOf('home-stats')<front.indexOf('pin-shelf'));
+// A saved link replaces a recommendation in the same shelf, above lunch on mobile only.
+run(`window.guideAgenda={home:()=>'<section class="ag-home"></section>',lunch:()=>'<details class="lunch-note"></details>'}`);
+assert.match(run('home()'),/quick-links[\s\S]*?ag-home[\s\S]*?lunch-note[\s\S]*?class="starter"[\s\S]*?home-feed[\s\S]*?pin-shelf/);
+const mobileHome=run('mobile.matches=true;home()');
+assert.match(mobileHome,/ag-home[\s\S]*?quick-links[\s\S]*?class="starter"[\s\S]*?pin-shelf[\s\S]*?lunch-note[\s\S]*?home-feed[\s\S]*?recent-slot/);
+for(const name of ['pin-shelf','lunch-note','home-feed'])assert.equal(mobileHome.split('class="'+name+'"').length,2);
+run('mobile.matches=false;delete window.guideAgenda');
 assert.equal((front.match(/href="#begin"/g)||[]).length,1);
 assert.doesNotMatch(front,/feed-switch|aria-controls="home-(news|stats)"/);
 assert.match(front,/id="home-news"[\s\S]*?lounge-board[\s\S]*?id="home-stats"/);

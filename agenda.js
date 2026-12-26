@@ -41,6 +41,65 @@ window.guideAgenda=(()=>{
   const weekday=date=>new Date(date).getUTCDay();
   const format=date=>date.slice(5,10).replace('-','.');
   const days='일월화수목금토';
+  // Project every quarter from the original date. Rounding each previous
+  // Thursday instead would drift, especially at the end of a month.
+  const eldainAnchor='2026-12-31';
+  const inboxDays=30;
+  function bingoDate(quarter){
+    if(!quarter)return eldainAnchor;
+    const [year,month,date]=eldainAnchor.split('-').map(Number);
+    const target=month-1+3*quarter;
+    const last=new Date(Date.UTC(year,target+1,0)).getUTCDate();
+    const anniversary=new Date(Date.UTC(year,target,Math.min(date,last)));
+    const offset=4-anniversary.getUTCDay();
+    return shift(anniversary.toISOString().slice(0,10),offset>3?offset-7:offset);
+  }
+  function lunchPlan(at){
+    let quarter=0,bingo=eldainAnchor;
+    while(bingo<at)bingo=bingoDate(++quarter);
+    const start=shift(bingo,-inboxDays);
+    const waiting=at<start;
+    const left=(Date.parse(waiting?start:bingo)-Date.parse(at))/day;
+    return {start,bingo,waiting,left,first:start===at};
+  }
+  const lunchDate=date=>format(date)+'('+days[weekday(date)]+')';
+  function lunchClock({start,bingo,waiting,left,first}){
+    const state=waiting?'준비 전':!left?'당일':first?'오늘부터':'준비 중';
+    return `<span class="lunch-copy"><span>왕사탕 도시락 <em>${state}</em></span>
+      <small>${waiting?lunchDate(start)+' 시작 예상':lunchDate(bingo)+' 빙고 예상'}</small></span>
+      <strong>${left?'D-'+left:'D-DAY'}</strong>`;
+  }
+  function lunchDates({start,bingo}){
+    return `<span>도시락 시작 <time datetime="${start}">${lunchDate(start)}</time></span>
+      ${ico('next')}<span>빙고 예상 <time datetime="${bingo}">${lunchDate(bingo)}</time></span>`;
+  }
+  function lunch(guide){
+    const plan=lunchPlan(today);
+    return `<details class="lunch-note" data-day="${today}">
+      <summary>
+        <svg class="lunch-art" viewBox="0 0 56 52" aria-hidden="true">
+          <g transform="rotate(-9 27 27)" stroke="#843b37" stroke-width="2" stroke-linejoin="round">
+            <path d="M5 22 22 8Q26 5 30 8L48 22V43Q48 47 44 47H9Q5 47 5 43Z" fill="#ffb856"/>
+            <circle cx="26.5" cy="20" r="16" fill="#f34953"/>
+            <path d="M12 22Q31 23 33 6Q43 12 40 20Q32 17 14 29" fill="#ff8180" stroke="none"/>
+            <path d="M18 25Q35 23 32 10M21 28Q31 19 41 21" fill="none" stroke="#b62344" stroke-width="2.5"/>
+            <path d="M16 16Q18 10 25 9" fill="none" stroke="#fffbe8" stroke-width="4" stroke-linecap="round"/>
+            <path d="M5 22 26 36 48 22V43Q48 47 44 47H9Q5 47 5 43Z" fill="#fff4cc"/>
+            <path d="m6 44 15-11m26 11L32 33" stroke="#e9ae63"/>
+            <path d="m26 29 3 4 4 1-3 4v4l-4-2-4 2v-4l-3-4 4-1Z" fill="#ffcb47" stroke-width="1.5"/>
+          </g>
+          <path d="M47 3q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7Z" fill="#ffcf5f" stroke="#ae6533" stroke-width="1.3"/>
+        </svg>
+        <span class="lunch-clock" aria-live="polite">${lunchClock(plan)}</span>${ico('next')}
+      </summary>
+      <div class="lunch-info">
+        <div class="lunch-dates">${lunchDates(plan)}</div>
+        <p>엘다인 3개월 주기와 목요일 패치 기준으로 계산한 예상 일정이에요.</p>
+        <p>초과 왕사탕은 우편함에 최대 ${inboxDays}일 보관돼요. 첫날 보관분은 점검이 끝나기 전에 만료될 수 있어요.</p>
+        <a ${guide}>${ico('home')}왕사탕 도시락 싸는 법 ${ico('next')}</a>
+      </div>
+    </details>`;
+  }
   const until=s=>`${format(s)} (${days[weekday(s.slice(0,10))]}) ${s.slice(11)}`;
   const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const ico=name=>`<svg aria-hidden="true" class="icon"><use href="#i-${name}"/></svg>`;
@@ -307,6 +366,13 @@ window.guideAgenda=(()=>{
     if(!el&&!sheet.open)return;
     const before=JSON.stringify(events),date=today;
     setData(data);
+    const note=document.querySelector('#content .lunch-note');
+    if(note&&note.dataset.day!==today){
+      const plan=lunchPlan(today);
+      note.querySelector('.lunch-clock').innerHTML=lunchClock(plan);
+      note.querySelector('.lunch-dates').innerHTML=lunchDates(plan);
+      note.dataset.day=today;
+    }
     if(date===today&&before===JSON.stringify(events)){
       // A clock tick must not reset the active slide, focus or the calendar scroll.
       for(const tag of document.querySelectorAll('.ag-tag[data-pick-end]')){
@@ -378,5 +444,5 @@ window.guideAgenda=(()=>{
     setTimeout(()=>{if(!document.hidden)refresh();tick();},60010-Date.now()%60000);
   }
   tick();
-  return {home,update,searchEntries,openEvent};
+  return {home,lunch,update,searchEntries,openEvent};
 })();

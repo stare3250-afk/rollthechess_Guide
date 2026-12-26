@@ -176,8 +176,9 @@ html:has(.ag-sheet[open]),body:has(.ag-sheet[open]){overflow:hidden}
  .ag-week em{font-size:12px}
 }
 @media(min-width:1001px){
- .toc:has(.ag-home:not(:empty)){grid-template-rows:auto auto auto auto 1fr}
- .toc:has(.ag-home:not(:empty)) .home-feed{grid-row:1/6}
+ .toc:has(.lunch-note),.toc:has(.ag-home:not(:empty)){grid-template-rows:repeat(4,auto) 1fr}
+ .toc:has(.lunch-note):has(.ag-home:not(:empty)){grid-template-rows:repeat(5,auto) 1fr}
+ .toc .home-feed{grid-row:1/-1}
 }
 
 .ag-home:empty{display:none}
@@ -219,4 +220,77 @@ html:has(.ag-sheet[open]),body:has(.ag-sheet[open]){overflow:hidden}
  .ag-white>header h2{font-size:19px}
  .ag-daytime{margin-block:5px}
  .ag-sheet footer{padding-block:8px}
+}
+
+/* The lunch reminder sits outside the pickup carousel so swipes never replace it. */
+.lunch-note{
+ --jam:#b23746;--jam-wash:#ffdedb;--jam-paper:#fff5f0;--jam-rule:#eac1b9;
+ color:var(--ink);margin-top:16px;background:var(--jam-paper);border:1px solid var(--jam-rule);
+ border-radius:10px;box-shadow:0 2px #9b55431a;font:400 17px/1.2 var(--pop);letter-spacing:-.035em
+}
+[data-theme=dark] .lunch-note{
+ --jam:#ffaaa4;--jam-wash:#5e3547;--jam-paper:#342c40;--jam-rule:#674758
+}
+.lunch-note summary{
+ display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:9px 14px;
+ border-radius:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent
+}
+.lunch-note summary::-webkit-details-marker{display:none}
+.lunch-note summary:focus-visible{outline:3px solid #4586cd;outline-offset:2px}
+.lunch-note summary:active{background:var(--jam-wash)}
+.lunch-note summary>.icon{width:18px;height:18px;color:var(--jam);transform:rotate(90deg);stroke-width:2.5}
+.lunch-note[open] summary>.icon{transform:rotate(-90deg)}
+.lunch-art{width:46px;flex:none;filter:drop-shadow(0 2px 0 #84293624)}
+.lunch-clock{display:flex;align-items:center;justify-content:space-between;flex:1;gap:4px}
+.lunch-copy{display:grid;gap:4px}
+.lunch-copy>span{display:flex;align-items:center;gap:7px}
+.lunch-copy em{font:400 12px/1.15 var(--pop);color:var(--jam);background:var(--jam-wash);border-radius:5px;padding:3px 6px}
+.lunch-copy small{color:var(--pencil);font:650 14px/1.25 var(--body);letter-spacing:-.025em}
+.lunch-clock strong{
+ flex:none;color:var(--jam);font:400 25px/1.2 var(--pop);font-variant-numeric:tabular-nums;
+ border-left:2px dashed var(--jam-rule);padding:3px 0 3px 16px;letter-spacing:-.025em
+}
+.lunch-info{margin:0 15px;border-top:1px dashed var(--jam-rule);padding:12px 0}
+.lunch-dates{display:flex;align-items:center;justify-content:space-evenly;gap:8px;font-size:14px}
+.lunch-dates>span{display:grid;text-align:center;gap:4px}
+.lunch-dates time{font-size:18px;color:var(--jam)}
+.lunch-dates>.icon{color:var(--jam)}
+.lunch-info p{font:550 14px/1.6 var(--body);margin:10px 0;word-break:keep-all;color:var(--pencil)}
+.lunch-info a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--jam);background:var(--jam-wash);border-radius:7px;font-size:15px}
+.lunch-info a .icon:last-child{width:14px}
+@media(max-width:700px){
+ .lunch-note{margin-top:11px;font-size:clamp(14px,4vw,16px)}
+ .lunch-note summary{padding:7px 9px;gap:7px}
+ .lunch-art{width:37px}
+ .lunch-copy{gap:3px}
+ .lunch-copy em{font-size:11px;padding:2px 5px}
+ .lunch-copy small{font-size:12px}
+ .lunch-clock strong{font-size:clamp(18px,5.5vw,23px);padding-left:10px}
+ .lunch-note summary>.icon{width:15px;height:15px}
+ .lunch-info{margin-inline:10px}
+ .lunch-info p{font-size:13px}
+ .lunch-dates time{font-size:16px}
+ .toc .lunch-note+.starter{margin-top:10px}
+}
+@media(max-width:359px){
+ .lunch-note summary{gap:4px;padding-inline:6px}
+ .lunch-art{width:31px}
+ .lunch-copy>span{gap:4px}
+ .lunch-clock strong{padding-left:6px}
+}
+@media(max-width:700px) and (max-height:780px){
+ .lunch-note{margin-top:7px}
+ .lunch-note summary{padding:3px 8px;gap:6px;min-height:42px}
+ .lunch-art{width:32px}
+ .lunch-copy{gap:1px}
+ .lunch-clock strong{padding:2px 0 2px 8px;font-size:18px}
+ .toc .lunch-note+.starter{margin-top:7px;margin-bottom:15px}
+}
+@media(max-width:700px) and (max-height:709px){
+ .toc:has(.lunch-note) .quick-links{margin-top:6px}
+ .toc:has(.lunch-note) .quick-links a{gap:2px;min-height:55px}
+ .toc:has(.lunch-note) .lounge-card{padding-block:3px 7px}
+ .toc:has(.lunch-note) .lounge-card ul{gap:3px;padding-top:4px}
+ .toc:has(.lunch-note) #home-stats .record-rates{padding-block:4px}
+ .toc:has(.lunch-note) #home-stats .record-review{padding-bottom:1px}
 }

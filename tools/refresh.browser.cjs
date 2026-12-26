@@ -53,6 +53,26 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await palette(first),'light');
   await first.waitForFunction(()=>navigator.serviceWorker.controller||
     navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'));
+  // The countdown follows Korean dates, including in a tab left open at midnight.
+  const lunch=first.locator('.lunch-note');
+  await lunch.locator('summary').click();
+  for(const [time,count,status,start,bingo] of [
+    ['2026-11-30T14:59:59Z','D-1','준비 전','2026-12-01','2026-12-31'],
+    ['2026-11-30T15:00:00Z','D-30','오늘부터','2026-12-01','2026-12-31'],
+    ['2026-12-26T13:00:00Z','D-5','준비 중','2026-12-01','2026-12-31'],
+    ['2026-12-31T14:59:59Z','D-DAY','당일','2026-12-01','2026-12-31'],
+    ['2026-12-31T15:00:00Z','D-60','준비 전','2027-03-02','2027-04-01'],
+    ['2027-03-31T15:00:00Z','D-DAY','당일','2027-03-02','2027-04-01'],
+    ['2027-04-01T15:00:00Z','D-60','준비 전','2027-06-01','2027-07-01']
+  ]){
+    await first.clock.setFixedTime(new Date(time));
+    await first.evaluate(()=>window.guideAgenda.update([]));
+    assert.equal(await lunch.locator('strong').innerText(),count);
+    assert.equal(await lunch.locator('em').innerText(),status);
+    assert.deepEqual(await lunch.locator('time').evaluateAll(nodes=>nodes.map(n=>n.dateTime)),[start,bingo]);
+    assert.ok(await lunch.locator('a[data-guide="lunch"]').isVisible());
+  }
+  await lunch.locator('summary').click();
   // PC displays each announcement once, including simultaneous pickups.
   await first.clock.setFixedTime(new Date('2026-12-25T20:00:00+09:00'));
   await first.evaluate(()=>window.guideAgenda.update([]));
@@ -294,6 +314,9 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     const title=await rect('.lobby h1'),options=await rect('.lobby-options'),buttons=await rect('.quick-links');
     assert.ok(title.y>0 && options.y+options.height<=buttons.y);
     assert.ok(title.y+title.height<=(await rect('.lobby-label')).y);
+    const note=await rect('.lunch-note');
+    assert.ok(note.y>=buttons.y+buttons.height && note.y+note.height<=(await rect('.starter')).y);
+    assert.equal(await returned.locator('.lunch-clock strong').innerText(),'D-6');
     assert.ok((await rect('.home-feed')).y>=(await rect('.starter')).y);
     const news=await rect('#home-news'),stats=await rect('#home-stats');
     assert.equal(Math.round(stats.y-news.y-news.height),14);

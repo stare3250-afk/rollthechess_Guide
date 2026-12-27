@@ -306,12 +306,27 @@ body:has(>.boss-hit.playing)>.book{visibility:hidden}
   opacity:0;background:#170d27;
 }
 .boss-hit.playing{opacity:1}
+/* Center the illustrated strip, which sits above the midpoint of both clips.
+   Limit the zoom on wide windows so both diagonal borders stay in view. */
 .boss-hit video{
-  position:absolute;top:50%;left:50%;width:min(100%,210vh);height:auto;
-  display:block;transform:translate(-50%,-50%);pointer-events:none;
+  --strip-center:42%;
+  position:absolute;top:50%;left:50%;height:auto;
+  width:min(100%,150vh);width:min(100%,150dvh);
+  display:block;transform:translate(-50%,calc(-1 * var(--strip-center)));pointer-events:none;
+  --fade-y:linear-gradient(transparent,#000 6% 94%,transparent);
+  mask-image:var(--fade-y);
+}
+@media(max-width:700px){
+  .boss-hit video{--strip-center:46%}
+}
+@media(min-aspect-ratio:3/2){
+  .boss-hit video{
+    mask-image:linear-gradient(90deg,transparent,#000 8% 92%,transparent),var(--fade-y);
+    mask-composite:intersect;
+  }
 }
 .boss-hit.playing video{animation:boss-lift .18s cubic-bezier(.2,.76,.25,1) both}
-@keyframes boss-lift{from{transform:translate(-50%,calc(-50% + var(--origin)))}}
+@keyframes boss-lift{from{translate:0 var(--origin)}}
 @keyframes boss-curtain{0%{opacity:0}12%,100%{opacity:1}}
 .boss-hit.still{opacity:1;animation:boss-curtain .47s linear both}
 .boss-hit.still::before,.boss-hit.still::after{

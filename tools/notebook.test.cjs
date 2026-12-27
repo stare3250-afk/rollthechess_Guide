@@ -160,7 +160,7 @@ assert.ok(run('all("","pve")').includes('data-cover="pve" href="#all"'));
 assert.ok(run('results("보스 PvE")').includes('data-guide="pve" href="#all/pve"'));
 assert.deepEqual(linked(run('results("보스 PvE")')),['pve']);
 assert.deepEqual(linked(run('results("크브 저항컷 미달")')),['pve-4006020']);
-assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4041280','pve-4043407']);
+assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4041280','pve-4046410','pve-4043407']);
 assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'));
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
@@ -229,8 +229,8 @@ for(const view of ['beginner()','mobileStudy()']){
 }
 assert.deepEqual(linked(run('results("캬롯의 정원")')),['garden','upgrade']);
 assert.deepEqual(linked(run('all("","contents","bad-id")')),linked(activities));
-assert.match(covers,/보스 PvE<span class="cover-count">54개/);
-assert.match(pvePage(),/class="r-count">54편/);
+assert.match(covers,/보스 PvE<span class="cover-count">55개/);
+assert.match(pvePage(),/class="r-count">55편/);
 assert.match(pvePage(),/data-film="pve"/);
 assert.match(pvePage(),/film-play clasp-replay/);
 for(const id of ['newbie','advanced','common']){
@@ -243,9 +243,9 @@ for(const id of ['newbie','advanced','common']){
   if(id!=='common')assert.ok(html.includes('art/scenes/'+id+'.webp'));
 }
 const r41=pvePage('frontier','r41');
-const r41Ids=['pve-4044848','pve-4041280','pve-4043407','pve-4041053','pve-4042310'];
+const r41Ids=['pve-4044848','pve-4041280','pve-4046410','pve-4043407','pve-4041053','pve-4042310'];
 assert.doesNotMatch(r41,/공략 준비 중/);
-assert.match(r41,/class="boss-total">5편/);
+assert.match(r41,/class="boss-total">6편/);
 assert.match(r41,/2026년 12월 정규 시즌 · 12\/31 10:59까지/);
 assert.match(r41,/<button data-seek aria-expanded="false"/);
 assert.deepEqual(linked(r41),r41Ids);

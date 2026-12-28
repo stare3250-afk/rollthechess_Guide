@@ -32,10 +32,18 @@ function notify(msg,action){
 }
 function rowButton(p){
  const own=selected.has(p.id),description=p.name+' · '+p.trait+' '+p.lane+' '+duty(p);
- return '<button data-pick="'+p.id+'" aria-pressed="'+own+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'><span class="orb">'+portrait(p)+'</span><span class="name">'+p.short+'</span><i class="mark">'+(own?icon('check'):'')+'</i></button>';
+ return '<button data-pick="'+p.id+'" aria-pressed="'+own+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'><span class="orb">'+portrait(p)+'</span><span class="name">'+p.short+'</span><i class="mark">'+icon('check')+'</i></button>';
 }
 function showList(reset=true){
  const query=norm($('#q').value),mine=$('#owned').checked;
+ // Keep the tapped button and the current scroll position when the grid is unchanged.
+ if(!reset&&!mine&&!query){
+  for(const button of $('#list').querySelectorAll('[data-pick]')){
+   const pressed=String(selected.has(+button.dataset.pick));
+   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+  }
+  return;
+ }
  const parsed=query?parseNames($('#q').value).found:[];
  const multi=parsed.length>1;
  const items=ordered.filter(p=>{
@@ -55,11 +63,17 @@ function showChips(){
  const status=selected.has(royalId)?'왕르핀은 보유 시 자동 고정돼.':'꼭 쓸 사도는 별을 눌러 고정해 줘.';
  $('#num').textContent=selected.size+'명';
  $('#reset').textContent=selected.size?'비우기':'예시 불러오기';
- $('#chosen').innerHTML=selected.size?'<div class="chips">'+[...selected].map(i=>{
+ const chips=$('.chips'),top=chips.scrollTop;
+ chips.innerHTML=[...selected].map(i=>{
   const pin=pins.has(i),auto=i===royalId;
   return '<div class="chip '+(pin?'pinned':'')+'"><button data-lock="'+i+'" aria-label="'+label(i)+(auto?' 0순위 자동 고정':' 고정')+'" aria-pressed="'+pin+'"'+(auto?' disabled':'')+'>'+icon('star')+portrait(pool[i])+label(i)+(auto?' · 0순위':'')+'</button><button data-del="'+i+'" aria-label="'+label(i)+' 빼기">'+icon('close')+'</button></div>';
- }).join('')+'</div><small>'+status+(pins.size?' · '+pins.size+'명 고정':'')+'</small>'+
- (deferred.length?'<p class="warn">왕르핀 자리를 먼저 확보했어. '+deferred.map(label).join('·')+' 고정은 잠시 보류돼. 다른 별을 풀면 다시 적용돼.</p>':''):'';
+ }).join('');
+ const hint=$('#chosen small'),warning=$('#chosen .warn');
+ hint.textContent=status+(pins.size?' · '+pins.size+'명 고정':'');
+ hint.hidden=deferred.length>0;
+ warning.hidden=!deferred.length;
+ warning.textContent=deferred.length?'왕르핀 자리를 먼저 확보했어. '+deferred.map(label).join('·')+' 고정은 잠시 보류돼. 다른 별을 풀면 다시 적용돼.':'';
+ chips.scrollTop=top;
 }
 function clearSearch(){
  $('#q').value='';$('#feedback').textContent='';filter=-1;$('#owned').checked=false;
@@ -73,7 +87,6 @@ function toggle(id){
  const clear=!!$('#q').value;
  if(clear)clearSearch();
  update(clear);
- if(add&&$('.chips'))$('.chips').scrollTop=$('.chips').scrollHeight;
 }
 function pin(id){
  if(id===royalId)return;
@@ -84,7 +97,7 @@ function pin(id){
   if(pool[id].l>=0&&[...pins].filter(k=>pool[k].l===pool[id].l).length>=3)return notify('한 열에는 3명까지만 고정해 줘.');
   locked.add(id);
  }
- const y=$('.chips').scrollTop;update();$('.chips').scrollTop=y;
+ update();
 }
 function laneView(team){
  let index=0;
@@ -278,7 +291,6 @@ $('#form').onsubmit=e=>{
  clearSearch();update(true);
  if(unknown.length){$('#feedback').textContent='다시 확인할 이름 · '+unknown.join(', ');$('#q').value=unknown.join(', ');showList()}
  else if(old===selected.size)$('#feedback').textContent='이미 명단에 있는 사도야.';
- if($('.chips'))$('.chips').scrollTop=$('.chips').scrollHeight;
 };
 $('#q').oninput=()=>{$('#feedback').textContent='';filter=-1;$('#owned').checked=false;showList()};
 $('#q').onpaste=e=>{const s=e.clipboardData?.getData('text/plain');if(s&&/[\n\r]/.test(s)){e.preventDefault();const q=$('#q');q.setRangeText(s.replace(/[\n\r]+/g,', ').slice(0,3500),q.selectionStart,q.selectionEnd,'end');q.oninput()}};

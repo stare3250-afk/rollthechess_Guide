@@ -30,8 +30,12 @@ h2 b,.tag{font-size:.9rem;line-height:1.5;background:#dff4e7;color:var(--green);
 input::placeholder{color:#667992}
 #feedback{color:#945012;font-size:.91rem;line-height:1.5}
 #feedback:not(:empty){margin-top:7px}
-#chosen:not(:empty){margin-top:12px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;max-height:147px;overflow:auto;padding:2px}
+/* Reserve two chip rows and the pin hint even before the first pick. */
+#chosen{margin-top:12px;height:calc(100px + 1.34rem);display:flex;flex-direction:column}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;flex:1;min-height:0;overflow:auto;overflow-anchor:none;padding:2px}
+.chips:empty{border:1px dashed var(--line);border-radius:11px;align-content:center;justify-content:center}
+.chips:empty::before{content:"선택한 사도가 여기에 표시돼.";color:var(--muted);font-size:.9rem}
+#chosen .warn{font-size:.86rem;line-height:1.45;padding:4px 8px;margin-top:6px;max-height:60%;overflow:auto}
 .chip{display:flex;align-items:stretch;border:1px solid #c0decf;border-radius:11px;background:#eefaf4;color:#1b5f50;max-width:100%}
 .chip button{padding:6px 5px;font-size:.91rem;display:flex;align-items:center;gap:4px}
 .chip button:last-child{padding-right:7px}

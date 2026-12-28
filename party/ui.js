@@ -247,7 +247,7 @@ function laneView(team){
  const assigned=info.filter(x=>x.p.c===5).map(x=>x.p.short+' '+traits[x.c]);
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명 (+'+points[n]+'%)']:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
- (info.some(x=>x.p.l<0)?'<p class="note">전체열 · '+info.filter(x=>x.p.l<0).map(x=>x.p.short+' → '+lanes[x.l]).join(' / ')+' (빈자리 기준, 이동 가능)</p>':'')+
+ (info.some(x=>x.p.l<0)?'<p class="note">전체열 · '+info.filter(x=>x.p.l<0).map(x=>x.p.short+' → '+lanes[x.l]).join(' / ')+'</p>':'')+
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
 }
 const fmt=names=>names.join('·');
@@ -258,91 +258,46 @@ function requirementLine(t){
   essentials.map(([key,name])=>'<span>'+icon('check')+name+' '+t[key]+'명</span>').join('')+'</div>';
 }
 const benefits=t=>[t.mit&&'피해 경감',t.sp&&'SP 공급',t.phys&&t.phys<t.deal&&'물리·마법 병행',t.taunt&&'도발',t.shield&&'아군 보호막'].filter(Boolean);
-function invasionNotes(t){
- const royal=t.ids.includes(royalId);
- let core='';
- if(royal){
-  const heading=t.royalFormation?'왕르핀 + 활발 4명':'왕르핀 0순위';
-  const formation=t.royalFormation?'활발 4명에 왕르핀을 포함한 순수 2명까지 맞춰 체력과 주는 피해가 75% 증가해.':
-   '왕르핀을 먼저 넣고 딜러·탱커·힐러를 갖춘 '+patternName(t.synergy.pattern)+' 조합으로 맞췄어.';
-  const support=t.ids.some(i=>pool[i].name==='우이')?' 우이의 개굴비로 왕르핀의 체력과 SP를 채울 수 있어.':'';
-  core='<p class="core"><strong>'+heading+'</strong> '+formation+support+'</p>';
- }
- const who=(field,score)=>fmt(t.ids.map(i=>pool[i]).filter(p=>score&&(field==='heal'?p.recovery?.score:shieldValue(p,t.cols))===score).map(p=>p.short));
- const heal=who('heal',t.healScore),shield=who('shield',t.shieldScore);
- const scores='힐러 '+heal+' '+t.healScore+'점'+(shield?' · 보호막 '+shield+' '+t.shieldScore+'점':'');
- const warnings=t.ids.map(i=>pool[i]).filter(p=>p.fit>=3||p.name==='우이(기억)'||p.name==='실비아').map(p=>'<p class="fit-warn"><b>'+p.short+'</b> '+p.use+'</p>').join('');
- return core+'<div class="guide-source"><button class="guide-btn" data-score>역할 점수 ⓘ</button><span>'+scores+'</span></div>'+warnings;
-}
-function why(t,ids){
- const manual=[...requiredPicks(ids,locked)].filter(id=>id!==royalId);
- const ps=t.ids.map(i=>pool[i]),names=fn=>fmt(ps.filter(fn).map(p=>p.short));
- const block=ps.filter(p=>!p.deal||p.mit||p.sp||p.heal||p.shield||p.rescue).map(p=>{
-  const traits=[p.taunt?'도발':p.tank?'탱커':'',p.healer?'회복':p.rescue?'긴급 회복':p.aid&&(p.flags.includes('h')||p.flags.includes('H'))?'보조 회복':'',effectiveShield(p.id,t.cols)&&'보호막',p.mit&&'피해 경감',p.sp&&'SP'].filter(Boolean);
-  return p.short+'('+(traits.join('·')||'지원')+')';
- });
- const multi=names(p=>p.area),single=ps.filter(p=>p.deal&&!p.area).map(p=>p.short+'('+(p.name==='우이(기억)'?'고학년 광역':p.attack)+')');
- const forced=requiredPicks(ids,locked).size===6?'여섯 자리가 모두 고정됐어.':ids.size===6?'선택한 여섯 명이 모두 출전해.':!results.length?'한 명만 바꿔서 성격과 역할을 유지할 수 있는 후보가 없어.':'';
- const roleSummary='침략 우선 '+t.core+'명 · 바로 활용 '+(t.ready-t.core)+'명'+(t.ready<6?' · 그 외 '+(6-t.ready)+'명':'');
- const flexibility=forced?forced:(manual.length?'★ '+manual.map(label).join('·')+' 고정 · ':'')+roleSummary;
- const attacks=[multi&&multi+'(다수 공격)',single.length&&single.join(', ')].filter(Boolean).join(', ');
- return '<section class="evidence"><div class="line"><h3>'+(forced||swap!==null?'이 파티의 역할':'왜 이 6명일까?')+'</h3><button class="guide-btn" data-how>선발 순서 ↗</button></div>'+
- '<p class="basis">'+flexibility+'</p>'+invasionNotes(t)+
- (block.length?'<div class="roleline"><b>생존·지원</b><span>'+block.join(', ')+'</span></div>':'')+
- (attacks?'<div class="roleline"><b>적 정리</b><span>'+attacks+(t.phys&&t.phys<t.deal?' · 물리와 마법을 모두 써.':'')+'</span></div>':'')+
- '</section>';
-}
-function formationLoss(alt){
- const l=alt.synergy.counts[lively];
- return '활발이 '+l+'명으로 줄어 4명 효과를 잃어';
+function roleScores(t){
+ const members=t.ids.map(i=>pool[i]);
+ const entry=(name,score,value)=>{
+  if(!score)return '';
+  const names=fmt(members.filter(p=>value(p)===score).map(p=>p.short));
+  return '<span>'+name+' '+names+' <b>'+score+'점</b></span>';
+ };
+ return '<div class="guide-source"><button class="guide-btn" data-score>역할 점수 ⓘ</button><div>'+
+  entry('힐러',t.healScore,p=>p.recovery?.score)+entry('보호막',t.shieldScore,p=>shieldValue(p,t.cols))+'</div></div>';
 }
 function rosterNotes(t){
  const ps=t.ids.map(i=>pool[i]).sort((a,b)=>b.tank-a.tank||b.heal-a.heal||b.deal-a.deal);
  const cards=ps.map(p=>{
-  let insight='';
-  const choices=results.filter(r=>r.out===p.id);
-  if(p.id===royalId)insight='0순위 주력 딜러 · 보유하면 항상 편성';
-  else if(locked.has(p.id))insight='★ 직접 고정한 자리';
-  else if(swap===null&&choices.length){
-   const r=chooseDefault(choices),i=difference(t,r.test);
-   const alt=r.test;
-   const brief=loss(t,alt,i);
-   insight=i<0?label(r.add)+' 선택도 동급이야. 더 키운 쪽을 써.':label(r.add)+' 투입 시 '+brief;
-  }
-  return '<div class="fact">'+portrait(p)+'<div><b>'+p.short+'</b> '+skillLink(p)+'<p><b>'+fitNames[p.fit]+'</b> · '+p.use+'</p><p>'+p.note+'</p>'+(insight?'<p class="choice">'+insight+'</p>':'')+'</div></div>';
+  return '<div class="fact">'+portrait(p)+'<div><b>'+p.short+'</b> '+skillLink(p)+'<p><b>'+fitNames[p.fit]+'</b> · '+p.use+'</p><p>'+p.note+'</p></div></div>';
  }).join('');
- const listed=ps.filter(p=>p.guide).map(p=>p.short);
- const reference=listed.length?'<p class="foot"><a class="skill" target="_blank" rel="noopener noreferrer" href="https://mediate1082.github.io/trickcal-guide/recommend.html#content/invasion">가이드 침략 명단과 비교 ↗</a> · '+fmt(listed)+' 수록 (가산점 없음)</p>':'';
- const dealer=ps.filter(p=>p.area),front=ps.filter(p=>p.tank);
- const raise=(t.ids.includes(royalId)?'왕르핀의 공격 장비부터 올려 봐. ':dealer.length?'적이 쌓이면 '+fmt(dealer.map(p=>p.short))+' 중 더 키운 한 명의 공격 장비부터 올려 봐. ':'')+
- (front.length?'회복을 받기 전에 '+fmt(front.map(p=>p.short))+' 쪽이 무너지면 체력·방어 장비부터 챙겨.':'');
- return '<details class="skillnotes" id="notes"><summary>6명 각자의 침략 평가와 스킬 보기</summary>'+cards+reference+'<p class="foot">스킬 이름을 누르면 사도 가이드가 열려. 어사이드 미개방 기준이야.</p></details>'+
- (raise?'<div class="train"><b>육성 순서</b> '+raise+'</div>':'');
+ return '<details class="skillnotes" id="notes"><summary>사도별 침략 평가·스킬</summary>'+cards+
+  '<p class="foot"><a class="skill" target="_blank" rel="noopener noreferrer" href="https://mediate1082.github.io/trickcal-guide/recommend.html#content/invasion">침략 추천 사도 가이드 ↗</a></p></details>';
 }
-function loss(base,alt,idx){
- if(idx<0)return '이 기준에서는 동급이야.';
- const role=t=>'탱커 '+t.tank+'명·딜러 '+t.deal+'명';
- const lost=benefits(base).filter(x=>!benefits(alt).includes(x));
- return [
-  ()=>formationLoss(alt)+'.',
-  ()=>'딜러가 한 명만 남아.',
-  ()=>'저학년부터 여러 적을 공격할 딜러가 빠져.',
-  ()=>role(base)+' 구성이 '+role(alt)+'으로 바뀌어.',
-  ()=>'힐러가 한 명 더 들어가서 역할이 겹쳐.',
-  ()=>'첫 회복과 지속력을 반영한 힐러 점수가 '+base.healScore+'점에서 '+alt.healScore+'점으로 내려가.',
-  ()=>'침략 우선과 바로 활용을 합친 인원이 '+base.ready+'명에서 '+alt.ready+'명으로 줄어.',
-  ()=>'침략 우선 사도가 '+base.core+'명에서 '+alt.core+'명으로 줄어.',
-  ()=>'후순위 사도가 한 명 늘어.',
-  ()=>patternName(base.synergy.pattern)+' 조합이 '+patternName(alt.synergy.pattern)+' 조합으로 바뀌어 성격 효과가 '+(base.synergy.value-alt.synergy.value)+'%p 줄어.',
-  ()=>lost.join(', ')+' 효과가 빠져.',
-  ()=>'힐러 점수가 '+base.healScore+'점에서 '+alt.healScore+'점으로 내려가.',
-  ()=>'아군 보호막 점수가 '+base.shieldScore+'점에서 '+alt.shieldScore+'점으로 내려가.'
- ][idx]();
-}
-function explain(base,row){
- const alt=row.test,idx=difference(base,alt),out=pool[row.out];
- if(idx<0)return '<b>이 기준에선 동급이야.</b> 더 키운 사도를 써도 돼.';
- return '<b>'+out.short+' 추천 이유 · '+rules[idx][0]+'</b><p>'+loss(base,alt,idx)+'</p>';
+// Show only the first criterion that separates the two valid teams.
+function swapImpact(base,alt){
+ const count=(name,a,b)=>name+' '+a+'명 → '+b+'명';
+ const score=(name,a,b)=>name+' '+a+'점 → '+b+'점';
+ const role=t=>'탱커 '+t.tank+'명 · 딜러 '+t.deal+'명';
+ const idx=difference(base,alt);
+ switch(idx){
+  case -1:return '동급';
+  case 0:return count('활발',base.synergy.counts[lively],alt.synergy.counts[lively]);
+  case 1:return count('딜러',base.deal,alt.deal);
+  case 2:return count('다수 공격 딜러',base.area,alt.area);
+  case 3:return role(base)+' → '+role(alt);
+  case 4:return count('힐러',base.healer,alt.healer);
+  case 5:case 11:return score('힐러',base.healScore,alt.healScore);
+  case 6:return count('침략 우선·바로 활용',base.ready,alt.ready);
+  case 7:return count('침략 우선',base.core,alt.core);
+  case 8:return count('후순위',6-base.usable,6-alt.usable);
+  case 9:return ''; // The formation and its bonus are already shown below.
+  case 10:return benefits(base).filter(x=>!benefits(alt).includes(x)).join('·')+' 제외';
+  case 12:return score('보호막',base.shieldScore,alt.shieldScore);
+  default:return rules[idx][0];
+ }
 }
 function chooseDefault(options){
  return options.find(r=>pool[r.out].role===pool[r.add].role&&pool[r.out].heal===pool[r.add].heal&&pool[r.out].shield===pool[r.add].shield)||options[0];
@@ -356,14 +311,15 @@ function comparePanel(team){
  const options=(list,active)=>[...new Set(list)].map(i=>'<option value="'+i+'"'+(i===active?' selected':'')+'>'+label(i)+' · '+duty(pool[i])+'</option>').join('');
  const optionA=options(team.ids.filter(id=>results.some(r=>r.out===id)),row.out);
  const optionB=options(results.filter(r=>r.out===row.out).map(r=>r.add),row.add);
- const item=(who,what,opts)=>'<label>'+portrait(who)+'<select aria-label="'+(what==='out'?'기본 파티에서 뺄 사도':'대신 넣을 보유 사도')+'" data-versus="'+what+'">'+opts+'</select></label>';
- const v=team.synergy.value,w=test.synergy.value;
- const diff=v===w?patternName(team.synergy.pattern)+' · +'+v+'% 유지':patternName(team.synergy.pattern)+' (+'+v+'%) → '+patternName(test.synergy.pattern)+' (+'+w+'%)';
- return '<section class="versus"><div class="line"><h3>한 자리 바꿔 보면?</h3><small>조건을 지키는 교체만 표시</small></div>'+
+ const item=(who,what,opts)=>'<label>'+portrait(who)+'<span aria-hidden="true">'+who.short+' <small>'+duty(who)+'</small></span>'+
+  '<select aria-label="'+(what==='out'?'기본 파티에서 뺄 사도':'대신 넣을 보유 사도')+'" data-versus="'+what+'">'+opts+'</select></label>';
+ const synergy=t=>patternName(t.synergy.pattern)+' (+'+t.synergy.value+'%)';
+ const diff=team.synergy.pattern===test.synergy.pattern?patternName(team.synergy.pattern)+' · +'+team.synergy.value+'% 유지':synergy(team)+' → '+synergy(test);
+ const impact=swapImpact(team,test);
+ return '<section class="versus"><div class="line"><h3>교체 비교</h3><button class="guide-btn" data-how>추천 기준 ↗</button></div>'+
  '<div class="switcher">'+item(p,'out',optionA)+'<span aria-hidden="true">→</span>'+item(q,'add',optionB)+'</div>'+
- '<div class="reason" role="status">'+explain(team,row)+'</div>'+
- '<div class="diffskill"><p><strong>'+p.short+' · '+fitNames[p.fit]+'</strong> '+p.use+'</p><p><strong>'+q.short+' · '+fitNames[q.fit]+'</strong> '+q.use+'</p></div>'+
- '<div class="line bottom"><strong>'+diff+'</strong><button class="light" data-swap="'+(swap!==null?-1:inspected)+'">'+(swap!==null?'기본 추천으로':'교체안 보기')+'</button></div></section>';
+ '<div class="line bottom"><div class="reason" role="status">'+(impact?'<b>'+impact+'</b>':'')+'<span>'+diff+'</span></div>'+
+ '<button class="light" data-swap="'+(swap!==null?-1:inspected)+'">'+(swap!==null?'기본 추천으로':'교체안 보기')+'</button></div></section>';
 }
 const roleIcons={'딜러':'sword','탱커':'shield','힐러':'heart'};
 function vacancyPanel(need,missing){
@@ -427,10 +383,8 @@ function render(){
  const tag=swap!==null?'<b>교체안</b>':demo?'<b class="demo">예시</b>':'';
  let html='<div class="line"><h2>'+icon('star')+'추천 파티 '+tag+'</h2>'+(demo?'<button class="light" id="example">직접 해보기</button>':'<button class="light" id="copy">'+icon('copy')+'파티 복사</button>')+'</div>';
 
- html+='<p class="baseonly"><b>어사이드 미개방</b> 순한맛 초반 · 같은 육성도 기준</p>';
- if(demo)html+='<p class="demohelp">예시 '+sample.size+'명으로 계산했어. 보유 사도를 골라 내 파티를 확인해 봐.</p>';
- html+=requirementLine(t)+laneView(t)+why(t,ids)+comparePanel(team)+rosterNotes(t);
- html+='<p class="foot">순한맛 초반 편성 예시야. 승률이나 클리어를 예측하지 않아.</p>';
+ html+='<p class="baseonly"><b>어사이드 미개방</b> 순한맛 초반 · 동일 육성도</p>';
+ html+=requirementLine(t)+laneView(t)+roleScores(t)+comparePanel(team)+rosterNotes(t);
  answer.innerHTML=html;if(notesOpen)$('#notes').open=true;jump();
 }
 function jump(){

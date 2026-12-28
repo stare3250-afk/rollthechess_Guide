@@ -331,12 +331,14 @@ $('#q').oninput=()=>{$('#feedback').textContent='';showList()};
 $('#q').onpaste=e=>{const s=e.clipboardData?.getData('text/plain');if(s&&/[\n\r]/.test(s)){e.preventDefault();const q=$('#q');q.setRangeText(s.replace(/[\n\r]+/g,', ').slice(0,3500),q.selectionStart,q.selectionEnd,'end');q.oninput()}};
 $('#wipe').onclick=()=>{clearSearch();showList();$('#q').focus()};
 $('#owned').onchange=$('#order').onchange=()=>showList();
-$('#reset').onclick=()=>{
- if(!selected.size)return example();
+function clearRoster(){
+ if(!selected.size)return;
  const oldSel=[...selected],oldLock=[...locked];
  selected.clear();locked.clear();resetFilters();update(true);
  notify('명단을 비웠어.',()=>{if(!selected.size){selected=new Set(oldSel);locked=new Set(oldLock);resetFilters();update(true)}});
-};
+}
+$('#clearRoster').onclick=clearRoster;
+$('#reset').onclick=()=>selected.size?clearRoster():example();
 $('#picker').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;

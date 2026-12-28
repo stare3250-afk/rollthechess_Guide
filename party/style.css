@@ -50,6 +50,7 @@ input::placeholder{color:#667992}
 #roster[open]{display:flex;flex-direction:column;max-height:88vh;max-height:88dvh}
 #rosterHint{margin:10px 0;font-size:.9rem;line-height:1.5;color:var(--muted)}
 #rosterHint.warn{color:#704810}
+#clearRoster{flex:none;min-height:44px;margin:12px 3px 0;color:#a43730;background:#fff3f0;border-color:#efbdb5}
 .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(242px,100%),1fr));gap:7px;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;padding:3px;min-height:0}
 .chip{display:flex;align-items:stretch;border:1px solid #c0decf;border-radius:11px;background:#eefaf4;color:#1b5f50;min-width:0}
 .chip button{padding:6px 8px;font-size:.92rem;display:flex;align-items:center;gap:6px;min-height:44px;text-align:left}

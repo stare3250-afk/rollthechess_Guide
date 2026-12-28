@@ -235,8 +235,8 @@ for(const view of ['beginner()','mobileStudy()']){
 }
 assert.deepEqual(linked(run('results("캬롯의 정원")')),['garden','upgrade']);
 assert.deepEqual(linked(run('all("","contents","bad-id")')),linked(activities));
-assert.match(covers,/보스 PvE<span class="cover-count">57개/);
-assert.match(pvePage(),/class="r-count">57편/);
+assert.match(covers,/보스 PvE<span class="cover-count">56개/);
+assert.match(pvePage(),/class="r-count">56편/);
 assert.match(pvePage(),/data-film="pve"/);
 assert.match(pvePage(),/film-play clasp-replay/);
 for(const id of ['newbie','advanced','common']){
@@ -274,6 +274,10 @@ for(const term of ['MEOW 마그맛1','먀오 클리어 스펙','MEOW 스팩 조�
   assert.ok(linked(run('results('+JSON.stringify(term)+')')).includes('pve-3542620'));
 }
 const crayon=pvePage('frontier','crayon');
+assert.deepEqual(linked(crayon),['pve-3822679','pve-2115550','pve-2103847','pve-2091848']);
+assert.ok(!linked(run('results("치피저")')).includes('pve-3248061'));
+assert.ok(linked(run('results("치피저")')).includes('pve-4020888'));
+assert.ok(run('byId.has("pve-3248061")')); // Existing bookmarks still resolve.
 assert.match(crayon,/<strong>프론티어 크레용사용 패턴 정리<\/strong>/);
 assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
 assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);

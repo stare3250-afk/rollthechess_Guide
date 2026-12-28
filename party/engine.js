@@ -128,7 +128,10 @@ const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eld
  // attacks. Do not stack that allowance with an existing investment bonus.
  const base=invasionScore(stars,standout,ratings,ticks);
  const investment=skills.investment||0;
- const growth=eldyne?Math.max(0,Math.min(5,95-base)-investment):0;
+ // Keep dealer growth for current invasion picks. Skill, lane and counter
+ // scores stay independent, even if a dealer has no growth allowance.
+ const canGrow=eldyne&&(role!=='딜러'||skills.invasionPick);
+ const growth=canGrow?Math.max(0,Math.min(5,95-base)-investment):0;
  const atkScale=(profile.hit?.[0]??120)/120;
  const upgrade=([basic,enhanced,uses]=[0,0,0])=>Math.round((enhanced-basic)*uses*atkScale/100);
  const enhanceBonus=upgrade(profile.enhance);

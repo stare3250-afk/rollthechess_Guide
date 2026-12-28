@@ -7,6 +7,7 @@
 // hit [공격력(미확인 null), 평타 %, 저학년 %] / recovery [공격력, 대상 HP %, 공격력 계수 합계 %]
 // healCap은 단발 회복의 강도 상한. 노어사 피코라는 강화 공격에 추가 회복이 없다.
 // effect 지원 강도(0~10), reach 적용 범위(0~7), steady 재현성(0~8), extra 부가 기여(0~10).
+// invasionPick은 사도 가이드의 침략 및 리세 딜러 추천에 모두 있는 엘다인이다. 성장 가점에만 사용한다.
 // investment는 다른 콘텐츠에서의 육성 활용도 가점. 어사이드 스킬과 별개로 평가.
 // standout은 3성과 경쟁할 2성. 첫 시전은 opening [최대 SP, 시작 SP, 틱당 SP]에서 계산.
 // area 광역, sp 아군 SP, taunt 도발, aid 보조 회복, conditional 조건부 보호막
@@ -50,7 +51,7 @@ const rows=[
  ["아일라","순수","중열","서포터",[],"마법","ayla",{"effect":10,"reach":7,"steady":8,"extra":5},3,false,{"aid":"기본","shield":[45,8,3,""],"opening":[350,250,25],"hpProc":{"pct":10,"attacks":3,"targets":2,"note":"세 번째 공격마다 체력 비율이 낮은 두 명에게 10%씩"}}],
  ["알레트","순수","전열","탱커",[],"물리","allet",{"stats":[1511,164,139],"control":4},1,false,{"opening":[400,0,18]}],
  ["에르핀","순수","후열","딜러",[],"마법","erpin",{"hit":[114,55,350],"reach":4,"steady":5,"extra":1},3,false,{"area":1,"opening":[400,0,20]}],
- ["에르핀(왕도)","순수","중열","딜러",["왕르핀"],"마법","erpin-royale",{"hit":[148,350,12000],"reach":7,"steady":8,"extra":10},3,true,{"area":1,"opening":[600,400,40]}],
+ ["에르핀(왕도)","순수","중열","딜러",["왕르핀"],"마법","erpin-royale",{"hit":[148,350,12000],"reach":7,"steady":8,"extra":10},3,true,{"invasionPick":true,"area":1,"opening":[600,400,40]}],
  ["오팔","순수","중열","서포터",[],"물리","opal",{"recovery":[103,0,2160],"reach":5,"steady":5,"extra":6},3,false,{"conditional":true,"heal":{"duration":10},"opening":[360,90,30]}],
  ["이드(재활)","순수","전열","탱커",["재이드"],"마법","ed-rehab",{"stats":[2743,238,268],"help":[30,8,2]},3,false,{"aid":"조건부","opening":[440,220,20]}],
  ["캐시","순수","후열","딜러",[],"물리","kathy",{"hit":[133,90,700],"reach":5,"steady":6,"extra":4},3,false,{"area":1,"opening":[400,150,20]}],
@@ -91,7 +92,7 @@ const rows=[
  ["디아나","광기","중열","서포터",[],"마법","diana",{"recovery":[87,10,1082],"reach":7,"steady":7,"extra":1},3,false,{"heal":{},"opening":[400,160,40]}],
  ["로니","광기","중열","딜러",[],"물리","ronnie",{"hit":[143,200,200],"reach":4,"steady":5,"extra":3},3,false,{"area":1,"opening":[400,325,25]}],
  ["롤렛","광기","후열","딜러",[],"마법","rollett",{"hit":[133,55,280],"reach":4,"steady":5,"extra":1},3,false,{"area":1,"opening":[450,150,30]}],
- ["리뉴아","광기","중열","딜러",["좍","슝좍","슝좍이","리슝좍"],"물리","renewa",{"hit":[145,90,400],"reach":7,"steady":7,"extra":6},3,true,{"area":1,"opening":[200,80,40]}],
+ ["리뉴아","광기","중열","딜러",["좍","슝좍","슝좍이","리슝좍"],"물리","renewa",{"hit":[145,90,400],"reach":7,"steady":7,"extra":6},3,true,{"invasionPick":true,"area":1,"opening":[200,80,40]}],
  ["리츠","광기","전열","딜러",[],"물리","leets",{"hit":[108,75,100],"reach":5,"steady":3,"extra":4},3,false,{"area":1,"opening":[260,0,20]}],
  ["림(혼돈)","광기","후열","딜러",["광림","혼림"],"물리","rim-chaos",{"hit":[138,100,600],"reach":6,"steady":1,"extra":1},3,false,{"area":1,"opening":[400,250,25]}],
  ["마에스트로 2호","광기","전열","탱커",["마에"],"물리","maestromk2",{"stats":[2067,137,139]},2,false,{"shield":[36,6,3,""],"opening":[400,360,20],"standout":true}],
@@ -113,7 +114,7 @@ const rows=[
  ["피라","광기","후열","서포터",[],"물리","pira",{"effect":4,"reach":5,"steady":5,"extra":2},3,false,{"opening":[400,260,25]}],
  ["하이디","광기","후열","딜러",["개씨궁"],"물리","heidi",{"hit":[128,100,0],"reach":1,"steady":4,"extra":3},3,false,{"opening":[375,0,25]}],
  ["헤일리(멀쩡)","광기","전열","탱커",[],"물리","haley-sane",{"stats":[2627,238,258],"heal":32,"reduce":[10]},3,false,{"taunt":1,"opening":[400,200,25]}],
- ["네르(빡침)","활발","후열","딜러",["네빡","빡르","활네르"],"물리","ner-rage",{"hit":[148,250,300],"reach":5,"steady":8,"extra":7},3,true,{"area":1,"opening":[400,300,25]}],
+ ["네르(빡침)","활발","후열","딜러",["네빡","빡르","활네르"],"물리","ner-rage",{"hit":[148,250,300],"reach":5,"steady":8,"extra":7},3,true,{"invasionPick":true,"area":1,"opening":[400,300,25]}],
  ["두두","활발","전열","서포터",["뜌"],"물리","dudu",{"effect":4,"reach":1,"steady":3,"extra":2},3,false,{"opening":[200,150,35]}],
  ["레비(졸업)","활발","전열","탱커",["레졸"],"물리","levi-graduate",{"stats":[2627,238,238],"heal":32,"immune":8,"help":[25,8,2]},3,false,{"opening":[400,0,25]}],
  ["루드","활발","전열","탱커",[],"물리","rude",{"stats":[1720,149,165],"heal":20,"weaken":8},3,false,{"opening":[510,300,20]}],
@@ -159,7 +160,7 @@ const rows=[
  ["에슈르","우울","후열","딜러",[],"마법","ashur",{"hit":[129,55,413],"reach":5,"steady":6,"extra":1},3,false,{"area":1,"opening":[350,200,14]}],
  ["오로라","우울","전열","탱커",["오로롱"],"마법","aurora",{"stats":[2743,248,258],"help":[16,10,3]},3,false,{"aid":"조건부","opening":[400,350,25],"guard":[32,10,"all"]}],
  ["오르","우울","후열","서포터",[],"마법","orr",{"effect":5,"reach":2,"steady":3,"extra":2},3,false,{"opening":[400,320,40]}],
- ["요미","우울","중열","딜러",[],"마법","yomi",{"hit":[143,60,990],"reach":5,"steady":5,"extra":9},3,true,{"area":1,"opening":[400,250,25],"guard":[40,6,"enemyZone"]}],
+ ["요미","우울","중열","딜러",[],"마법","yomi",{"hit":[143,60,990],"reach":5,"steady":5,"extra":9},3,true,{"invasionPick":true,"area":1,"opening":[400,250,25],"guard":[40,6,"enemyZone"]}],
  ["죠안","우울","전체열","서포터",["마이볼"],"물리","joanne",{"effect":8,"reach":5,"steady":7,"extra":6},3,true,{"conditional":true,"opening":[480,340,40],"guard":[11,10,"priority"],"laneEffects":[{"points":2,"twoDealers":2,"label":"피해 증가","note":"아군 전체 주는 피해 15% 증가"},{"points":3,"label":"SP 지원","note":"아군 전체 SP 12 회복","sp":1},{"points":2,"label":"범위 공격","note":"900% 범위 공격","area":1}]}],
  ["쵸피","우울","중열","딜러",[],"물리","chopi",{"hit":[53,55,400],"reach":5,"steady":5,"extra":0},1,false,{"area":1,"opening":[290,0,15]}],
  ["코미","우울","전열","탱커",[],"물리","kommy",{"stats":[2338,166,179],"regen":[12,4],"immune":4},3,false,{"opening":[510,0,18]}],
@@ -168,6 +169,6 @@ const rows=[
  ["페스타","우울","전열","서포터",[],"물리","festa",{"effect":5,"reach":5,"steady":5,"extra":3},2,false,{"opening":[480,320,25]}],
  ["포셔","우울","후열","서포터",[],"마법","posher",{"effect":4,"reach":2,"steady":1,"extra":2},3,false,{"aid":"조건부","opening":[370,0,53]}],
  ["힐데","우울","중열","서포터",[],"마법","hilde",{"recovery":[91,0,498],"reach":5,"steady":8,"extra":4},3,false,{"heal":{"duration":6,"conditional":true},"opening":[400,0,41],"hpProc":{"pct":20,"attacks":3,"note":"세 번째 공격마다 체력 비율이 가장 낮은 한 명에게 20%"}}],
- ["비비(신성)","공명","중열","딜러",["신비"],"마법","vivi-divine",{"hit":[143,100,1600],"reach":6,"steady":8,"extra":9},3,true,{"area":1,"opening":[400,300,25]}],
+ ["비비(신성)","공명","중열","딜러",["신비"],"마법","vivi-divine",{"hit":[143,100,1600],"reach":6,"steady":8,"extra":9},3,true,{"invasionPick":true,"area":1,"opening":[400,300,25]}],
  ["우로스","공명","후열","서포터",["우로롱"],"물리","uros",{"effect":9,"reach":5,"steady":7,"extra":4},3,true,{"opening":[400,200,25]}]
 ];

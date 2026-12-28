@@ -114,7 +114,7 @@ test('모모는 95점으로 별도 평가하고 나머지 일반 사도는 슈�
   for(const p of others)assert.ok(p.score<top,p.name);
  }
  for(const [n,s] of [['모모',95],['에슈르(마도)',91],['다야(퓨어샤인)',92],['스키아',92],
-                     ['우이',97],['네르(빡침)',95],['벨라',95],['영티',98],['리뉴아',95],['실비아',95]]){
+                     ['우이',97],['네르(빡침)',95],['벨라',95],['영티',93],['리뉴아',95],['실비아',95]]){
   assert.equal(hero(n).score,s,n);
  }
  assert.equal(hero('슈로').hpProc.bonus,1);
@@ -208,10 +208,25 @@ test('딜러가 충분하면 약한 지원보다 2탱을 쓰고 강한 딜러나
  const weak=ids('이드 잉클 아라그니아 수코미 아멜리아');
  assert.equal(recommend([...weak,second,ui],new Set(weak)).tank,2);
 });
+test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역할과 배치 효과는 보존된다',()=>{
+ const active={'에르핀(왕도)':100,'비비(신성)':98,'네르(빡침)':95,'리뉴아':95,'요미':95};
+ const ordinary={'시온 더 다크불릿':88,'아야':90,'란':87,'에피카':75,'디아나(왕년)':93,'티그(영웅)':93};
+ for(const p of pool.filter(p=>p.eldyne&&p.deal)){
+  const pick=Object.hasOwn(active,p.name);
+  assert.equal(!!rows[p.id][10].invasionPick,pick,p.name);
+  assert.equal(p.score,pick?active[p.name]:ordinary[p.name],p.name);
+  if(!pick)assert.equal(p.growth,0,p.name);
+ }
+ assert.equal(hero('왕디').enhanceBonus,3);
+ assert.equal(hero('영티').laneBonus,5);
+ assert.equal(hero('리뉴아').growth,3);
+ assert.equal(hero('죠안').growth,4);
+ assert.equal(hero('비비').growth,5);
+});
 test('엘다인 가점 상한, 육성 중복 방지, 강화 공격과 운용 제약을 반영한다',()=>{
  for(const p of pool){
   const base=p.score-p.investment-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
-  const expect=p.eldyne?Math.max(0,Math.min(5,95-base)-p.investment):0;
+  const expect=p.eldyne&&(!p.deal||rows[p.id][10].invasionPick)?Math.max(0,Math.min(5,95-base)-p.investment):0;
   assert.equal(p.growth,expect,p.name);
  }
  assert.equal(hero('실비아').growth,0);
@@ -220,7 +235,7 @@ test('엘다인 가점 상한, 육성 중복 방지, 강화 공격과 운용 제
  assert.equal(hero('크레페').enhanceBonus,6);
  assert.ok(hero('크레페').aid&&!hero('크레페').sustain);
  assert.equal(hero('비비').score,94);
- assert.equal(hero('왕디').score,98);
+ assert.equal(hero('왕디').score,93);
  assert.equal(hero('광림').score,81);
  assert.equal(hero('수코미').score,78);
 });
@@ -338,7 +353,7 @@ test('35명 명단에서 광기 영티·폴랑을 포함한 2+2+2가 냉정 조�
 });
 test('영티는 중열 강화, 전열 평타와 생존, 후열 고학년 제외를 구분한다',()=>{
  const tig=hero('영티');
- assert.deepEqual([0,1,2].map(l=>scoreAt(tig,l,2)),[93,98,96]);
+ assert.deepEqual([0,1,2].map(l=>scoreAt(tig,l,2)),[88,93,91]);
  for(const [roster,lane,loss] of [
   ['왕르핀 스패럿 아사나 요미 영티 폴랑',1,0],
   ['왕르핀 스패럿 키샤 요미 마에 영티',2,2],

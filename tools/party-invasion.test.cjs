@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
-const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
- vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
+const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,eligible,requiredPicks}=
+ vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,eligible,requiredPicks})');
 function ids(s){
  const r=parseNames(s);
  assert.equal(r.unknown.length,0,s);
@@ -75,6 +75,7 @@ test('피코라는 저체력 3명 물리 한정 힐러, 캬롯은 근처 지원,
  const pico=hero('피코라'),carrot=hero('캬롯'),shady=hero('셰이디(역전)');
  assert.deepEqual([...rows[pico.id][10].guard],[11,8,'low3','physical']);
  assert.ok(pico.healer&&pico.score<hero('아라그니아').score);
+ assert.equal(pico.score,79);
  assert.deepEqual([...rows[carrot.id][10].guard],[16,8,'nearby']);
  assert.ok(!carrot.healer&&carrot.sp&&carrot.score<hero('가비아').score);
  assert.equal(shady.protection.target,'random');
@@ -90,7 +91,7 @@ test('범위 피감과 무작위 피감이 함께 있어도 전원 피감 가점
  assert.ok(eligible(guarded)&&eligible(plain));
  assert.equal(plain.teamGuard,0);
  assert.equal(guarded.teamGuard,6);
- assert.equal((guarded.rank[1]-guarded.individual)-(plain.rank[1]-plain.individual),6);
+ assert.equal((guarded.rank[2]-guarded.individual)-(plain.rank[2]-plain.individual),6);
  const partial=evaluate(ids('왕르핀 캬롯 피코라 이드 슈로 셰이디(역전)'));
  assert.ok(eligible(partial));
  assert.equal(partial.teamGuard,0);
@@ -159,8 +160,8 @@ test('일반 우이와 우이(기억)은 서로 다른 자리를 채운다',()=>
  assert.equal(t.area,0);
 });
 test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우지 않는다',()=>{
- for(const name of ['맛레페','아일라','슈로','아네트','포셔','셰이디(역전)','오로라','우로스','우이(기억)']){
-  assert.ok(missingRoles(ids(name)).includes('힐러'),name);
+ for(const name of ['맛레페','비비','이드','슈로','아네트','포셔','셰이디(역전)','오로라','우로스','우이(기억)']){
+  assert.ok(missingRoles(ids(name)).includes('힐/보호막'),name);
  }
  const team=ids('실비아 네르 스키아 리뉴아 롤렛 맛레페');
  assert.equal(recommend(team,new Set()),null);
@@ -177,6 +178,58 @@ test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우�
  assert.equal(hero('실비아').sp,0);
  assert.equal(hero('코미(수영복)').protection.team,0);
 });
+test('아군 보호막만으로 필수 역할을 채우고 힐과 보호막이 겹치면 한 번만 센다',()=>{
+ for(const name of ['아일라','가비아']){
+  const team=recommend(ids('왕르핀 비비 란 다야 에르핀 '+name),new Set());
+  assert.ok(eligible(team));
+  assert.deepEqual([team.healer,team.shield,team.sustain],[0,1,1]);
+ }
+ const both=recommend(ids('왕르핀 다야(퓨어샤인) 스키아 실비아 란 롤렛'),new Set());
+ assert.deepEqual([both.healer,both.shield,both.sustain],[1,1,1]);
+});
+test('마지막 한 자리의 보호막 탱커가 두 역할을 채우는 경로도 탐색한다',()=>{
+ const fixed=ids('왕르핀 란 리뉴아 스키아 롤렛');
+ const gaps=gapsFor(fixed,new Set(fixed));
+ assert.equal(gaps.blocked,false);
+ assert.ok(!('suggestions' in gaps));
+ for(const n of ['네티','마에']){
+  const roster=fixed.concat(hero(n).id);
+  for(const pins of [fixed,roster]){
+   const t=recommend(roster,new Set(pins));
+   assert.ok(eligible(t));
+   assert.deepEqual([t.deal,t.tank,t.sustain,t.healer],[5,1,1,0]);
+  }
+ }
+});
+test('열 보호막은 같은 열의 아군이 필요하고 자유 배치로도 채울 수 있다',()=>{
+ for(const n of ['왕르핀 비비 슈로 바나 에슈르(마도) 아르코','왕르핀 란 스노키 리스티 시온 로네(시장)']){
+  assert.equal(recommend(ids(n),new Set()),null);
+  assert.ok(missingRoles(ids(n)).includes('힐/보호막'));
+ }
+ const t=recommend(ids('왕르핀 란 스노키 리스티 죠안 로네(시장)'),new Set());
+ assert.ok(eligible(t)&&t.sustain===1&&t.cols[2]===2);
+ assert.equal(t.positions[t.ids.indexOf(hero('죠안').id)],2);
+ const both=ids('바나 스노키 죠안 왕르핀 마요(멋짐) 마리');
+ for(const order of [both,both.slice().reverse()]){
+  const dual=evaluate(order);
+  assert.equal(dual.shieldScore,hero('스노키').barrier.score);
+  assert.equal(dual.sustain,1);
+ }
+ const full=ids('왕르핀 비비 모모 슈로 루드 바나');
+ assert.ok(recommend(full,new Set()).shield);
+});
+test('힐러 두 명, 보호막 두 명, 힐과 보호막 모두 한 명 구성을 우선하고 직접 고정은 지킨다',()=>{
+ const fixed=ids('왕르핀 비비 란 캬롯 마요(멋짐)');
+ for(const pair of ['아일라 스패럿','아일라 가비아','오팔 스패럿']){
+  const duo=ids(pair),roster=fixed.concat(duo);
+  const t=recommend(roster,new Set());
+  assert.equal(t.sustain,1,pair);
+  const pinned=recommend(roster,new Set(duo));
+  assert.ok(eligible(pinned)&&pinned.sustain===2&&duo.every(i=>pinned.ids.includes(i)));
+  const forced=recommend(roster.filter(i=>i!==hero('마요(멋짐)').id),new Set());
+  assert.ok(eligible(forced)&&forced.sustain===2);
+ }
+});
 test('활발 4명을 억지로 채우기보다 우울 3성 두 명을 편성한다',()=>{
  const roster=ids('왕르핀 마고 루드 마리 밍스 바나 베니 쥬비 로네(시장) 리스티 가비아 로네 바리에');
  for(const owned of [roster,[...roster,hero('시온').id]]){
@@ -190,7 +243,10 @@ test('활발 4명을 억지로 채우기보다 우울 3성 두 명을 편성한�
  // 모모만 추가하면 나머지 활발 두 자리에 일반 2성이 필요하다.
  const mixed=recommend([...roster,hero('모모').id],new Set());
  assert.ok(mixed.ids.includes(hero('모모').id)&&mixed.threeStar===5);
- const strong=recommend([...roster,...ids('모모 슈로 우이')],new Set());
+ // 가비아와 우이를 함께 넣는 대신 한 명으로 유지한다. 순수 딜러를 더하면 4+2도 가능하다.
+ const single=recommend([...roster,...ids('모모 슈로 우이')],new Set());
+ assert.equal(single.sustain,1);
+ const strong=recommend([...roster,...ids('모모 슈로 우이 란')],new Set());
  assert.ok(strong.royalFormation&&strong.ids.includes(hero('모모').id));
 });
 test('1성은 직접 고정했거나 편성에 필요한 경우에 남긴다',()=>{
@@ -199,7 +255,7 @@ test('1성은 직접 고정했거나 편성에 필요한 경우에 남긴다',()
  const t=recommend(list,new Set([pinned]));
  assert.ok(eligible(t)&&t.ids.includes(pinned));
  const healer=hero('큐이').id;
- const onlyHeal=recommend([...list.filter(i=>!pool[i].healer),healer],new Set());
+ const onlyHeal=recommend([...ids('왕르핀 비비 란 캬롯 다야'),healer],new Set());
  assert.ok(eligible(onlyHeal)&&onlyHeal.ids.includes(healer));
  assert.equal(onlyHeal.oneStar,1);
 });
@@ -213,6 +269,9 @@ test('왕르핀 고정과 공명, 회복·보호막 점수는 실제 배치에 �
   assert.ok(['4+2','2+2+2','6'].includes(t.synergy.pattern));
   assert.equal(t.healScore,Math.max(...t.ids.map(i=>pool[i].recovery?.score||0)));
   assert.equal(t.shieldScore,Math.max(...t.ids.map(i=>shieldValue(pool[i],t.cols))));
+  const providers=t.ids.filter(i=>pool[i].healer||shieldValue(pool[i],t.cols)>0);
+  assert.equal(t.sustain,providers.length);
+  assert.equal(t.sustainScore,Math.max(t.healScore,t.shieldScore));
   assert.ok(compare(team,t)<=0);
  }
 });

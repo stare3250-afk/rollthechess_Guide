@@ -5,6 +5,7 @@
 // 어사이드·고학년 제외. 저학년 Lv.1 첫 사용과 기본 공격 2회 기준. 중첩은 첫 적용만.
 // 기초 수치는 https://wiki.cheeky.tsuncloud.com/korea/apostles 의 KR Base stats Lv.1.
 // hit [공격력(미확인 null), 평타 %, 저학년 %] / recovery [공격력, 대상 HP %, 공격력 계수 합계 %]
+// healCap은 단발 회복의 강도 상한. 노어사 피코라는 강화 공격에 추가 회복이 없다.
 // effect 지원 강도(0~10), reach 적용 범위(0~7), steady 재현성(0~8), extra 부가 기여(0~10).
 // standout은 3성과 경쟁할 2성. 첫 시전은 opening [최대 SP, 시작 SP, 틱당 SP]에서 계산.
 // area 광역, sp 아군 SP, taunt 도발, aid 보조 회복, conditional 조건부 보호막
@@ -72,7 +73,7 @@ const rows=[
  ["코페","냉정","중열","딜러",[],"마법","coffe",{"hit":[133,50,0],"reach":1,"steady":3,"extra":1},3,false,{"opening":[360,0,60]}],
  ["파트라","냉정","전열","딜러",[],"물리","patula",{"hit":[53,55,135],"reach":1,"steady":5,"extra":1},1,false,{"opening":[450,0,24]}],
  ["프리클","냉정","중열","딜러",["뿌링클"],"마법","fricle",{"hit":[92,60,420],"reach":5,"steady":4,"extra":1},3,false,{"area":1,"opening":[400,0,36]}],
- ["피코라","냉정","후열","서포터",[],"마법","picora",{"recovery":[113,0,700],"reach":4,"steady":5,"extra":3},3,false,{"heal":[2,2,1],"opening":[300,120,30],"guard":[11,8,"low3","physical"]}],
+ ["피코라","냉정","후열","서포터",[],"마법","picora",{"recovery":[113,0,700],"healCap":5,"reach":4,"steady":3,"extra":3},3,false,{"heal":[2,2,1],"opening":[300,120,30],"guard":[11,8,"low3","physical"]}],
  ["네르","광기","전열","서포터",[],"마법","ner",{"effect":7,"reach":7,"steady":7,"extra":0},3,false,{"opening":[510,255,34]}],
  ["네티","광기","전열","탱커",[],"물리","neti",{"stats":[2511,238,238]},3,false,{"shield":[45,10,3,""],"opening":[300,150,25]}],
  ["다야(퓨어샤인)","광기","중열","서포터",["퓨다야","퓨어샤인"],"마법","daya-pureshine",{"recovery":[118,45.0,0],"reach":5,"steady":6,"extra":6},3,false,{"heal":[2,3,2],"shield":[32,6,1,"중열"],"opening":[300,0,25]}],

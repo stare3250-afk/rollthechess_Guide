@@ -114,7 +114,7 @@ test('모모는 95점으로 별도 평가하고 나머지 일반 사도는 슈�
   for(const p of others)assert.ok(p.score<top,p.name);
  }
  for(const [n,s] of [['모모',95],['에슈르(마도)',91],['다야(퓨어샤인)',92],['스키아',93],
-                     ['우이',97],['네르(빡침)',95],['벨라',95],['영티',93],['리뉴아',95],['실비아',98]]){
+                     ['우이',97],['네르(빡침)',95],['벨라',99],['영티',93],['리뉴아',95],['실비아',98]]){
   assert.equal(hero(n).score,s,n);
  }
  assert.equal(hero('슈로').hpProc.bonus,1);
@@ -225,7 +225,7 @@ test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역�
 });
 test('엘다인 가점 상한, 육성 중복 방지, 강화 공격과 운용 제약을 반영한다',()=>{
  for(const p of pool){
-  const base=p.score-p.investment-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
+  const base=p.score-p.investment-p.reviveBonus-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
   const expect=p.eldyne&&(!p.deal||rows[p.id][10].invasionPick)?Math.max(0,Math.min(3,95-base)-p.investment):0;
   assert.equal(p.growth,expect,p.name);
  }
@@ -411,6 +411,22 @@ test('두 자유 배치 사도는 열당 3명과 보호막을 지키며 전체 �
   assert.ok(options.length&&picked&&eligible(picked),four);
   assert.equal(compare(picked,options.sort(compare)[0]),0,four);
  }
+});
+test('벨라는 저학년 이후 웨이브당 한 번의 자기 부활을 반영한 침략 탱커 1위다',()=>{
+ const p=hero('벨라'),tanks=pool.filter(x=>x.tank);
+ assert.deepEqual([p.score,p.ticks,p.reviveBonus,p.growth],[99,8,4,1]);
+ assert.deepEqual([...p.solo],[8,20]);
+ assert.ok(tanks.every(q=>q===p||q.score<p.score));
+ assert.ok(pool.every(q=>q===p||q.reviveBonus===0));
+ assert.equal(p.sustain,0);
+ assert.ok(!p.healer&&!p.barrier);
+ assert.equal(requiredPicks([p.id],new Set()).size,0);
+ const team=ids('왕르핀 스패럿 벨라 슈로 모모 우이');
+ const t=recommend(team,new Set());
+ assert.ok(t&&eligible(t));
+ assert.equal(t.individual,team.reduce((s,id)=>s+pool[id].score,0));
+ assert.equal(t.sustain,2);
+ assert.equal(recommend(ids('왕르핀 에르핀 벨라 슈로 모모 아르코'),new Set()),null);
 });
 test('실비아는 초청객과 육성 활용도를 가산하고 어사이드 SP와 자동 고정은 제외한다',()=>{
  const silvia=hero('실비아'),netty=hero('네티');

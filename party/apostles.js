@@ -10,6 +10,7 @@
 // invasionPick은 사도 가이드의 침략 및 리세 딜러 추천에 모두 있는 엘다인이다. 성장 가점에만 사용한다.
 // hitSP 타수당 SP(기본 1), recharge [공격 횟수, 회복량], refund 적 한 명 기준 회수 비율.
 // feed 아군 SP 지원, pause 회복 정지 틱, openOnly 최초 충전만 비교. credited는 지속 힐 인정 횟수.
+// waveRevive는 저학년 사용 후 웨이브당 한 번 가능한 자기 부활. 아군 회복과 구분한다.
 // investment는 다른 콘텐츠에서의 육성 활용도 가점. 어사이드 스킬과 별개로 평가.
 // standout은 3성과 경쟁할 2성. 첫 시전은 opening [최대 SP, 시작 SP, 틱당 SP]에서 계산.
 // area 광역, sp 아군 SP, taunt 도발, aid 보조 회복, conditional 조건부 보호막
@@ -129,7 +130,7 @@ const rows=[
  ["바나","활발","후열","서포터",[],"물리","bana",{"effect":5,"reach":3,"steady":6,"extra":1},2,false,{"shield":[18,5,1,"후열"],"opening":[450,0,30]}],
  ["버터","활발","후열","딜러",[],"물리","butter",{"hit":[111,55,45],"reach":1,"steady":3,"extra":0},3,false,{"opening":[370,0,20]}],
  ["베니","활발","전열","딜러",[],"물리","beni",{"hit":[75,80,0],"reach":1,"steady":4,"extra":3},2,false,{"opening":[300,0,25]}],
- ["벨라","활발","전열","탱커",[],"마법","vela",{"stats":[2743,238,258],"teamHP":[30,7,3],"control":4},3,true,{"taunt":1,"opening":[300,100,25]}],
+ ["벨라","활발","전열","탱커",[],"마법","vela",{"stats":[2743,238,258],"teamHP":[30,7,3],"control":4},3,true,{"taunt":1,"waveRevive":true,"opening":[300,100,25]}],
  ["셀리네","활발","전열","탱커",[],"마법","selline",{"stats":[2395,158,258],"control":4.5},3,false,{"taunt":1,"opening":[480,260,30]}],
  ["셰이디(역전)","활발","후열","서포터",["활이디","역셰"],"물리","shady-twisted",{"effect":6,"reach":5,"steady":2,"extra":3},3,false,{"aid":"조건부","opening":[400,120,40],"guard":[50,5,"random"]}],
  ["슈로","활발","전열","서포터",[],"물리","suro",{"effect":8,"reach":6,"steady":6,"extra":5},3,false,{"aid":"조건부","opening":[375,250,25],"guard":[25,6,"wide"],"hpProc":{"pct":24,"hits":3,"front":true,"note":"직접 피해를 세 번 받으면 체력 비율이 가장 낮은 전열 아군에게 24%"}}],

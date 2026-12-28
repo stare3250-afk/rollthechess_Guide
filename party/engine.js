@@ -147,15 +147,18 @@ const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eld
  const enhanceBonus=upgrade(profile.enhance);
  const laneEffects=skills.laneEffects?.map(e=>({...e,points:e.points+upgrade(e.upgrade)}))||null;
  const laneBonus=laneEffects?Math.max(...laneEffects.map(e=>e.points+(e.twoDealers||0))):0;
+ // Self-revival is separate from the six-second damage window. Credit
+ // one recovery after the opening, never once per cast or as an ally heal.
+ const reviveBonus=skills.waveRevive?4:0;
  // Best possible position is also an upper bound when pruning the search.
- const score=base+investment+growth+enhanceBonus+laneBonus+(hpProc?.bonus||0);
+ const score=base+investment+growth+reviveBonus+enhanceBonus+laneBonus+(hpProc?.bonus||0);
  const barrier=shieldRating(shield,ticks);
  const tank=+(role==='탱커'),deal=+(role==='딜러');
  return {id,name,short:name==='시온 더 다크불릿'?'시온':name,trait,c:traits.indexOf(trait),lane,l:lanes.indexOf(lane),
   solo,selfBonus,feed:skills.feed,priority:name==='에르핀(왕도)'?1000:profile.hit?.[0]??120,
   damageCap:skills.damageCap||0,role,aliases,file,score,ratings,standout,ticks,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,protection,sp,taunt,aid,conditional,
   tank,deal,healer:+!!recovery,sustain:+!!(recovery||barrier),recovery,barrier,
-  investment,growth,enhanceBonus,hpProc,laneEffects,laneBonus,phys:+(deal&&attack==='물리')};
+  investment,growth,reviveBonus,enhanceBonus,hpProc,laneEffects,laneBonus,phys:+(deal&&attack==='물리')};
 });
 // Compare SP availability, not animation timings. Use 1 basic hit / 2 ticks.
 // Feeds use the source's solo timetable so concurrent grants are independent

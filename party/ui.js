@@ -10,6 +10,7 @@ function duty(p,cols,position){
   if(p.tank)return '탱·보호막';
   if(p.healer)return sustainLabel;
  }
+ if(p.reviveBonus)return '탱·부활';
  if(p.damageCap)return 'SP·피감';
  if(p.tank&&p.healer)return '탱·회복';
  if(p.tank||p.deal)return p.role;
@@ -288,6 +289,7 @@ function laneView(team){
  const bonus=n=>team.synergy.pattern==='4+2'?' (+'+points[n]+'%)':'';
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
+ info.filter(x=>x.p.reviveBonus).map(({p})=>'<p class="note"><strong>'+p.short+' · 자기 부활</strong>　첫 저학년을 쓴 뒤 웨이브당 한 번 부활해. 기본 SP로는 '+p.ticks+'틱이 걸려.</p>').join('')+
  info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+spView(team)+
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
 }

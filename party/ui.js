@@ -235,7 +235,9 @@ function laneView(team){
   return '<section class="lane"><h3>'+l+' <small>'+col.length+'</small></h3>'+(col.map(x=>x.content).join('')||'<div class="blank">빈 열</div>')+'</section>';
  }).join('');
  const assigned=info.filter(x=>x.p.c===5).map(x=>x.p.short+' '+traits[x.c]);
- const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명 (+'+points[n]+'%)']:[]).join(' · ');
+ // Only 4+2 has different bonuses across traits. The total is shown below.
+ const bonus=n=>team.synergy.pattern==='4+2'?' (+'+points[n]+'%)':'';
+ const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
  (info.some(x=>x.p.l<0)?'<p class="note">전체열 · '+info.filter(x=>x.p.l<0).map(x=>x.p.short+' → '+lanes[x.l]).join(' / ')+'</p>':'')+
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');

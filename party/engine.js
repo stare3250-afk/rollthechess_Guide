@@ -97,8 +97,11 @@ function eligible(t){
  return t.ids.length===6&&new Set(t.ids).size===6&&t.cols.every(n=>n<=3)
   &&t.deal>=1&&t.tank>=1&&t.healer>=1&&!!t.synergy.pattern;
 }
+// Rank only legal parties. Leave 1★ apostles available for pins or a missing role.
+// Four lively allies are a preference only if no low-priority filler is needed.
 const rules=[
- ['왕르핀과 활발 4명',t=>t.royalFormation],
+ ['태생 1성 최소화',t=>6-t.oneStar],
+ ['왕르핀과 활발 4명',t=>t.usable===6?t.royalFormation:0],
  ['딜러 두 명 이상',t=>+(t.deal>=2)],
  ['다수 공격 딜러',t=>+(t.area>0)],
  ['기본 구성',t=>+(t.tank===1&&t.deal>=2&&t.deal<=3)],
@@ -107,6 +110,7 @@ const rules=[
  ['바로 쓸 수 있는 사도',t=>t.ready],
  ['침략 우선',t=>t.core],
  ['후순위 최소화',t=>t.usable],
+ ['태생 3성·엘다인',t=>t.threeStar],
  ['성격 효과',t=>t.synergy.value],
  ['역할 보완',t=>+(t.mit>0)+ +(t.sp>0)+ +(t.phys>0&&t.phys<t.deal)+ +(t.taunt>0)+ +(t.shield>0)],
  ['힐러 점수',t=>t.healScore],
@@ -120,13 +124,14 @@ function compare(a,b){
 }
 function evaluate(ids){
  const {cols,positions}=place(ids);
- const t={ids,cols,positions,healScore:0,shieldScore:0,ready:0,core:0,usable:0,tank:0,deal:0,healer:0,shield:0,phys:0,area:0,mit:0,sp:0,taunt:0};
+ const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,ready:0,core:0,usable:0,tank:0,deal:0,healer:0,shield:0,phys:0,area:0,mit:0,sp:0,taunt:0};
  const counts=[0,0,0,0,0,0];
  for(const id of ids){
   const p=pool[id];counts[p.c]++;
   t.healScore=Math.max(t.healScore,p.recovery?.score||0);
   const shield=shieldValue(p,cols);
   t.shieldScore=Math.max(t.shieldScore,shield);
+  t.oneStar+=+(p.stars===1);t.threeStar+=+(p.stars===3);
   t.ready+=+(p.fit<=2);t.core+=+(p.fit===1);t.usable+=+(p.fit<=3);
   t.tank+=p.tank;t.deal+=p.deal;t.healer+=p.healer;t.shield+=+(shield>0);
   t.phys+=p.phys;t.area+=p.area;t.mit+=p.mit;t.sp+=p.sp;t.taunt+=p.taunt;
@@ -171,9 +176,14 @@ function recommend(selected,locked){
  // Maximum count of each fit band in a sorted suffix, before formation constraints.
  const limits=[0,1,2,3].map(level=>rest.filter(id=>pool[id].fit<=level).length);
  const picked=[0,0,0,0,0];
+ // Counts by rarity are independent of the fit-sorted search order.
+ const stars=[0,0,0,0];
+ const nonOneLeft=new Uint16Array(rest.length+1),threeLeft=new Uint16Array(rest.length+1);
  const bestHeal=new Uint8Array(rest.length+1),bestShield=new Uint8Array(rest.length+1);
  for(let i=rest.length-1;i>=0;i--){
   const p=pool[rest[i]];
+  nonOneLeft[i]=nonOneLeft[i+1]+(p.stars>1);
+  threeLeft[i]=threeLeft[i+1]+(p.stars===3);
   bestHeal[i]=Math.max(bestHeal[i+1],p.recovery?.score||0);
   bestShield[i]=Math.max(bestShield[i+1],p.barrier?.score||0);
  }
@@ -193,44 +203,48 @@ function recommend(selected,locked){
   const p=pool[id];path.push(id);counts[p.c]++;if(p.l>=0)fixed[p.l]++;
   topHeal[path.length]=Math.max(topHeal[path.length-1],p.recovery?.score||0);
   topShield[path.length]=Math.max(topShield[path.length-1],p.barrier?.score||0);
-  picked[p.fit]++;tanks+=p.tank;deals+=p.deal;heals+=p.healer;flags|=lookup[id];
+  stars[p.stars]++;picked[p.fit]++;tanks+=p.tank;deals+=p.deal;heals+=p.healer;flags|=lookup[id];
  }
  function pop(old){
   const p=pool[path.pop()];counts[p.c]--;if(p.l>=0)fixed[p.l]--;
-  picked[p.fit]--;tanks-=p.tank;deals-=p.deal;heals-=p.healer;flags=old;
+  stars[p.stars]--;picked[p.fit]--;tanks-=p.tank;deals-=p.deal;heals-=p.healer;flags=old;
  }
  function possible(start,slots){
   const mask=flags|tail[start],v=best.rank;
-  const pref=formationBound(start,slots);
-  if(pref!==v[0])return pref>v[0];
+  const nonOne=path.length-stars[1]+Math.min(slots,nonOneLeft[start]);
+  if(nonOne!==v[0])return nonOne>v[0];
+  const pref=picked[4]?0:formationBound(start,slots);
+  if(pref!==v[1])return pref>v[1];
   const enough=+(deals+slots>=2);
-  if(enough!==v[1])return enough>v[1];
-  const area=+(!!(mask&16));if(area!==v[2])return area>v[2];
+  if(enough!==v[2])return enough>v[2];
+  const area=+(!!(mask&16));if(area!==v[3])return area>v[3];
   const balance=+(tanks<=1&&tanks+slots>=1&&deals<=3&&enough);
-  if(balance!==v[3])return balance>v[3];
+  if(balance!==v[4])return balance>v[4];
   // Duplicate healers cannot be removed from a prefix.
   const single=+(heals<=1);
-  if(single!==v[4])return single>v[4];
+  if(single!==v[5])return single>v[5];
   // If a single healer ties the incumbent, adding a second healer cannot improve this branch.
   const maxH=Math.max(topHeal[path.length],slots&&!(single&&heals)?bestHeal[start]:0);
   const reliable=+(maxH>=7);
-  if(reliable!==v[5])return reliable>v[5];
+  if(reliable!==v[6])return reliable>v[6];
   const ready=picked[1]+picked[2]+Math.min(slots,Math.max(0,limits[2]-start));
-  if(ready!==v[6])return ready>v[6];
+  if(ready!==v[7])return ready>v[7];
   const core=picked[1]+Math.min(slots,Math.max(0,limits[1]-start));
-  if(core!==v[7])return core>v[7];
+  if(core!==v[8])return core>v[8];
   const usable=picked[1]+picked[2]+picked[3]+Math.min(slots,Math.max(0,limits[3]-start));
-  if(usable!==v[8])return usable>v[8];
+  if(usable!==v[9])return usable>v[9];
+  const three=stars[3]+Math.min(slots,threeLeft[start]);
+  if(three!==v[10])return three>v[10];
   counts[5]+=slots;const bound=harmony(counts).value;counts[5]-=slots;
-  if(bound!==v[9])return bound>v[9];
+  if(bound!==v[11])return bound>v[11];
   // Once the best possible trait bonus requires a single trait, other
   // traits cannot supply an extra benefit without losing that bonus.
   const first=counts.findIndex((n,i)=>i<5&&n>0);
   const m=slots===0?flags:bound===100&&first!==-1?flags|same[first][start]:mask;
   const extra=+(!!(m&32))+ +(!!(m&64))+ +(!!(m&128))+ +((m&768)===768)+ +(!!(m&1024));
-  if(extra!==v[10])return extra>v[10];
-  if(maxH!==v[11])return maxH>v[11];
-  return Math.max(topShield[path.length],slots?bestShield[start]:0)>v[12];
+  if(extra!==v[12])return extra>v[12];
+  if(maxH!==v[13])return maxH>v[13];
+  return Math.max(topShield[path.length],slots?bestShield[start]:0)>v[14];
  }
  function visit(start){
   const slots=6-path.length;

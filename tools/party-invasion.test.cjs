@@ -56,6 +56,29 @@ test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우�
  assert.equal(hero('실비아').sp,0);
  assert.equal(hero('코미(수영복)').mit,0);
 });
+test('활발 4명을 억지로 채우기보다 우울 3성 두 명을 편성한다',()=>{
+ const roster=ids('왕르핀 마고 루드 마리 밍스 바나 베니 쥬비 로네(시장) 리스티 가비아 로네 바리에');
+ for(const owned of [roster,[...roster,hero('시온').id]]){
+  const t=recommend(owned,new Set());
+  assert.ok(eligible(t)&&t.ids.includes(hero('왕르핀').id));
+  assert.equal(t.synergy.pattern,'2+2+2');
+  const members=t.ids.map(i=>pool[i]);
+  assert.equal(members.filter(p=>p.trait==='우울'&&p.stars===3).length,2);
+  assert.ok(members.every(p=>p.stars>1));
+ }
+ const strong=recommend([...roster,hero('모모').id],new Set());
+ assert.ok(strong.royalFormation&&strong.ids.includes(hero('모모').id));
+});
+test('1성은 직접 고정했거나 편성에 필요한 경우에 남긴다',()=>{
+ const list=ids('왕르핀 루드 마리 밍스 바나 마고 로네(시장) 리스티');
+ const pinned=hero('밍스').id;
+ const t=recommend(list,new Set([pinned]));
+ assert.ok(eligible(t)&&t.ids.includes(pinned));
+ const healer=hero('큐이').id;
+ const onlyHeal=recommend([...list.filter(i=>!pool[i].healer),healer],new Set());
+ assert.ok(eligible(onlyHeal)&&onlyHeal.ids.includes(healer));
+ assert.equal(onlyHeal.oneStar,1);
+});
 test('왕르핀 고정과 공명, 회복·보호막 점수는 실제 배치에 맞춰 계산한다',()=>{
  const roster=pool.map(p=>p.id),king=hero('왕르핀').id;
  const team=recommend(roster,new Set());

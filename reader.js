@@ -6,6 +6,8 @@ const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),
 const phoneStamps=(g,small=false)=>window.guideStamps?.(g,small)||'';
 function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
   if(externalGuides.has(g.id))return '';
+  // An edited copy stays readable even if the daily gallery cache is unavailable.
+  if(g.edition)return g.edition;
   const url=new URL(g.url);
   if(['gall.dcinside.com','m.dcinside.com'].includes(url.hostname)){
     const no=url.searchParams.get('no')||url.pathname.match(/\/rollthechess\/(\d+)\/?$/)?.[1];
@@ -239,7 +241,7 @@ function startPhone(){
     const desktop=url.startsWith('https://gall.dcinside.com/');
     if(!show&&!attempted){
       attempted=true;
-      fit(desktop||current.id==='food');
+      fit(desktop||current.id==='food'||Boolean(current.edition));
       if(dc&&typeof quickBook!=='undefined'&&(desktop||url.startsWith('https://m.dcinside.com/'))){
         const active=frame;
         quick=quickBook.mount(current,screen,()=>{
@@ -272,9 +274,10 @@ function startPhone(){
     mode.hidden=!url;
     if(url){
       frame=document.createElement('iframe');
-      frame.title=g.title+' 원문';
+      frame.title=g.title+(g.edition?' 순화본':' 원문');
       frame.referrerPolicy='no-referrer';
-      frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+      frame.setAttribute('sandbox',g.edition?'allow-popups allow-popups-to-escape-sandbox':
+        'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
       // Attach only after setting src so delayed fallback creates no blank
       // iframe history entry on mobile.
       if(typeof quickBook==='undefined')screen.append(frame);

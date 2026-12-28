@@ -355,6 +355,10 @@ assert.ok(run('all("battle","advanced")').includes('href="#topic/battle/newbie"'
 assert.ok(run('all("battle","advanced")').includes('href="#all/common"'));
 assert.doesNotMatch(run('results("뉴비")'),/data-guide="(?:frontier|abyss|pay)"/);
 assert.ok(run('beginner()').includes('data-guide="abyss"'));
+for(const html of [run('beginner()'),run('all("money","common")'),run('results("핵과금")')]){
+  assert.ok(html.includes('data-guide="pay" href="./guides/pay.html"'));
+  assert.ok(!html.includes('rollthechess/3737942'));
+}
 assert.equal(run('all("missing","__proto__")'),covers);
 click(null);click('removed');click('macro','auxclick',2);
 assert.deepEqual(list(),[]);

@@ -164,7 +164,7 @@ function recordVisit(e){
 }
 content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
-const guideLink=(g,inPhone=false)=>`data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.url)}`;
+const guideLink=(g,inPhone=false)=>`data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.edition||g.url)}`;
 // Show the publisher, including the account for independently run GitHub Pages.
 const publishers={
   'epidgames.oqupie.com':['에피드 고객센터','globe'],

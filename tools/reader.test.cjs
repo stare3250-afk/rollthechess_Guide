@@ -257,6 +257,18 @@ async function checkQuick(){
   // This VM has already compiled reader.js in the no-bundle test above.
   ctx.quickBook=vm.runInContext(read('quick-book.js')+'\nquickBook',ctx);
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  // Both mobile and desktop open the edited copy without a race against the daily cache.
+  const pay=ctx.byId.get('pay');
+  assert.equal(ctx.phoneFrame(pay,true),'./guides/pay.html');
+  assert.equal(ctx.phoneFrame(pay,false),'./guides/pay.html');
+  assert.ok(click('pay'));await settle();
+  assert.equal(screen.child.src,pay.edition);
+  assert.equal(source.href,pay.url);
+  assert.equal(hits,0);
+  assert.ok(!screen.child.getAttribute('sandbox').includes('allow-scripts'));
+  button('mode');assert.ok(screen.child.hidden);
+  button('mode');assert.equal(screen.child.src,pay.edition);
+  button('close');
   click('board');const panel=screen.child;
   await settle();
   assert.equal(panel.className,'quick-article');

@@ -78,6 +78,7 @@ function validate(data){
     if('no' in g)requireThat(g.section&&Number.isInteger(g.no)&&g.no>=1&&g.no<=14,'번호 확인 '+g.id);
     if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
     if('date' in g)requireThat(validPostDate(g.date),'공략 작성일 확인 '+g.id);
+    if('edition' in g)requireThat(g.edition==='./guides/'+g.id+'.html'&&fs.existsSync(path.join(root,g.edition)),'공략 편집본 확인 '+g.id);
     if('imageX' in g){
       requireThat(Number.isInteger(g.imageX)&&g.imageX>=0&&g.imageX<=100,'이미지 위치 확인 '+g.id);
       const src=path.join(root,'art','guides',g.id+'.webp');
@@ -98,7 +99,7 @@ function validate(data){
         guides.filter(x=>x.inline&&x.parent===g.parent).length===1&&
         data.shortcuts.some(([id])=>id===g.id),'통합 바로가기 확인 '+g.id);
     }
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline'].includes(k),'알 수 없는 항목 '+k);
   }
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);

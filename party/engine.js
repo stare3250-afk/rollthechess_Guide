@@ -1,26 +1,64 @@
 'use strict';
 const traits=['순수','냉정','광기','활발','우울','공명'], lanes=['후열','중열','전열'];
 // Skill level 1, no Asides. Only reliable allied healing or shielding fills the shared slot.
-function supportRating(profile,ticks,isShield=false){
+function shieldRating(profile,ticks){
  if(!profile)return null;
- const speed=ticks<=5?2:ticks<=10?1:0;
  const [pct,seconds,coverage,lane]=profile;
- const parts=isShield?[coverage,pct>=40?3:pct>=30?2:1,seconds>=8?2:seconds>=5?1:0,speed]:
-  [...profile,speed];
+ const parts=[coverage,pct>=40?3:pct>=30?2:1,seconds>=8?2:seconds>=5?1:0,ticks<=5?2:ticks<=10?1:0];
  return {parts,score:parts.reduce((a,b)=>a+b,0),ticks,lane:lane||''};
 }
-// Normalize a first cast + two attacks to 120 ATK. If a base stat isn't
-// available, compare the coefficients alone. Heals use a 2000 HP target.
-function openingRating(p){
+// SP-only model. Start SP applies once. No hit SP, external charging, animation
+// delay or guaranteed refunds. The 30-tick comparison assumes one tick per second.
+function healingRating(profile,heal,opening,proc=null){
+ if(!heal)return null;
+ const [max,start,regen]=opening;
+ const ticks=Math.ceil((max-start)/regen),cycle=Math.ceil(max/regen);
+ const horizon=30,casts=[];
+ let covered=0;
+ for(let t=ticks;t<=horizon;t+=cycle){
+  casts.push(t);
+  covered+=Math.min(heal.duration||0,cycle,horizon-t);
+ }
+ const [atk,hp,coeff]=profile.recovery;
+ // Limit the weight of burst and overheal. Compare at most the initial
+ // six seconds of direct healing. Long effects also bridge later gaps.
+ const amount=Math.min(3,(hp+atk*coeff/2000)/10);
+ const rotation=Math.min(3,24/cycle);
+ const every=proc?.attacks||heal.every;
+ const regular=every?Math.min(1,2/every):0;
+ const rolling=2*covered/horizon*(heal.conditional?0.5:1);
+ const bridge=Math.min(2,rolling+regular+(heal.burst?0.5:0));
+ const mixed=!!(coeff&&(hp||proc));
+ const type=heal.gearExempt?'우이 예외':mixed?'혼합':hp?'최대 HP':'공격력';
+ // Equipment priority is an evaluation assumption, not an in-game modifier.
+ const gear=(heal.gearExempt||(hp&&!coeff))?2:mixed?1:0;
+ const core=Math.min(profile.healCap??10,amount+rotation+bridge+gear);
+ // The invasion rating already scores the first cast, reach and reliability.
+ // The separate healer ranking includes them here, not twice in its core.
+ const raw=0.7*core+profile.reach/7+profile.steady/8+Math.min(1,6/Math.max(1,ticks));
+ // HP procs also change the healer ordering, without turning a secondary
+ // provider into a mandatory healer or adding its full bonus to the team twice.
+ const score=Math.min(10,Math.round((raw+(proc?.bonus||0)/4)*10)/10);
+ // Keep regular Ui's existing invasion value. Her healing-only comparison
+ // still uses the same calculation for SP costs as the other healers.
+ const invasion=heal.gearExempt?10:Math.round(core);
+ return {ticks,cycle,casts,covered,type,amount,rotation,bridge,gear,core:Math.round(core),invasion,score};
+}
+// A regular ally heal earns one point per 3% max HP per attack (max 4).
+// Unknown clocks or hit triggers cannot be converted to attack counts.
+function enhancedHeal(h){
+ if(!h)return null;
+ const total=h.pct*(h.targets||1)*(h.seconds||1);
+ const bonus=h.attacks?Math.min(4,Math.round(total/(3*h.attacks))):h.hits||h.front?1:2;
+ return {...h,bonus};
+}
+function openingRating(p,recovery){
  let value=p.effect;
  if(p.hit){
   const [atk,basic,cast]=p.hit;
   value=(atk===null?1:atk/120)*(basic*2+cast)/100;
- }else if(p.recovery){
-  const [atk,hp,coeff]=p.recovery;
-  value=(hp+atk*coeff/2000)/3;
- }
- return [Math.min(p.healCap??10,Math.round(value))+p.reach+p.steady,p.extra];
+ }else if(recovery)value=recovery.invasion;
+ return [Math.min(10,Math.round(value))+p.reach+p.steady,p.extra];
 }
 // Estimate how many of the five *other* allies benefit at the first cast.
 // Zone sizes are scoring assumptions. Even a wide zone doesn't guarantee
@@ -63,12 +101,15 @@ function tankRating(p,shield,guard){
   const [atk,pct,duration,targets]=p.allyHeal;
   support=Math.max(support,2*targets*fraction(atk*pct*duration/2000,30));
  }
+ // Delayed enemy defense break contributes up to four offensive support
+ // points. The tank's own physical and magic defenses are never scored.
+ if(p.defDown)support=Math.max(support,4*fraction(p.defDown[0],1500)*fraction(p.defDown[1],16));
  const control=(p.control||0)+((p.immune||0)+(p.weaken||0))/2;
  const diversion=6*fraction(effect(p.decoy),100);
  return [Math.round(base+sustain),Math.min(10,Math.round(support+control+diversion))];
 }
 // Local points for a first invasion party, not a combat damage estimate.
-// 3★ and Eldyne start at 60. Exceptional 2★ can compete on skill value.
+// All 3★ start at 60 before growth and conditional attacks. Exceptional 2★ compete on skill value.
 function invasionScore(stars,standout,[primary,utility],ticks){
  const speed=ticks<=5?5:ticks<=10?4:ticks<=15?3:ticks<=20?2:ticks<=30?1:0;
  const skill=primary+utility+speed;
@@ -79,20 +120,28 @@ const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eld
  const {area=0,guard,sp=0,taunt=0,aid,conditional,heal,shield,opening,standout=false}=skills;
  const [max,start,tick]=opening,ticks=Math.ceil((max-start)/tick);
  const protection=guardValue(guard,ticks);
- const [primary,extra]=role==='탱커'?tankRating(profile,shield,guard):openingRating(profile);
+ const hpProc=enhancedHeal(skills.hpProc);
+ const recovery=healingRating(profile,heal,opening,hpProc);
+ const [primary,extra]=role==='탱커'?tankRating(profile,shield,guard):openingRating(profile,recovery);
  const ratings=[primary,Math.min(10,extra+protection.personal)];
- // Score a single upgraded attack in the middle lane. The list and search
- // bound use the best placement. Evaluation credits only the actual lane.
- const [normal,trained]=profile.midEnhance||[0,0];
- const midBonus=trained?Math.round((trained-normal)*profile.hit[0]/12000):0;
+ // Give Eldynes a modest growth allowance, up to 95 before enhanced
+ // attacks. Do not stack that allowance with an existing investment bonus.
+ const base=invasionScore(stars,standout,ratings,ticks);
  const investment=skills.investment||0;
- const score=invasionScore(stars,standout,ratings,ticks)+investment+midBonus;
- const recovery=supportRating(heal,ticks),barrier=supportRating(shield,ticks,true);
+ const growth=eldyne?Math.max(0,Math.min(5,95-base)-investment):0;
+ const atkScale=(profile.hit?.[0]??120)/120;
+ const upgrade=([basic,enhanced,uses]=[0,0,0])=>Math.round((enhanced-basic)*uses*atkScale/100);
+ const enhanceBonus=upgrade(profile.enhance);
+ const laneEffects=skills.laneEffects?.map(e=>({...e,points:e.points+upgrade(e.upgrade)}))||null;
+ const laneBonus=laneEffects?Math.max(...laneEffects.map(e=>e.points+(e.twoDealers||0))):0;
+ // Best possible position is also an upper bound when pruning the search.
+ const score=base+investment+growth+enhanceBonus+laneBonus+(hpProc?.bonus||0);
+ const barrier=shieldRating(shield,ticks);
  const tank=+(role==='탱커'),deal=+(role==='딜러');
  return {id,name,short:name==='시온 더 다크불릿'?'시온':name,trait,c:traits.indexOf(trait),lane,l:lanes.indexOf(lane),
-  role,aliases,file,score,ratings,standout,ticks,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,protection,sp,taunt,aid,conditional,
+  damageCap:skills.damageCap||0,role,aliases,file,score,ratings,standout,ticks,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,protection,sp,taunt,aid,conditional,
   tank,deal,healer:+!!recovery,sustain:+!!(recovery||barrier),recovery,barrier,
-  investment,midBonus,phys:+(deal&&attack==='물리')};
+  investment,growth,enhanceBonus,hpProc,laneEffects,laneBonus,phys:+(deal&&attack==='물리')};
 });
 const royalId=pool.find(p=>p.name==='에르핀(왕도)').id;
 const lively=traits.indexOf('활발'),pure=traits.indexOf('순수'),resonance=traits.indexOf('공명');
@@ -112,7 +161,11 @@ function missingRoles(ids){
 function minRoleSlots(flags){
  return +(!(flags&2)) + +((flags&5)!==5);
 }
-function roleFlags(p){return p.tank|p.deal<<1|p.sustain<<2|p.area<<3}
+function roleFlags(p){
+ // An available row can be assumed for the search bound only.
+ const canArea=p.area||p.laneEffects?.some(e=>e.area);
+ return p.tank|p.deal<<1|p.sustain<<2|(+!!canArea)<<3;
+}
 function patternOf(counts){
  const shape=counts.filter(Boolean).sort((a,b)=>b-a).join('+');
  return ['4+2','2+2+2','6'].includes(shape)?shape:'';
@@ -165,26 +218,15 @@ function harmony(a,royal=false){
  best.pattern=patternOf(best.counts);
  memo.set(k,best);return best;
 }
-// Keep flexible characters on an open row. They count towards the six, not a separate fourth row.
+// Partial rosters can exceed six. For missing-role hints it is enough to
+// check whether any flexible ally could activate a lane shield.
 function place(ids){
- const cols=[0,0,0],positions=ids.map(id=>pool[id].l);
+ const positions=ids.map(id=>pool[id].l),cols=[0,0,0];
  for(const l of positions)if(l>=0)cols[l]++;
- // If the only source is a lane shield, put a flexible ally in reach.
  let needed=-1;
  if(positions.includes(-1)&&!ids.some(id=>pool[id].healer||shieldValue(pool[id],cols))){
-  // Prefer the stronger lane shield independently of selection or pin order.
-  const source=ids.map(id=>pool[id]).filter(p=>p.barrier?.lane)
-   .sort((a,b)=>b.barrier.score-a.barrier.score||a.id-b.id)[0];
-  if(source)needed=lanes.indexOf(source.barrier.lane);
- }
- // Keep the middle free for a trained attack unless this is the only
- // flexible ally and a different lane needs them for a required shield.
- if(positions.includes(-1)&&cols[1]<3){
-  const k=ids.findIndex(id=>pool[id].midBonus&&pool[id].l<0);
-  if(k>=0&&(needed<0||needed===1||positions.indexOf(-1)!==positions.lastIndexOf(-1))){
-   positions[k]=1;cols[1]++;
-   if(needed===1)needed=-1;
-  }
+  const source=ids.map(id=>pool[id]).find(p=>p.barrier?.lane);
+  if(source)needed=source.l;
  }
  for(let k=0;k<ids.length;k++)if(positions[k]<0){
   const l=needed>=0?needed:cols.indexOf(Math.min(...cols));
@@ -208,20 +250,59 @@ function eligible(t){
 function compositionBonus(twoDealers,area,balanced,reliable,synergy,royal){
  return 8*twoDealers+5*area+6*balanced+3*reliable+(synergy-60)/5+8*royal;
 }
+// Two tanks can fill a weak slot. Keep the incentive for a second dealer.
+function balanced(tanks,deals){
+ return tanks>=1&&tanks<=2&&deals<=3&&tanks+deals>=3;
+}
 function ranking(t){
- const bonus=compositionBonus(t.deal>=2,t.area>0,t.tank===1&&t.deal>=2&&t.deal<=3,
+ const bonus=compositionBonus(t.deal>=2,t.area>0,balanced(t.tank,t.deal),
   t.sustainScore>=7,t.synergy.value,t.royalFormation);
  const support=+(t.sp>0)+ +(t.phys>0&&t.phys<t.deal)+ +(t.taunt>0);
- return [6-t.oneStar,t.individual+bonus+t.teamGuard,t.threeStar,t.synergy.value,support,t.sustainScore];
+ return [6-t.oneStar,t.individual+bonus+t.teamGuard,+(t.tank===2),t.threeStar,t.synergy.value,support,t.sustainScore];
 }
 function difference(a,b){return a.rank.findIndex((v,i)=>v!==b.rank[i])}
 function compare(a,b){
  const i=difference(a,b);
  return i<0?0:b.rank[i]-a.rank[i];
 }
+function scoreAt(p,position,deals){
+ const e=p.laneEffects?.[position];
+ if(!e)return p.score;
+ return p.score-p.laneBonus+e.points+(deals>=2?(e.twoDealers||0):0);
+}
 function evaluate(ids){
- const {cols,positions}=place(ids);
- const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,sustainScore:0,sustain:0,individual:0,tank:0,deal:0,healer:0,shield:0,phys:0,area:0,teamGuard:0,sp:0,taunt:0};
+ // At most two flexible apostles today. Compare the actual legal layouts
+ // so a lane shield, trained attack and SP support cannot be counted twice.
+ const positions=ids.map(id=>pool[id].l),cols=[0,0,0],flex=[];
+ for(let k=0;k<ids.length;k++){
+  const l=positions[k];
+  if(l<0)flex.push(k);else cols[l]++;
+ }
+ const deals=ids.reduce((n,id)=>n+pool[id].deal,0);
+ if(!flex.length)return evaluateAt(ids,cols,positions,deals);
+ // Resolve equally good layouts consistently even when pins are reordered.
+ flex.sort((a,b)=>ids[a]-ids[b]);
+ // If a flexible ally is the only way to meet sustain, retain the
+ // strongest feasible row shield before scoring interchangeable layouts.
+ const needsShield=!ids.some(id=>pool[id].healer||shieldValue(pool[id],cols));
+ let best=null;
+ function assign(j){
+  if(j===flex.length){
+   const t=evaluateAt(ids,cols.slice(),positions.slice(),deals);
+   if(!best||(needsShield&&t.shieldScore!==best.shieldScore
+      ?t.shieldScore>best.shieldScore:compare(t,best)<0))best=t;
+   return;
+  }
+  const k=flex[j];
+  for(let l=0;l<3;l++)if(cols[l]<3){
+   positions[k]=l;cols[l]++;assign(j+1);cols[l]--;
+  }
+ }
+ assign(0);
+ return best;
+}
+function evaluateAt(ids,cols,positions,deals){
+ const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,sustainScore:0,sustain:0,individual:0,tank:0,deal:deals,healer:0,shield:0,phys:0,area:0,teamGuard:0,sp:0,taunt:0};
  const counts=[0,0,0,0,0,0];
  for(let k=0;k<ids.length;k++){
   const p=pool[ids[k]];counts[p.c]++;
@@ -231,9 +312,12 @@ function evaluate(ids){
   // A dual healer/shielder occupies a single slot, even if both effects fire.
   t.sustain+=+(p.healer||shield>0);
   t.oneStar+=+(p.stars===1);t.threeStar+=+(p.stars===3);
-  t.individual+=p.score-(positions[k]===1?0:p.midBonus);
-  t.tank+=p.tank;t.deal+=p.deal;t.healer+=p.healer;t.shield+=+(shield>0);
-  t.phys+=p.phys;t.area+=p.area;t.teamGuard=Math.max(t.teamGuard,p.protection.team);t.sp+=p.sp;t.taunt+=p.taunt;
+  const effect=p.laneEffects?.[positions[k]];
+  t.individual+=scoreAt(p,positions[k],deals);
+  t.tank+=p.tank;t.healer+=p.healer;t.shield+=+(shield>0);
+  t.phys+=p.phys;t.area+=(p.area||effect?.area||0);
+  t.teamGuard=Math.max(t.teamGuard,p.protection.team);
+  t.sp+=(p.sp||effect?.sp||0);t.taunt+=p.taunt;
  }
  t.sustainScore=Math.max(t.healScore,t.shieldScore);
  const royal=ids.includes(royalId);
@@ -315,7 +399,7 @@ function recommend(selected,locked){
   const minOnes=oneStar+Math.max(forcedOnes,slots-nonOneLeft[start]);
   if(minOnes!==best.oneStar)return minOnes<best.oneStar;
   const enough=deals+slots>=2;
-  const bonus=compositionBonus(enough,!!((flags|tail[start])&8),tanks<=1&&deals<=3&&enough,
+  const bonus=compositionBonus(enough,!!((flags|tail[start])&8),tanks<=2&&deals<=3&&tanks+deals+slots>=3,
    true,100,formationBound(start,slots));
   // Keep equal scores for the remaining tiebreakers.
   const guard=Math.max(pickedGuard[path.length],slots?bestGuard[start]:0);

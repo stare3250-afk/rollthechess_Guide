@@ -3,11 +3,14 @@ const $=s=>document.querySelector(s);
 const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
 const tint=i=>'data-trait="'+traits[i]+'"';
 const portrait=p=>'<img width="64" height="64" src="portraits/'+p.file+'.webp" alt="" decoding="async">';
-function duty(p,cols){
+function duty(p,cols,position){
+ const label=p.laneEffects?.[position]?.label;
+ if(label&&!p.deal)return label;
  if(p.barrier&&(!cols||shieldValue(p,cols))){
   if(p.tank)return '탱·보호막';
   if(p.healer)return sustainLabel;
  }
+ if(p.damageCap)return '피감 보조';
  if(p.tank||p.deal)return p.role;
  if(p.healer)return '힐러';
  if(p.barrier)return '보호막';
@@ -66,11 +69,15 @@ function gradeMark(p){
 function rowButton(p,view){
  const r=view&&p[view.key];
  const rank=r?(r.tie?'공동 ':'')+r.rank+'위 · '+r.score+'점':'';
+ const cadence=r&&view.key==='recovery'?('첫 '+r.ticks+' · 이후 '+r.cycle+'틱'):'';
  const meta=[p.trait,p.lane==='전체열'?'자유':p.lane,duty(p)].join(' ');
- const description=[p.name,meta,p.grade,rank].filter(Boolean).join(' · ');
+ const proc=view?.key==='recovery'&&p.hpProc?'강평 HP +'+p.hpProc.bonus:'';
+ const description=[p.name,meta,p.grade,rank,cadence,cadence&&r.type,proc,proc&&p.hpProc.note].filter(Boolean).join(' · ');
  return '<button data-pick="'+p.id+'" aria-pressed="'+selected.has(p.id)+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'>'+
   '<span class="orb">'+portrait(p)+gradeMark(p)+'</span><span class="name">'+p.short+'</span>'+
-  (rank?'<span class="rank">'+rank+'</span>':'')+'<i class="mark">'+icon('check')+'</i></button>';
+  (rank?'<span class="rank">'+rank+'</span>':'')+
+  (cadence?'<span class="cadence">'+cadence+'</span><span class="scales">'+r.type+'</span>':'')+
+  (proc?'<span class="hp-proc">'+proc+'</span>':'')+'<i class="mark">'+icon('check')+'</i></button>';
 }
 function listMarkup(items,mode){
  const view=roleViews[mode],renderRow=p=>rowButton(p,view);
@@ -106,6 +113,7 @@ function showList(reset=true){
   return !query||(parsed.length>1&&parsed.includes(p.id))||[p.name,...p.aliases].some(k=>norm(k).includes(query));
  });
  const list=$('#list'),y=list.scrollTop;
+ $('#heal-help').hidden=mode!=='heal';
  $('#wipe').hidden=!$('#q').value;
  $('#matches').textContent=items.length+'명';
  for(const b of $('#filters').children)b.setAttribute('aria-pressed',+b.dataset.filter===filter);
@@ -235,12 +243,30 @@ function pin(id){
  }
  update();
 }
+// Keep the board compact. Show the chosen effect and let the player compare
+// all three positions, including the reason a higher personal score can lose.
+function laneBreakdown({p,l},team){
+ const scores=lanes.map((_,i)=>scoreAt(p,i,team.deal));
+ const otherArea=team.area-(p.laneEffects[l].area||0);
+ const rows=p.laneEffects.map((e,i)=>{
+  const selected=i===l;
+  let note=e.note;
+  if(e.twoDealers)note+=team.deal>=2?' · 딜러 2명 이상으로 2점 추가':' · 딜러 1명';
+  if(e.area&&!otherArea)note+=' · 유일한 광역 공격으로 파티에 5점 추가';
+  if(!selected&&team.cols[i]===3)note+=' · 현재 만석';
+  return '<div class="lane-option'+(selected?' active':'')+'"><strong>'+lanes[i]+' '+scores[i]+'점</strong><span>'+note+'</span></div>';
+ }).join('');
+ const active=p.laneEffects[l];
+ const reason=active.area&&!otherArea?'파티에 부족한 광역 공격을 채워.':team.sustain===1&&team.cols[l]===2&&team.ids.some(id=>pool[id].barrier?.lane===lanes[l]&&!pool[id].healer)?'같은 열에 있어야 아군 보호막이 발동해.':'';
+ return '<details class="lane-choice"><summary><strong>'+p.short+'</strong> · '+lanes[l]+' '+scores[l]+'점 <span>'+active.label+'</span></summary>'+
+  '<div class="lane-options">'+rows+(reason?'<p>'+reason+'</p>':'')+'</div></details>';
+}
 function laneView(team){
  let index=0;
  const info=team.ids.map((i,k)=>{
   const p=pool[i],c=p.c===5?team.synergy.assign[index++]:p.c;
   const face=portrait(p);
-  return {p,c,l:team.positions[k],content:'<div class="slot '+(i===royalId?'crown':'')+'" '+tint(c)+'><span class="face">'+face+'</span><div>'+(i===royalId?'<span class="zero">0순위</span>':'')+'<b>'+(i!==royalId&&locked.has(i)?'<span title="고정">★ </span>':'')+p.short+'</b><span class="sub"><em>'+traits[c]+'</em> '+duty(p,team.cols)+'</span></div></div>'};
+  return {p,c,l:team.positions[k],content:'<div class="slot '+(i===royalId?'crown':'')+'" '+tint(c)+'><span class="face">'+face+'</span><div>'+(i===royalId?'<span class="zero">0순위</span>':'')+'<b>'+(i!==royalId&&locked.has(i)?'<span title="고정">★ </span>':'')+p.short+'</b><span class="sub"><em>'+traits[c]+'</em> '+duty(p,team.cols,team.positions[k])+'</span></div></div>'};
  });
  const body=lanes.map((l,i)=>{
   const col=info.filter(x=>x.l===i);
@@ -251,7 +277,7 @@ function laneView(team){
  const bonus=n=>team.synergy.pattern==='4+2'?' (+'+points[n]+'%)':'';
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
- (info.some(x=>x.p.l<0)?'<p class="note">전체열 · '+info.filter(x=>x.p.l<0).map(x=>x.p.short+' → '+lanes[x.l]).join(' / ')+'</p>':'')+
+ info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
 }
 const fmt=names=>names.join('·');
@@ -284,6 +310,9 @@ function partial({need,missing,release,blocked}){
  const board=need&&picked.length<6?'<div class="board">'+rows.map((col,j)=>'<section class="lane"><h3>'+lanes[j]+'</h3>'+(col.slice(0,3).map(slot).join('')||'<div class="blank">빈 열</div>')+'</section>').join('')+'</div>':'';
  const traitsInRoster=traits.map((name,i)=>{const n=picked.filter(id=>pool[id].c===i).length;return n?name+' '+n+'명':''}).filter(Boolean);
  const hints=[];
+ if(missing.includes('딜러')&&picked.some(id=>pool[id].damageCap)){
+  hints.push('우이(기억)는 초반에 큰 피해를 막아 주는 서포터야. 딜러를 한 명 골라 줘.');
+ }
  if(missing.includes(sustainLabel)){
   const restricted=picked.find(i=>pool[i].barrier?.lane);
   hints.push(restricted!==undefined?label(restricted)+'의 보호막을 받으려면 '+pool[restricted].barrier.lane+'에 아군 1명 추가':'사도 목록에서 힐러 또는 보호막 선택');

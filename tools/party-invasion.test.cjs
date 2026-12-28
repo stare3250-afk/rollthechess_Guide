@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
-const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks}=
- vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks})');
+const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks,scoreAt,evaluateAt,healingRating}=
+ vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks,scoreAt,evaluateAt,healingRating})');
 function ids(s){
  const r=parseNames(s);
  assert.equal(r.unknown.length,0,s);
@@ -23,7 +23,14 @@ test('사도 정보와 침략 점수, 회복·보호막 점수의 범위',()=>{
   assert.ok(fs.existsSync(path.join(__dirname,'..','party','portraits',p.file+'.webp')),p.name);
   assert.ok([1,2,3].includes(p.stars)&&typeof p.eldyne==='boolean',p.name);
   assert.equal(!!p.healer,!!p.recovery);
-  for(const score of [p.barrier,p.recovery].filter(Boolean)){
+  if(p.recovery){
+   const h=p.recovery;
+   assert.ok(h.score>0&&h.score<=10&&Number.isInteger(h.core)&&h.core>=0&&h.core<=10);
+   assert.equal(h.ticks,p.ticks);
+   assert.ok(h.casts.every((cast,i)=>cast===p.ticks+i*h.cycle&&cast<=30));
+   assert.ok(h.covered>=0&&h.covered<=30&&h.cycle>=h.ticks);
+  }
+  for(const score of [p.barrier].filter(Boolean)){
    assert.ok(score.score>=1&&score.score<=10,p.name);
    assert.equal(score.score,score.parts.reduce((a,b)=>a+b,0));
    assert.ok(Number.isFinite(score.ticks));
@@ -149,15 +156,54 @@ test('같은 자리를 놓고 경쟁하면 입력 순서보다 사도 점수가 
  assert.equal(last(pure,'뮤트 가비아'),hero('가비아').id);
  assert.equal(last(pure,'가비아 아일라'),hero('아일라').id);
 });
-test('일반 우이와 우이(기억)은 서로 다른 자리를 채운다',()=>{
- assert.equal(hero('우이').healer,1);
- const p=hero('우이(기억)');
- assert.equal(p.role,'딜러');
- assert.equal(p.healer+p.area,0);
- const t=recommend(ids('우이(기억) 아라그니아 레테 코미(수영복) 이드 그윈'),new Set());
- assert.equal(t.deal,1);
- assert.equal(t.healer,2);
- assert.equal(t.area,0);
+test('첫 웨이브의 기억 우이는 피해 상한만 평가하고 일반 우이와 분리한다',()=>{
+ const ui=hero('우이'),p=hero('기억우이');
+ assert.equal(ui.healer,1);
+ assert.equal(ui.sp,1);
+ assert.equal(p.role,'서포터');
+ assert.equal(p.damageCap,15);
+ assert.equal(p.score,78);
+ assert.equal(p.deal+p.sustain+p.area+p.sp+p.protection.team+p.protection.personal,0);
+ const noDealer=ids('우이(기억) 아라그니아 레테 코미(수영복) 이드 그윈');
+ assert.deepEqual([...missingRoles(noDealer)],['딜러']);
+ assert.equal(recommend(noDealer,new Set()),null);
+ assert.equal(recommend(noDealer,new Set(noDealer)),null);
+ const ready=ids('우이(기억) 아라그니아 잉클 코미(수영복) 이드 그윈');
+ assert.equal(recommend(ready,new Set()).deal,1);
+});
+test('딜러가 충분하면 약한 지원보다 2탱을 쓰고 강한 딜러나 직접 고정은 유지한다',()=>{
+ const base=ids('이드 니콜 아라그니아 잉클 수코미');
+ const second=hero('벨벳').id,ui=hero('우이(기억)').id;
+ for(const extra of [ui,hero('아멜리아').id]){
+  const roster=[...base,extra,second];
+  const a=evaluate([...base,second]),b=evaluate([...base,extra]);
+  assert.ok(eligible(a)&&eligible(b));
+  assert.equal(a.rank[1]-a.individual,b.rank[1]-b.individual);
+  assert.ok(compare(a,b)<0);
+  for(const ordered of [roster,roster.slice().reverse()]){
+   assert.equal(recommend(ordered,new Set(base)).tank,2);
+   assert.equal(recommend(ordered,new Set([...base,extra])).tank,1);
+  }
+ }
+ assert.equal(recommend([...base,second,hero('아야').id],new Set(base)).tank,1);
+ const weak=ids('이드 잉클 아라그니아 수코미 아멜리아');
+ assert.equal(recommend([...weak,second,ui],new Set(weak)).tank,2);
+});
+test('엘다인 가점 상한, 육성 중복 방지, 강화 공격과 운용 제약을 반영한다',()=>{
+ for(const p of pool){
+  const base=p.score-p.investment-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
+  const expect=p.eldyne?Math.max(0,Math.min(5,95-base)-p.investment):0;
+  assert.equal(p.growth,expect,p.name);
+ }
+ assert.equal(hero('실비아').growth,0);
+ assert.equal(hero('요미').growth,1);
+ assert.equal(hero('크레페').score,88);
+ assert.equal(hero('크레페').enhanceBonus,6);
+ assert.ok(hero('크레페').aid&&!hero('크레페').sustain);
+ assert.equal(hero('비비').score,94);
+ assert.equal(hero('왕디').score,98);
+ assert.equal(hero('광림').score,81);
+ assert.equal(hero('수코미').score,78);
 });
 test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우지 않는다',()=>{
  for(const name of ['맛레페','비비','이드','슈로','아네트','포셔','셰이디(역전)','오로라','우로스','우이(기억)']){
@@ -271,21 +317,61 @@ test('35명 명단에서 광기 영티·폴랑을 포함한 2+2+2가 냉정 조�
  }
  assert.ok(hero('멜루나').score<75&&!hero('멜루나').sustain);
 });
-test('영티의 중열 강화타는 실제로 중열에 배치할 때만 반영한다',()=>{
+test('영티는 중열 강화, 전열 평타와 생존, 후열 고학년 제외를 구분한다',()=>{
  const tig=hero('영티');
- for(const [roster,middle] of [
-  ['왕르핀 스패럿 아사나 요미 영티 폴랑',true],
-  ['왕르핀 스패럿 키샤 요미 마에 영티',false],
-  ['왕르핀 비비 영티 셰이디 슈로 바나',false],
-  ['왕르핀 비비 영티 셰이디 죠안 스노키',true]
+ assert.deepEqual([0,1,2].map(l=>scoreAt(tig,l,2)),[93,98,96]);
+ for(const [roster,lane,loss] of [
+  ['왕르핀 스패럿 아사나 요미 영티 폴랑',1,0],
+  ['왕르핀 스패럿 키샤 요미 마에 영티',2,2],
+  ['왕르핀 비비 영티 셰이디 슈로 바나',0,5],
+  ['왕르핀 비비 영티 셰이디 죠안 스노키',1,0]
  ]){
   const team=ids(roster);
   for(const order of [team,team.slice().reverse()]){
    const t=evaluate(order);
    assert.ok(eligible(t));
-   assert.equal(t.positions[t.ids.indexOf(tig.id)]===1,middle);
-   assert.equal(t.individual,team.reduce((s,id)=>s+pool[id].score,0)-(middle?0:5));
+   assert.equal(t.positions[t.ids.indexOf(tig.id)],lane);
+   assert.equal(t.individual,team.reduce((s,id)=>s+pool[id].score,0)-loss);
+   assert.equal(t.tank,t.ids.filter(id=>pool[id].tank).length);
+   assert.equal(t.sustain,t.ids.filter(id=>pool[id].healer||shieldValue(pool[id],t.cols)>0).length);
   }
+ }
+});
+test('죠안은 딜러 수와 광역 유무에 따라 배치하고 선택한 열의 효과만 준다',()=>{
+ const jo=hero('죠안');
+ assert.deepEqual([0,1,2].map(l=>scoreAt(jo,l,2)),[99,98,97]);
+ assert.equal(scoreAt(jo,0,1),97);
+ for(const [roster,lane,sp,loss] of [
+  ['죠안 코미 시온 키디언 힐데 포셔',2,0,2],
+  ['죠안 코미 요미 오로라 힐데 포셔',1,1,1],
+  ['죠안 코미 시온 요미 힐데 포셔',0,0,0],
+  ['왕르핀 영티 죠안 스패럿 아사나 폴랑',0,0,0]
+ ]){
+  const team=ids(roster);
+  for(const order of [team,team.slice().reverse()]){
+   const t=recommend(order,new Set(order));
+   assert.ok(t&&eligible(t));
+   assert.equal(t.positions[t.ids.indexOf(jo.id)],lane);
+   assert.equal(t.individual,team.reduce((s,id)=>s+pool[id].score,0)-loss);
+   assert.equal(t.sp,sp);
+   assert.equal(t.area,team.reduce((s,id)=>s+pool[id].area,0)+ +(lane===2));
+  }
+ }
+});
+test('두 자유 배치 사도는 열당 3명과 보호막을 지키며 전체 배치 중 최적을 고른다',()=>{
+ const flexible=ids('영티 죠안');
+ for(const four of ['왕르핀 스패럿 아사나 폴랑','왕르핀 비비 셰이디 스노키','슈로 바나 셰이디 스노키','오로라 네티 폴랑 롤렛']){
+  const members=[...ids(four),...flexible];
+  const picked=recommend(members,new Set());
+  const options=[];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+   const positions=[...members.slice(0,4).map(id=>pool[id].l),i,j];
+   const cols=[0,1,2].map(l=>positions.filter(x=>x===l).length);
+   const t=evaluateAt(members,cols,positions,members.filter(id=>pool[id].deal).length);
+   if(eligible(t))options.push(t);
+  }
+  assert.ok(options.length&&picked&&eligible(picked),four);
+  assert.equal(compare(picked,options.sort(compare)[0]),0,four);
  }
 });
 test('실비아는 육성 활용도만 가산하고 어사이드 SP와 자동 고정은 제외한다',()=>{
@@ -346,4 +432,60 @@ test('최적화된 탐색은 같은 명단의 모든 6인 조합을 확인한 �
   const actual=recommend(roster,locks);
   assert.deepEqual(actual?.rank,best?.rank,'roster '+k);
  }
+});
+
+test('힐 첫 시전과 재충전은 구분하고 시작 SP는 한 번만 적용한다',()=>{
+ const heal=n=>hero(n).recovery;
+ assert.equal(pool.filter(p=>p.healer).length,17);
+ assert.deepEqual([...heal('키샤').casts],[2,13,24]);
+ assert.deepEqual([...heal('아라그니아').casts],[2,11,20,29]);
+ assert.deepEqual([...heal('우이').casts],[7,19]);
+ assert.deepEqual([...heal('수코미').casts],[6,20]);
+ assert.deepEqual([...heal('마고').casts],[19]);
+ assert.equal(heal('나이아').casts.length,5);
+ assert.equal(heal('스패럿').covered,19);
+ assert.equal(heal('우이').covered,16);
+ const [profile,,,skills]=rows[hero('디아나').id].slice(7);
+ const f=(max,start,rate)=>healingRating(profile,skills.heal,[max,start,rate]);
+ const a=f(300,0,30),b=f(300,240,30),c=f(600,540,30);
+ assert.equal(a.cycle,b.cycle);
+ assert.equal(b.ticks,c.ticks);
+ assert.ok(b.core>c.core&&b.score>c.score);
+ assert.ok(b.score>a.score);
+});
+test('장비를 몰아줄 때 최대 HP·혼합·공격력 회복을 구분하고 일반 우이는 예외로 둔다',()=>{
+ for(const [gear,names] of [
+  [2,['스패럿','아라그니아','키샤','다야(퓨어샤인)','아멜리아(R41)','우이']],
+  [1,['슈팡','힐데','디아나']],
+  [0,['피코라','수코미','나이아','마고','오팔','큐이','카렌','폴랑']]
+ ])for(const name of names)assert.equal(hero(name).recovery.gear,gear,name);
+ const p=hero('우이'),r=rows[p.id];
+ assert.equal(p.sp,1);
+ assert.equal(p.score,97);
+ assert.ok(p.recovery.score>healingRating(r[7],{...r[10].heal,gearExempt:false},r[10].opening).score);
+ assert.equal(hero('기억우이').recovery,null);
+ const health={reach:6,steady:7,recovery:[100,30,0]};
+ const a=healingRating(health,{},[300,0,30]);
+ const b=healingRating({...health,recovery:[100,0,12000]}, {}, [300,0,30]);
+ assert.equal(a.amount,b.amount);
+ assert.ok(a.score>b.score&&a.core>b.core);
+});
+
+test('아군 최대 HP 비례 강화 공격 9종은 SP와 별개이며 자기 회복과 어사이드는 제외한다',()=>{
+ const examples={'아일라':2,'시저':1,'아라그니아':3,'다야(퓨어샤인)':4,'아네트':2,'슈로':1,'슈팡':4,'아멜리아(R41)':4,'힐데':2};
+ assert.equal(pool.filter(p=>p.hpProc).length,9);
+ for(const [name,bonus] of Object.entries(examples)){
+  const p=hero(name),r=rows[p.id];
+  assert.equal(p.hpProc.bonus,bonus,name);
+  if(p.recovery){
+   const without=healingRating(r[7],r[10].heal,r[10].opening);
+   assert.ok(p.recovery.score>without.score,name);
+   assert.equal(p.recovery.cycle,without.cycle);
+  }else assert.ok(p.aid&&!p.healer);
+ }
+ for(const name of ['코미(수영복)','피코라','오로라','비비','이드','크레페','폴랑','디아나']){
+  assert.equal(hero(name).hpProc,null,name);
+ }
+ assert.equal(hero('슈로').sustain,0);
+ assert.equal(hero('아일라').sustain,1);
 });

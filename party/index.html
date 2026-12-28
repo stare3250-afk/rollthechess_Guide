@@ -4,10 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#e6f2fb">
+<script>
+// Use the guide's saved preference before the first paint, including direct links.
+(()=>{
+ const key='rollthechess.theme.1',system=matchMedia('(prefers-color-scheme: dark)');
+ const root=document.documentElement,bar=document.querySelector('meta[name="theme-color"]');
+ const light=bar.content;
+ let choice;
+ function apply(){
+  const dark=choice==='dark'||(choice!=='light'&&system.matches);
+  root.dataset.theme=dark?'dark':'light';
+  bar.content=dark?'#182237':light;
+  const button=document.getElementById('theme-toggle');
+  if(button){
+   button.title=dark?'라이트 모드로 전환':'다크 모드로 전환';
+   button.setAttribute('aria-label',button.title);
+  }
+ }
+ function restore(){
+  try{choice=localStorage.getItem(key)}catch{}
+  apply();
+ }
+ restore();
+ system.addEventListener?.('change',apply);
+ window.addEventListener('storage',e=>{if(e.key===key||e.key===null)restore()});
+ window.addEventListener('pageshow',e=>{if(e.persisted)restore()});
+ document.addEventListener('DOMContentLoaded',()=>{
+  apply();
+  document.getElementById('theme-toggle').onclick=()=>{
+   choice=root.dataset.theme==='dark'?'light':'dark';
+   try{localStorage.setItem(key,choice)}catch{ /* Keep this tab's choice. */ }
+   apply();
+  };
+ });
+})();
+</script>
 <title>첫 침략 파티 짜기 · 트릭컬 갤러리 공략 모음</title>
 <meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
-<link rel="stylesheet" href="style.css?v=17">
-<script defer src="apostles.js?v=16"></script><script defer src="engine.js?v=16"></script><script defer src="ui.js?v=17"></script>
+<link rel="stylesheet" href="style.css?v=18">
+<script defer src="apostles.js?v=16"></script><script defer src="engine.js?v=16"></script><script defer src="ui.js?v=18"></script>
 </head>
 <body>
 <!-- 사도 명단·초상화 출처 https://github.com/mediate1082/trickcal-guide · 게임 이미지 © 에피드게임즈 -->
@@ -25,6 +60,10 @@
 <header class="mast">
  <img src="art/guide.webp" width="138" height="76" alt="">
  <div><a class="guide-home" href="../#home">← 공략집 홈</a><h1>첫 침략 파티 짜기</h1></div>
+ <button id="theme-toggle" type="button" aria-label="다크 모드로 전환">
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.7 4.7l1.9 1.9m10.8 10.8 1.9 1.9M4.7 19.3l1.9-1.9M17.4 6.6l1.9-1.9"/></svg>
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.8a9.4 9.4 0 1 0 11 11 8.1 8.1 0 0 1-11-11Z"/><path d="M17 3.7V9m-2.7-2.7h5.4"/></svg>
+ </button>
 </header>
 <main>
 <section class="paper pick" id="picker">

@@ -1,8 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
-const colors=[['#e3f6e5','#18674b'],['#e2edff','#2858a2'],['#ffe3e2','#ab3843'],['#fff0c9','#885609'],['#eee3ff','#70469f'],['#d9f2f3','#116471']];
-const tint=i=>'style="--tint:'+colors[i][0]+';--tone:'+colors[i][1]+'"';
+const tint=i=>'data-trait="'+traits[i]+'"';
 const portrait=p=>'<img width="64" height="64" src="portraits/'+p.file+'.webp" alt="" decoding="async">';
 function duty(p){
  if(p.tank||p.deal)return p.role;

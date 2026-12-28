@@ -160,7 +160,7 @@ assert.ok(run('all("","pve")').includes('data-cover="pve" href="#all"'));
 assert.ok(run('results("보스 PvE")').includes('data-guide="pve" href="#all/pve"'));
 assert.deepEqual(linked(run('results("보스 PvE")')),['pve']);
 assert.deepEqual(linked(run('results("크브 저항컷 미달")')),['pve-4006020']);
-assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4041280','pve-4046410','pve-4043407']);
+assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4046410','pve-4043407','pve-4041280']);
 assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'));
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
@@ -185,8 +185,8 @@ for(const [query,first] of [['랭크작','rank-gear'],['스펠','spell-preset'],
 {
   const html=run('all("growth")');
   assert.match(html,/<details class="guide-notes" open>[\s\S]*?보충 공략 <b>2편/);
-  assert.deepEqual(boardIds(linked(html)),['board','board-route','board-crit']);
-  assert.deepEqual(boardIds(cardIds(html)),['board','board-route','board-crit']);
+  assert.deepEqual(boardIds(linked(html)),['board','board-crit','board-route']);
+  assert.deepEqual(boardIds(cardIds(html)),['board','board-crit','board-route']);
 }
 const singleNote=run('all("","newbie")');
 assert.match(singleNote,/class="guide-notes single"/);
@@ -208,17 +208,23 @@ assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니
 assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);
 assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common']);
 assert.match(covers,/콘텐츠별 공략<span class="cover-count">7개/);
+// Independently check the catalog dates and numeric post IDs, including shared posts.
+const byPublication=ids=>{
+  const posts=Array.from(ids,id=>run(`catalog.pveInfo["${id}"]||byId.get("${id}")`));
+  const number=g=>Number(g.url.match(/(?:no=|rollthechess\/)(\d+)/)?.[1]||0);
+  return posts.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(a.date?number(b)-number(a):0)).map(g=>g.id);
+};
 const activities=run('all("","contents")');
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['garden','upgrade','adventure','adventure-materials','farm','headquarters','lab-gold']);
+assert.deepEqual(linked(activities),['adventure-materials','adventure','lab-gold','headquarters','garden','upgrade','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
 for(const m of run('contentMenus')){
   const view=run('all("","contents",'+JSON.stringify(m.id)+')');
-  assert.deepEqual(linked(view),Array.from(m.ids));
-  assert.deepEqual(cardIds(view),Array.from(m.ids));
+  assert.deepEqual(linked(view),byPublication(m.ids));
+  assert.deepEqual(cardIds(view),byPublication(m.ids));
   assert.ok(view.includes('href="#all/contents/'+m.id+'" aria-current="page"'));
 }
 for(const view of ['beginner()','mobileStudy()']){
@@ -243,12 +249,20 @@ for(const id of ['newbie','advanced','common']){
   if(id!=='common')assert.ok(html.includes('art/scenes/'+id+'.webp'));
 }
 const r41=pvePage('frontier','r41');
-const r41Ids=['pve-4044848','pve-4041280','pve-4046410','pve-4043407','pve-4041053','pve-4042310','pve-4048814'];
+const r41Ids=['pve-4048814','pve-4046410','pve-4044848','pve-4043407','pve-4042310','pve-4041280','pve-4041053'];
 assert.doesNotMatch(r41,/공략 준비 중/);
 assert.match(r41,/class="boss-total">7편/);
 assert.match(r41,/2026년 12월 정규 시즌 · 12\/31 10:59까지/);
 assert.match(r41,/<button data-seek aria-expanded="false"/);
 assert.deepEqual(linked(r41),r41Ids);
+assert.deepEqual(linked(pveResults('frontier','','흑뉴아')),r41Ids);
+assert.deepEqual(linked(run('results("흑뉴아")')),r41Ids);
+// Check the relative order of existing articles while allowing later insertions.
+const orderedSubset=(view,ids)=>assert.deepEqual(cardIds(run(view)).filter(id=>ids.includes(id)),ids);
+orderedSubset('all("","advanced")',['board-crit','frontier','abyss','artifact','lunch','rank']);
+orderedSubset('all("","common")',['treasure','letter-designs','xmas-packs-2026','elief']);
+orderedSubset('all("pc","common")',['pc-freeze','pc-shortcut','pc-arca']);
+orderedSubset('all("battle","newbie")',['spell-preset','card-import','card-level','spell']);
 assert.deepEqual(linked(pveResults('frontier','r41','',true)),r41Ids);
 for(const alias of ['R-41','흑뉴아','흑리뉴아'])assert.deepEqual(linked(run('results("'+alias+'")')).sort(),[...r41Ids].sort());
 assert.deepEqual(linked(pveResults('frontier','common','흑뉴아 공깎')),['pve-4043407']);
@@ -260,7 +274,7 @@ assert.match(crayon,/<strong>프론티어 크레용사용 패턴 정리<\/strong
 assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
 assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);
 assert.ok(linked(pvePage('frontier','nipel')).includes('pve-3933378'));
-assert.deepEqual(linked(pvePage('constructor','toString')),['frontier','pve-3884893','spell','pve-1246579']);
+assert.deepEqual(linked(pvePage('constructor','toString')),['pve-3884893','frontier','spell','pve-1246579']);
 assert.deepEqual(linked(pveResults('frontier','common','크브')),[]);
 assert.ok(linked(pveResults('clash','lily','크브 30지')).includes('pve-4002893'));
 assert.equal(linked(pveResults('clash','','크레용사용')).length,4);
@@ -279,7 +293,7 @@ assert.match(run('results("보스 PvE")'),/href="#all\/pve\/clash2"/);
 for(const [mode,groups] of Object.entries(run('catalog.pveMenus'))){
   for(const g of groups){
     const html=pvePage(mode,g.id);
-    assert.deepEqual(linked(html),Array.from(g.ids));
+    assert.deepEqual(linked(html),byPublication(g.ids));
     assert.doesNotMatch(html,/class="(?:brief|stats-fold|cut-grid)"/);
     for(const id of g.ids){
       const post=run(`catalog.pveInfo["${id}"]||byId.get("${id}")`);
@@ -312,7 +326,7 @@ assert.deepEqual([...groups,'contents'].flatMap(k=>artIds(run('all("","'+k+'")')
 const photoFiles=html=>Array.from(html.matchAll(/class="guide-photo"><img src="\.\/art\/([^"]+)\.webp"/g),m=>m[1]);
 assert.deepEqual(photoFiles(run('beginner()')),['board/gate','board/crit']);
 assert.deepEqual(photoFiles(run('mobileStudy()')),['board/gate','board/crit']);
-assert.deepEqual(photoFiles(run('all("pc","common")')),['guides/artifact','guides/adventure','shortcuts/crepe']);
+assert.deepEqual(photoFiles(run('all("pc","common")')),['guides/adventure','shortcuts/crepe','guides/artifact']);
 assert.ok(partitions[0].includes('spell')&&!partitions[0].includes('frontier'));
 assert.ok(partitions[1].includes('frontier')&&partitions[1].includes('abyss'));
 assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));

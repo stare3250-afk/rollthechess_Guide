@@ -32,6 +32,7 @@ for(const changes of [
   {url:'https://gall.dcinside.com/rollthechess/2569557'},
   {url:'https://gall.dcinside.com/mgallery/board/view/?page=3&no=2569557&id=rollthechess'},
   {url:'javascript:void(0)'},{id:'macro'},{topics:['none']},{topics:['hero','hero']},
+  {date:'2026.02.29'},{date:'2026-12-28'},{date:123},
   {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''},{imageX:50},{imageX:101}
 ])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
 for(const mutate of [
@@ -61,6 +62,7 @@ for(const mutate of [
   a=>a.pveMenus.clash[0].ids.push('missing'),a=>a.pveMenus.frontier[1].id='common',
   a=>a.pveMenus.clash.push(a.pveMenus.frontier.pop()),a=>a.pveMenus.frontier.shift(),
   a=>a.bosses[0].steps=[],a=>a.bosses[0].author="",a=>a.pveInfo.spell.date="2025.02.29",a=>a.pveInfo.spell.url=a.guides[0].url,a=>delete a.pveInfo.spell,
+  a=>a.guides.find(g=>g.id==='spell').date='2026.01.01',
   a=>a.pveMenus.frontier[2].ids=[],a=>a.bosses[0].date='2026.02.30',a=>a.bosses[0].id='pve-2',
   a=>a.bosses[0].url=a.guides[0].url,a=>a.bosses[0].tags='',
   a=>a.chapters[0].url=a.letters[0].url,a=>a.guides.find(g=>g.parent).parent='missing',

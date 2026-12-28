@@ -28,6 +28,16 @@ const guides=searchableGuides.filter(g=>g.id!=='pve');
 const byId=new Map(catalog.guides.map(g=>[g.id,g]));
 const inlineLinks=new Map(catalog.guides.filter(g=>g.inline).map(g=>[g.parent,g]));
 const guideId=id=>byId.get(id)?.inline?byId.get(id).parent:id;
+// The catalog ships with publication dates, so the first paint and offline
+// lists agree. A later edit or a fresh reader download never promotes a post.
+const publishedOn=g=>g.date||catalog.pveInfo[g.id]?.date||'';
+const galleryNumber=g=>Number(g.url.match(/(?:[?&]no=|\/rollthechess\/)(\d+)/)?.[1]||0);
+function newestFirst(a,b){
+  const left=publishedOn(a),right=publishedOn(b);
+  if(left!==right)return left>right?-1:1;
+  return left?galleryNumber(b)-galleryNumber(a):0;
+}
+const newestGroup=(a,b)=>newestFirst(a.rows[0],b.rows[0]);
 const contentMenus=catalog.contentMenus.map(menu=>({
   ...menu, rows:menu.ids.map(id=>byId.get(id)).filter(Boolean)
 })).filter(menu=>menu.rows.length);
@@ -572,14 +582,15 @@ function guideNotes(parent,notes){
 // parent isn't present, the matching article keeps its own row.
 function guideRows(list,showAudience,numbered=false){
   const ids=new Set(list.map(g=>g.id));
-  const attached=new Map();
+  // Place a bundle at its newest matching post, keeping the parent as its heading.
+  const attached=new Map(),roots=new Set();
   for(const g of list){
-    if(!isGuideNote(g)||!ids.has(g.parent))continue;
+    if(!isGuideNote(g)||!ids.has(g.parent)){roots.add(g);continue;}
+    roots.add(byId.get(g.parent));
     if(!attached.has(g.parent))attached.set(g.parent,[]);
     attached.get(g.parent).push(g);
   }
-  return list.map(g=>{
-    if(isGuideNote(g)&&attached.has(g.parent))return '';
+  return [...roots].map(g=>{
     const row=item(g,numbered?g.no:0,showAudience);
     return attached.has(g.id)?`<div class="guide-bundle">${row}${guideNotes(g,attached.get(g.id))}</div>`:row;
   }).join('');
@@ -702,7 +713,10 @@ function bossMatch(g,text){
 // Both the phone index and the notebook resolve the same saved IDs.
 const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mode,{
   name:{frontier:'프론티어',clash:'대충돌',clash2:'대충돌 2.0',abyss:'심해 대격돌'}[mode],
-  groups:groups.map(({id,name,art,period,ids})=>({id,name,art,period,rows:ids.map(key=>byId.has(key)&&(catalog.pveInfo[key]||byId.get(key))).filter(Boolean)}))
+  groups:groups.map(({id,name,art,period,ids})=>({
+    id,name,art,period,
+    rows:ids.map(key=>byId.has(key)&&(catalog.pveInfo[key]||byId.get(key))).filter(Boolean).sort(newestFirst)
+  }))
 }]));
 const pveCount=groups=>groups.reduce((count,group)=>count+group.rows.length,0);
 const bossKeys=new Map(Object.entries({
@@ -727,7 +741,7 @@ function bossRow(g){
 function pveResults(mode,section,text='',only=false){
   const {name,groups}=pveModes.get(mode), term=text.trim();
   const shown=groups.filter(g=>term||!section||g.id===section).map(g=>({...g,rows:g.rows.filter(row=>(!only||(!row.memo&&!row.stat))&&(!term||bossMatch(row,term)))})).filter(g=>g.rows.length);
-  const results=shown.map(group=>{
+  const results=shown.sort(newestGroup).map(group=>{
     const label=group.id==='common'?'프론티어 공통':group.name;
     const relevant=!term&&!!section;
     const period=group.period?'<small class="pve-old">'+esc(group.period)+'</small>':'';
@@ -983,7 +997,11 @@ function results(text){
     const title=initialQuery(q)?initials(clean(g.title)):clean(g.title);
     return cardQuestion&&g===card?-1:title===q?0:title.startsWith(q)?1:title.includes(q)?2:matchesTerm(clean(g.tags),q)?3:4;
   };
-  found.sort((a,b)=>score(a)-score(b));
+  // Keep direct answers and exact matches first, then list matching posts by date.
+  found.sort((a,b)=>{
+    const x=score(a),y=score(b);
+    return Math.min(x,1)-Math.min(y,1)||newestFirst(a,b)||x-y;
+  });
   const channels=official.filter(c=>q&&matchesWords(c.title+' '+c.icon,q));
   const features=homeMatches(q,tokens).filter(hit=>!hit.record||hit.record!==intent);
   const total=features.length+found.length+channels.length+(profile?1:0);
@@ -1044,7 +1062,8 @@ function guideCovers(topic,audience){
 }
 function contentPage(current){
   const selected=contentMenus.find(m=>m.id===current);
-  const entries=selected?[selected]:contentMenus;
+  const entries=(selected?[selected]:contentMenus)
+    .map(m=>({...m,rows:[...m.rows].sort(newestFirst)})).sort(newestGroup);
   const tab=(id,label)=>`<a data-topic="${id}" href="${contentPath(id)}"${id===(selected?.id||'')?' aria-current="page"':''}>${esc(label)}</a>`;
   const count=forAudience('contents').length;
   return guideCovers('','contents')+`<section class="guide-list activity-list">
@@ -1074,7 +1093,7 @@ function all(topic,audience='',mode='',boss=''){
     return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers+external;
   }
   const pool=forAudience(audience);
-  const list=pool.filter(g=>hasTopic(g,topic));
+  const list=pool.filter(g=>hasTopic(g,topic)).sort(newestFirst);
   const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);

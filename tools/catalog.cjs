@@ -10,6 +10,11 @@ const text = p => fs.readFileSync(p,'utf8');
 const requireThat = (ok,msg) => { if(!ok) throw Error(msg); };
 const validText = s => typeof s==='string' && s.trim() && !/[\r\n\t]/.test(s);
 const slug = s => typeof s==='string' && /^[a-z][a-z0-9-]*$/.test(s);
+function validPostDate(value){
+  if(typeof value!=='string'||!/^\d{4}\.\d{2}\.\d{2}$/.test(value))return false;
+  const date=value.replaceAll('.','-');
+  return Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
+}
 function parse(src){
   const raw=src.match(/^(?:\/\/[^\n]*\n)*const catalog = (\{[\s\S]*\});\s*$/);
   requireThat(raw,'catalog.js 형식과 마지막 세미콜론을 확인하세요.');
@@ -72,6 +77,7 @@ function validate(data){
     if('section' in g)requireThat(Object.hasOwn(sections,g.section),'입문 분류 확인 '+g.id);
     if('no' in g)requireThat(g.section&&Number.isInteger(g.no)&&g.no>=1&&g.no<=14,'번호 확인 '+g.id);
     if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
+    if('date' in g)requireThat(validPostDate(g.date),'공략 작성일 확인 '+g.id);
     if('imageX' in g){
       requireThat(Number.isInteger(g.imageX)&&g.imageX>=0&&g.imageX<=100,'이미지 위치 확인 '+g.id);
       const src=path.join(root,'art','guides',g.id+'.webp');
@@ -92,7 +98,7 @@ function validate(data){
         guides.filter(x=>x.inline&&x.parent===g.parent).length===1&&
         data.shortcuts.some(([id])=>id===g.id),'통합 바로가기 확인 '+g.id);
     }
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','checked','imageX','audience','parent','reviewNote','inline'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline'].includes(k),'알 수 없는 항목 '+k);
   }
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);
@@ -109,16 +115,15 @@ function validate(data){
     }
   }
   for(const g of [...bosses,...legacyBosses,...Object.values(data.pveInfo)]){
-    const date=g.date?.replaceAll('.','-');
-    requireThat(/^\d{4}\.\d{2}\.\d{2}$/.test(g.date)&&Number.isFinite(Date.parse(date))&&
-      new Date(date).toISOString().slice(0,10)===date,'보스 글 작성일 확인 '+g.id);
+    requireThat(validPostDate(g.date),'보스 글 작성일 확인 '+g.id);
     if(legacyBosses.includes(g))continue;
     requireThat([g.title,g.mode,g.tags,g.author].every(validText)&&linkKey(g.url).startsWith('dc/rollthechess/'),
       '보스 글 원제·분류·검색어·작성자·원문 확인 '+g.id);
     requireThat(!['steps','grid','headline','summary'].some(key=>key in g),'보스 목록에는 원문 정보만 등록 '+g.id);
   }
   for(const [id,info] of Object.entries(data.pveInfo)){
-    requireThat(guides.some(g=>g.id===id&&g.url===info.url)&&info.id===id,'기존 공략의 ID와 원문 확인 '+id);
+    requireThat(guides.some(g=>g.id===id&&g.url===info.url&&(!g.date||g.date===info.date))&&info.id===id,
+      '기존 공략의 ID와 원문, 작성일 확인 '+id);
   }
   for(const size of ['phone','wide'])requireThat(fs.existsSync(path.join(root,'art','bosses','clasp-'+size+'.mp4')),'진입 컷신 누락 '+size);
   const modes={frontier:['프론티어'],clash:['차원 대충돌'],clash2:['차원 대충돌 2.0'],abyss:['심해 대격돌']};

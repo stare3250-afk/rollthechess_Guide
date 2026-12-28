@@ -9,6 +9,36 @@ function supportRating(profile,ticks,isShield=false){
   [...profile,speed];
  return {parts,score:parts.reduce((a,b)=>a+b,0),ticks,lane:lane||''};
 }
+// Compare a physical wave and a magic wave equally. In each case start at half
+// HP, then take another 50% of max HP evenly over 6 s after the first cast.
+// These are scoring assumptions, not an in-game damage or healing formula.
+function tankRating(p,shield){
+ const [hp,physical,magic,crit,critDamage]=p.stats;
+ // Fixed scales near the upper end of KR Lv.1 base stats. Adding a new tank
+ // or changing the owned roster must not rescale everyone else's rating.
+ const fraction=(n,scale)=>Math.min(1,n/scale);
+ const base=9*fraction(hp,3000)+5*fraction((physical+magic)/2,280)
+  +fraction(crit,280)+fraction(critDamage,280);
+ const seconds=6,damage=50;
+ const uptime=([,duration=seconds])=>fraction(duration,seconds);
+ const effect=profile=>profile?profile[0]*uptime(profile):0;
+ const heal=(p.heal||0)+(p.basicHeal||0)+(p.lostHeal||0)/2+seconds*effect(p.regen);
+ const wall=p.barrier||shield;
+ const absorb=wall?Math.min(wall[0],damage*uptime(wall)):0;
+ const reduction=effect(p.reduce||p.teamReduce)*damage/100;
+ function saved(type){
+  const protection=p.only&&p.only!==type?0:absorb+reduction;
+  return Math.min(damage,heal+effect(p.teamHP)+protection);
+ }
+ const sustain=9*(saved('physical')+saved('magic'))/(2*damage);
+ // Count the strongest shared effect once. A 40% full-party effect gives
+ // 8 points. Personal barriers never give ally points or fill a healer slot.
+ const shared=shield||p.teamReduce||p.teamHP||p.help;
+ const support=shared?8*fraction(effect(shared),40)*shared[2]/3:0;
+ const control=(p.control||0)+((p.immune||0)+(p.weaken||0))/2;
+ const diversion=6*fraction(effect(p.decoy),100);
+ return [Math.round(base+sustain),Math.min(10,Math.round(support+control+diversion))];
+}
 // Local points for a first invasion party, not a combat damage estimate.
 // 3★ and Eldyne start at 60. Exceptional 2★ can compete on skill value.
 function invasionScore(stars,standout,[primary,utility],ticks){
@@ -17,9 +47,10 @@ function invasionScore(stars,standout,[primary,utility],ticks){
  if(stars===1)return Math.floor(skill/2);
  return (stars===3?60:standout?55:20)+skill;
 }
-const pool=rows.map(([name,trait,lane,role,aliases,attack,file,ratings,stars,eldyne,skills],id)=>{
+const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eldyne,skills],id)=>{
  const {area=0,mit=0,sp=0,taunt=0,aid,conditional,heal,shield,opening,standout=false}=skills;
  const [max,start,tick]=opening,ticks=Math.ceil((max-start)/tick);
+ const ratings=role==='탱커'?tankRating(profile,shield):profile;
  const score=invasionScore(stars,standout,ratings,ticks);
  const recovery=supportRating(heal,ticks),barrier=supportRating(shield,ticks,true);
  const tank=+(role==='탱커'),deal=+(role==='딜러');

@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
-const {pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
- vm.runInNewContext(scripts.join('\n')+'\n({pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
+const {rows,tankRating,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
+ vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
 function ids(s){
  const r=parseNames(s);
  assert.equal(r.unknown.length,0,s);
@@ -28,6 +28,40 @@ test('사도 정보와 침략 점수, 회복·보호막 점수의 범위',()=>{
    assert.equal(score.score,score.parts.reduce((a,b)=>a+b,0));
    assert.ok(Number.isFinite(score.ticks));
   }
+ }
+});
+test('탱커는 기본 능력치와 자기 생존 효과를 쓰고, 전용 방어는 해당 피해에만 적용한다',()=>{
+ for(const p of pool.filter(p=>p.tank)){
+  const profile=rows[p.id][7];
+  assert.equal(profile.stats.length,5,p.name);
+  assert.ok(profile.stats.every(x=>Number.isFinite(x)&&x>0),p.name);
+  assert.deepEqual(p.ratings,tankRating(profile,rows[p.id][10].shield),p.name);
+ }
+ const k=hero('코미'),b=hero('빅우드');
+ assert.deepEqual([k.ticks,...k.ratings,k.score],[29,21,2,84]);
+ assert.deepEqual([b.ticks,...b.ratings,b.score],[14,13,0,71]);
+ assert.ok(!k.healer&&!b.barrier);
+ const wood=rows[b.id][7],kommy=rows[k.id][7];
+ assert.equal(wood.only,'magic');
+ assert.equal(wood.barrier[0],102);
+ assert.equal(kommy.regen[0]*kommy.regen[1],48);
+ assert.ok(tankRating({...wood,only:null})[0]>b.ratings[0]);
+ assert.ok(tankRating({...wood,barrier:null})[0]<b.ratings[0]);
+ assert.ok(tankRating({...kommy,regen:[12,2]})[0]<k.ratings[0]);
+ assert.ok(tankRating({...wood,stats:kommy.stats})[0]>b.ratings[0]);
+});
+test('두 탱커로 모두 4+2가 될 때 코미가 우선이고 직접 고정은 유지된다',()=>{
+ const fixed=ids('왕르핀 스패럿 리스티 시온 비비(신성)');
+ const b=hero('빅우드').id,k=hero('코미').id;
+ for(const id of [b,k]){
+  const t=evaluate([...fixed,id]);
+  assert.ok(eligible(t)&&t.synergy.pattern==='4+2');
+ }
+ for(const pair of [[b,k],[k,b]]){
+  const roster=[...fixed,...pair];
+  const team=recommend(roster,new Set(fixed));
+  assert.ok(team.ids.includes(k)&&!team.ids.includes(b));
+  assert.ok(recommend(roster,new Set([...fixed,b])).ids.includes(b));
  }
 });
 test('일반 2성보다 3성을 우선하고, 예외 2성은 3성과 점수로 경쟁한다',()=>{

@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#e6f2fb">
 <title>첫 침략 파티 짜기 · 트릭컬 갤러리 공략 모음</title>
 <meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
-<link rel="stylesheet" href="style.css?v=6">
-<script defer src="apostles.js"></script><script defer src="engine.js?v=5"></script><script defer src="ui.js?v=6"></script>
+<link rel="stylesheet" href="style.css?v=7">
+<script defer src="apostles.js"></script><script defer src="engine.js?v=5"></script><script defer src="ui.js?v=7"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
@@ -33,7 +33,10 @@
  <p class="help">뽑은 사도의 이름을 한꺼번에 넣거나 사진으로 골라 봐.</p>
  <form id="form"><div class="field"><svg><use href="#search"/></svg><input autocomplete="off" id="q" aria-label="사도 이름 또는 별명" placeholder="예) 벨라 우이 시온 왕르핀" enterkeyhint="done" maxlength="3500"><button hidden id="wipe" type="button" aria-label="검색어 지우기"><svg><use href="#close"/></svg></button></div><button class="primary">추가</button></form>
  <div id="feedback" role="status"></div>
- <div id="chosen"><div class="chips"></div><small></small><p class="warn" hidden></p></div>
+ <button type="button" id="chosen" aria-haspopup="dialog" aria-controls="roster" disabled>
+  <span id="pickedFaces" aria-hidden="true"></span>
+  <span class="line"><small></small><strong>전체 보기 ›</strong></span>
+ </button>
  <div class="line under"><h3>사도 목록 <small id="matches"></small></h3><label><input type="checkbox" id="owned"> 선택한 사도만</label></div>
  <nav id="filters" aria-label="성격별 필터"></nav>
  <div id="list" aria-label="사도 목록"></div>
@@ -43,6 +46,11 @@
 </main>
 <div id="notice" role="status" hidden></div>
 <button id="jump" class="primary" hidden>추천 파티 보기</button>
+<dialog id="roster" aria-labelledby="rosterTitle">
+ <div class="line"><h2 id="rosterTitle">선택한 사도 <b id="rosterCount"></b></h2><button class="light" id="closeRoster" autofocus>닫기</button></div>
+ <p id="rosterHint" role="status"></p>
+ <div class="chips"></div>
+</dialog>
 <dialog id="how"><div class="line"><h2>어떻게 추천해?</h2><button class="light" id="closeHow" aria-label="닫기"><svg><use href="#close"/></svg></button></div>
 <p><b>모두 어사이드 미개방</b>으로 가정해. 순한맛 침략을 처음 시작하고 육성도가 비슷할 때 쓸 여섯 명을 골라. 이미 많이 키운 사도는 ★로 고정해 줘.</p>
 <h3>편성에 꼭 필요한 조건</h3>

@@ -10,7 +10,8 @@ function duty(p,cols,position){
   if(p.tank)return '탱·보호막';
   if(p.healer)return sustainLabel;
  }
- if(p.damageCap)return '피감 보조';
+ if(p.damageCap)return 'SP·피감';
+ if(p.tank&&p.healer)return '탱·회복';
  if(p.tank||p.deal)return p.role;
  if(p.healer)return '힐러';
  if(p.barrier)return '보호막';
@@ -261,6 +262,16 @@ function laneBreakdown({p,l},team){
  return '<details class="lane-choice"><summary><strong>'+p.short+'</strong> · '+lanes[l]+' '+scores[l]+'점 <span>'+active.label+'</span></summary>'+
   '<div class="lane-options">'+rows+(reason?'<p>'+reason+'</p>':'')+'</div></details>';
 }
+function spView(team){
+ const fmt=a=>a.length?a.join(' · '):'미도달';
+ const lines=spImpact(team,true).map(r=>{
+  const changed=fmt(r.before)!==fmt(r.after);
+  return '<div class="lane-option'+(changed?' active':'')+'"><b>'+r.name+'</b><span>'+fmt(r.before)+(changed?' → '+fmt(r.after):'')+(r.opening?' (첫 충전만)':'')+'</span></div>';
+ }).join('');
+ return '<details class="lane-choice sp-clock"><summary>저학년 SP 예상 <span>편성 +'+team.spBonus+'점</span></summary><div class="lane-options"><p>30틱 안에 SP가 차는 시점 · 단독 → 지원 적용</p>'+lines+
+ '<p>2틱에 평타 1타, 적 1명 기준이야. 주변 효과는 같은 열, 공격력 1위는 왕르핀이나 기본 공격력이 높은 딜러로 가정했어. 확률 효과와 시전 동작은 제외했어.</p>'+
+ '<p>첫 두 번 중 더 크게 앞당겨진 쪽을 1인당 최대 2틱까지 합산해. 2틱마다 편성에 1점씩, 최대 2점을 더해.</p></div></details>';
+}
 function laneView(team){
  let index=0;
  const info=team.ids.map((i,k)=>{
@@ -277,7 +288,7 @@ function laneView(team){
  const bonus=n=>team.synergy.pattern==='4+2'?' (+'+points[n]+'%)':'';
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
- info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+
+ info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+spView(team)+
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
 }
 const fmt=names=>names.join('·');
@@ -311,7 +322,7 @@ function partial({need,missing,release,blocked}){
  const traitsInRoster=traits.map((name,i)=>{const n=picked.filter(id=>pool[id].c===i).length;return n?name+' '+n+'명':''}).filter(Boolean);
  const hints=[];
  if(missing.includes('딜러')&&picked.some(id=>pool[id].damageCap)){
-  hints.push('우이(기억)는 초반에 큰 피해를 막아 주는 서포터야. 딜러를 한 명 골라 줘.');
+  hints.push('우이(기억)는 초반에 큰 피해를 막고 SP를 지원하는 서포터야. 딜러를 한 명 골라 줘.');
  }
  if(missing.includes(sustainLabel)){
   const restricted=picked.find(i=>pool[i].barrier?.lane);

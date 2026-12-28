@@ -103,29 +103,31 @@ test('범위 피감과 무작위 피감이 함께 있어도 전원 피감 가점
  assert.ok(eligible(partial));
  assert.equal(partial.teamGuard,0);
 });
-test('활발·광기 일반 사도 순위는 슈로 93점과 네티 94점이 기준이다',()=>{
+test('모모는 95점으로 별도 평가하고 나머지 일반 사도는 슈로 93점과 네티 94점을 기준으로 한다',()=>{
  for(const [trait,first,top] of [['활발','슈로',93],['광기','네티',94]]){
   const head=hero(first);
   assert.equal(head.trait,trait);
   assert.ok(!head.eldyne);
   assert.equal(head.score,top);
-  const others=pool.filter(p=>p.trait===trait&&!p.eldyne&&p!==head);
+  const others=pool.filter(p=>p.trait===trait&&!p.eldyne&&p!==head&&p.name!=='모모');
   assert.ok(others.length>0);
   for(const p of others)assert.ok(p.score<top,p.name);
  }
- for(const [n,s] of [['모모',92],['에슈르(마도)',91],['다야(퓨어샤인)',92],['스키아',92],
+ for(const [n,s] of [['모모',95],['에슈르(마도)',91],['다야(퓨어샤인)',92],['스키아',92],
                      ['우이',97],['네르(빡침)',95],['벨라',95],['영티',98],['리뉴아',95],['실비아',95]]){
   assert.equal(hero(n).score,s,n);
  }
  assert.equal(hero('슈로').hpProc.bonus,1);
  assert.equal(hero('네티').barrier.score,9);
+ const top=pool.filter(p=>p.trait==='활발'&&!p.eldyne).sort((a,b)=>b.score-a.score).slice(0,3);
+ assert.deepEqual(Array.from(top,p=>p.name),['모모','슈로','에슈르(마도)']);
 });
 test('초반 웨이브 역할과 왕르핀 우선순위',()=>{
  const mute=hero('뮤트');
  assert.deepEqual([mute.role,mute.deal,mute.healer,mute.sp,mute.area,mute.ticks],['서포터',0,0,1,0,32]);
  assert.equal(hero('다야').area,1);
  for(const name of ['멜루나','맛레페'])assert.ok(hero(name).aid&&!hero(name).healer);
- assert.ok(hero('모모').score<hero('네르(빡침)').score);
+ assert.equal(hero('모모').score,hero('네르(빡침)').score);
  const king=hero('왕르핀');
  assert.equal(king.score,100);
  assert.ok(pool.every(p=>p===king||p.score<king.score));

@@ -1443,26 +1443,53 @@ html[data-theme=dark] .hero-guide dl>div:first-child :is(dt,dd){color:var(--gold
 
 /* Invasion party builder · sits below the beginner guide on both layouts. */
 .toc .party-shortcut{
-  display:flex;align-items:center;gap:clamp(10px,1.35vw,21px);
-  margin:12px 0 0;padding:9px 3% 9px 2%;border-radius:12px;
-  color:var(--ink);background:#61bc9a1c;border:1px solid #4ca88d54;
+  --party-grid:#8dc4df42;--party-paper:#e9f7ff;--party-ink:#1b3152;--party-wax:#db402f;--party-keyline:#fff;
+  container-type:inline-size;position:relative;display:grid;align-items:center;
+  grid-template-columns:39% minmax(0,1fr) 10%;margin-top:12px;isolation:isolate;
+  border-radius:12px;overflow:hidden;border:1px solid #aacede;
+  background:linear-gradient(var(--party-grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--party-grid) 1px,transparent 1px),var(--party-paper);
+  background-size:13px 13px;
 }
-.toc .party-faces{display:flex;align-items:center;justify-content:center;width:29%;flex:none}
-.toc .party-faces img{
-  width:clamp(32px,3vw,44px);height:auto;aspect-ratio:1;object-fit:cover;
-  border:2px solid var(--paper);box-shadow:0 1px 3px #283a4e42;border-radius:50%;
-  transform:rotate(-8deg);
+.toc .party-art{position:relative;display:block;aspect-ratio:2.12}
+.toc .party-art img{
+  display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;
+  clip-path:polygon(0 0,100% 0,98% 9%,99% 11%,97% 29%,98% 30%,96% 43%,97% 45%,95% 59%,96% 61%,94% 75%,95% 76%,93% 86%,94% 88%,92% 100%,0 100%);
 }
-.toc .party-faces img+img{margin-left:-9px;transform:rotate(8deg)}
-.toc .party-faces img:nth-child(2){position:relative;z-index:1;transform:translateY(-2px) scale(1.12)}
-.toc .party-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;word-break:keep-all}
-.toc .party-title strong{font:700 clamp(17px,1.55vw,23px)/1.3 var(--title);letter-spacing:-.035em}
-.toc .party-title small{color:var(--pencil);font:600 clamp(12px,1vw,15px)/1.4 var(--body)}
-.toc .party-shortcut>.icon{flex:none;width:19px;height:19px;margin-left:auto;color:var(--pencil)}
-.toc .party-shortcut:is(:hover,:focus-visible){border-color:#419c80;background:#61bc9a30}
+.toc .party-art:after{
+  content:'';position:absolute;width:23%;height:19%;top:2%;right:-7%;transform:rotate(-43deg);
+  background:repeating-linear-gradient(90deg,#fff3 0 4px,transparent 4px 8px),#acd7c5db
+}
+.toc .party-title{
+  position:relative;justify-self:center;white-space:nowrap;letter-spacing:-.04em;
+  font:700 clamp(15px,5.65cqw,37px)/1.22 var(--title);color:var(--party-ink);
+  -webkit-text-stroke:.135em var(--party-keyline);paint-order:stroke fill;
+  text-shadow:0 .095em 0 #25497030;
+}
+.toc .party-title em{position:relative;font-style:normal;color:var(--party-wax)}
+.toc .party-title em:after{
+  content:'';position:absolute;left:-3%;width:106%;height:.31em;top:101%;
+  transform:rotate(-3deg);background:currentColor;pointer-events:none;
+  -webkit-mask:var(--crayon) center/100% 100% no-repeat;
+  mask:var(--crayon) center/100% 100% no-repeat
+}
+.toc .party-title:before,.toc .party-title:after{
+  content:'';position:absolute;width:.48em;aspect-ratio:1;background:#f9b532;
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)
+}
+.toc .party-title:before{top:-.57em;left:8%}
+.toc .party-title:after{bottom:-.53em;right:6%;width:.38em}
+.toc .party-shortcut>.icon{
+  width:7.1cqw;height:7.1cqw;max-width:46px;max-height:46px;justify-self:center;
+  color:#194757;background:#fffbed;border:1.5px solid currentColor;border-radius:50%;stroke-width:3;
+  padding:1.05cqw;box-shadow:0 2px 0 #2142532b;margin-right:2cqw
+}
+.toc .party-shortcut:is(:hover,:focus-visible){border-color:#347fa3;box-shadow:0 2px 0 #41718447}
+html[data-theme=dark] .toc .party-shortcut{
+  --party-grid:#87caff15;--party-paper:#223e5b;--party-ink:#f7faff;--party-wax:#ff8f77;
+  --party-keyline:#182d49;border-color:#537595
+}
+html[data-theme=dark] .toc .party-shortcut>.icon{background:#203653;color:#e4f3ff}
 @media(max-width:700px){
-  .toc .party-shortcut{margin-top:17px;padding-block:8px;gap:4.8%}
-  .toc .party-faces img{width:clamp(26px,8.5vw,40px)}
-  .toc .party-title strong{font-size:clamp(16px,4.6vw,20px)}
-  .toc .party-title small{font-size:clamp(11px,3.2vw,14px)}
+  .toc .party-shortcut{margin-top:17px;border-radius:10px;background-size:10px 10px}
 }

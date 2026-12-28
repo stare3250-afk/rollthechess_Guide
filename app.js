@@ -489,11 +489,9 @@ function quickLinks(){
 function partyShortcut(){
   const g=byId.get('invasion-party');
   if(!g)return '';
-  const faces=['ui','erpin-royale','vela'].map(file=>
-    `<img src="./party/portraits/${file}.webp" width="42" height="42" alt="" decoding="async">`).join('');
-  return `<a class="party-shortcut" ${guideLink(g)}>
-    <span class="party-faces" aria-hidden="true">${faces}</span>
-    <span class="party-title"><strong>${esc(g.title)}</strong><small>보유 사도로 6인 파티 추천</small></span>
+  return `<a class="party-shortcut" ${guideLink(g)} title="보유 사도로 6인 파티 추천">
+    <span class="party-art"><img src="./art/invasion-party.webp" alt="" width="1536" height="768" decoding="async"></span>
+    <strong class="party-title">첫 침략 <em>6인팟</em> 짜기</strong>
     ${svg('next')}
   </a>`;
 }

@@ -7,7 +7,10 @@ function duty(p){
  if(p.tank||p.deal)return p.role;
  if(p.healer)return '힐러';
  if(p.barrier)return '보호막';
- if(p.mit>=2)return '피해 경감';
+ const target=p.protection.target;
+ if(target==='all')return '전체 피감';
+ if(target==='priority')return '지정 피감';
+ if(target==='wide'||(target==='nearby'&&!p.aid))return '범위 피감';
  if(p.sp)return 'SP 지원';
  return p.aid?'보조 회복':'지원';
 }

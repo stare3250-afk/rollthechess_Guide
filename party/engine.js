@@ -22,14 +22,17 @@ function openingRating(p){
  }
  return [Math.min(10,Math.round(value))+p.reach+p.steady,p.extra];
 }
-// Direct ally mitigation only. Give restricted effects half credit. Scope
-// approximates the number of allies protected in a six-member party.
+// Estimate how many of the five *other* allies benefit at the first cast.
+// Zone sizes are scoring assumptions. Even a wide zone doesn't guarantee
+// team coverage. A random proc never satisfies a reliable mitigation check.
+const guardReach={all:5,wide:4,nearby:2,enemyZone:2,front:2,low1:1,low3:3,priority:2,random:0};
 function guardValue(guard,ticks){
- if(!guard)return 0;
- const [pct,seconds,scope,limit]=guard;
- // A late first cast covers less of the opening wave.
- const strength=Math.min(1,pct/30)*Math.min(1,seconds/6)*10/Math.max(10,ticks);
- return Math.max(1,Math.round(6*strength*[0,1/3,.8,1][scope]*(limit ? .5 : 1)));
+ if(!guard)return {target:null,personal:0,team:0};
+ const [pct,seconds,target,limit]=guard;
+ const strength=Math.min(1,pct/30)*Math.min(1,seconds/6)*10/Math.max(10,ticks)*(limit ? .5 : 1);
+ const personal=Math.round(3*strength*guardReach[target]/5);
+ const team=target==='all'?Math.round(6*strength):0;
+ return {target,personal,team};
 }
 // Compare a physical wave and a magic wave equally. In each case start at half
 // HP, then take another 50% of max HP evenly over 6 s after the first cast.
@@ -46,7 +49,7 @@ function tankRating(p,shield,guard){
  const heal=(p.heal||0)+2*(p.basicHeal||0)+(p.lostHeal||0)/2+seconds*effect(p.regen);
  const wall=p.barrier||shield;
  const absorb=wall?Math.min(wall[0],damage*uptime(wall)):0;
- const reduction=effect(p.reduce||(guard?.[2]===3&&guard))*damage/100;
+ const reduction=effect(p.reduce||(guard?.[2]==='all'&&guard))*damage/100;
  function saved(type){
   const protection=p.only&&p.only!==type?0:absorb+reduction;
   return Math.min(damage,heal+effect(p.teamHP)+protection);
@@ -75,14 +78,14 @@ function invasionScore(stars,standout,[primary,utility],ticks){
 const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eldyne,skills],id)=>{
  const {area=0,guard,sp=0,taunt=0,aid,conditional,heal,shield,opening,standout=false}=skills;
  const [max,start,tick]=opening,ticks=Math.ceil((max-start)/tick);
- const mit=guardValue(guard,ticks);
+ const protection=guardValue(guard,ticks);
  const [primary,extra]=role==='탱커'?tankRating(profile,shield,guard):openingRating(profile);
- const ratings=[primary,Math.min(10,extra+Math.ceil(mit/2))];
+ const ratings=[primary,Math.min(10,extra+protection.personal)];
  const score=invasionScore(stars,standout,ratings,ticks);
  const recovery=supportRating(heal,ticks),barrier=supportRating(shield,ticks,true);
  const tank=+(role==='탱커'),deal=+(role==='딜러');
  return {id,name,short:name==='시온 더 다크불릿'?'시온':name,trait,c:traits.indexOf(trait),lane,l:lanes.indexOf(lane),
-  role,aliases,file,score,ratings,standout,ticks,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,mit,sp,taunt,aid,conditional,
+  role,aliases,file,score,ratings,standout,ticks,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,protection,sp,taunt,aid,conditional,
   tank,deal,healer:+!!recovery,recovery,barrier,phys:+(deal&&attack==='물리')};
 });
 const royalId=pool.find(p=>p.name==='에르핀(왕도)').id;
@@ -173,7 +176,7 @@ function ranking(t){
  const bonus=compositionBonus(t.deal>=2,t.area>0,t.tank===1&&t.deal>=2&&t.deal<=3,
   t.healer===1,t.healScore>=7,t.synergy.value,t.royalFormation);
  const support=+(t.sp>0)+ +(t.phys>0&&t.phys<t.deal)+ +(t.taunt>0)+ +(t.shield>0);
- return [6-t.oneStar,t.individual+bonus+t.mit,t.threeStar,t.synergy.value,support,t.healScore,t.shieldScore];
+ return [6-t.oneStar,t.individual+bonus+t.teamGuard,t.threeStar,t.synergy.value,support,t.healScore,t.shieldScore];
 }
 function difference(a,b){return a.rank.findIndex((v,i)=>v!==b.rank[i])}
 function compare(a,b){
@@ -182,7 +185,7 @@ function compare(a,b){
 }
 function evaluate(ids){
  const {cols,positions}=place(ids);
- const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,individual:0,tank:0,deal:0,healer:0,shield:0,phys:0,area:0,mit:0,sp:0,taunt:0};
+ const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,individual:0,tank:0,deal:0,healer:0,shield:0,phys:0,area:0,teamGuard:0,sp:0,taunt:0};
  const counts=[0,0,0,0,0,0];
  for(const id of ids){
   const p=pool[id];counts[p.c]++;
@@ -192,7 +195,7 @@ function evaluate(ids){
   t.oneStar+=+(p.stars===1);t.threeStar+=+(p.stars===3);
   t.individual+=p.score;
   t.tank+=p.tank;t.deal+=p.deal;t.healer+=p.healer;t.shield+=+(shield>0);
-  t.phys+=p.phys;t.area+=p.area;t.mit=Math.max(t.mit,p.mit);t.sp+=p.sp;t.taunt+=p.taunt;
+  t.phys+=p.phys;t.area+=p.area;t.teamGuard=Math.max(t.teamGuard,p.protection.team);t.sp+=p.sp;t.taunt+=p.taunt;
  }
  const royal=ids.includes(royalId);
  t.synergy=harmony(counts,royal);
@@ -240,7 +243,7 @@ function recommend(selected,locked){
  for(const id of rest)prefix.push(prefix.at(-1)+pool[id].score);
  for(let i=rest.length-1;i>=0;i--){
   tail[i]=tail[i+1]|lookup[rest[i]];
-  bestGuard[i]=Math.max(bestGuard[i+1],pool[rest[i]].mit);
+  bestGuard[i]=Math.max(bestGuard[i+1],pool[rest[i]].protection.team);
   nonOneLeft[i]=nonOneLeft[i+1]+(pool[rest[i]].stars>1);
   for(const {bit,next} of nextRole)next[i]=(lookup[rest[i]]&bit)?i:next[i+1];
  }
@@ -248,7 +251,7 @@ function recommend(selected,locked){
  let best=null,flags=0,tanks=0,deals=0,heals=0,oneStar=0,individual=0;
  function push(id){
   const p=pool[id];path.push(id);counts[p.c]++;if(p.l>=0)fixed[p.l]++;
-  pickedGuard[path.length]=Math.max(pickedGuard[path.length-1],p.mit);
+  pickedGuard[path.length]=Math.max(pickedGuard[path.length-1],p.protection.team);
   individual+=p.score;oneStar+=+(p.stars===1);
   tanks+=p.tank;deals+=p.deal;heals+=p.healer;flags|=lookup[id];
  }

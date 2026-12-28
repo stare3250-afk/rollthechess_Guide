@@ -37,7 +37,7 @@ test('탱커는 기본 능력치와 자기 생존 효과를 쓰고, 전용 방�
   assert.ok(profile.stats.every(x=>Number.isFinite(x)&&x>0),p.name);
   const {shield,guard}=rows[p.id][10];
   const [primary,other]=tankRating(profile,shield,guard);
-  assert.deepEqual([...p.ratings],[primary,Math.min(10,other+Math.ceil(p.mit/2))],p.name);
+  assert.deepEqual([...p.ratings],[primary,Math.min(10,other+p.protection.personal)],p.name);
  }
  const k=hero('코미'),b=hero('빅우드');
  assert.deepEqual([k.ticks,...k.ratings,k.score],[29,21,2,84]);
@@ -52,23 +52,48 @@ test('탱커는 기본 능력치와 자기 생존 효과를 쓰고, 전용 방�
  assert.ok(tankRating({...kommy,regen:[12,2]})[0]<k.ratings[0]);
  assert.ok(tankRating({...wood,stats:kommy.stats})[0]>b.ratings[0]);
 });
-test('아군 피감은 범위·유형·지속·첫 발동에 따라 가중하고 파티에는 최댓값만 적용한다',()=>{
- assert.equal(guardValue([30,6,3],5),6);
- for(const [guard,ticks] of [[[30,6,1],5],[[30,6,3,'magic'],5],[[30,2,3],5],[[30,6,3],21]]){
-  assert.ok(guardValue(guard,ticks)<6);
+test('피감 수치가 같아도 전원·범위·지정·무작위는 따로 평가한다',()=>{
+ const value=target=>guardValue([30,6,target],5);
+ assert.equal(value('all').team,6);
+ assert.ok(value('all').personal>value('wide').personal);
+ assert.ok(value('low3').personal>value('low1').personal);
+ assert.equal(value('random').personal,0);
+ for(const target of ['nearby','wide','front','enemyZone','low3','low1','priority','random']){
+  assert.equal(guardValue([100,10,target],1).team,0,target);
  }
- for(const [name,points] of Object.entries({'오로라':6,'요미':5,'슈로':4,'캬롯':3,'죠안':2,'피코라':1,'로네':1,
-  '네르(빡침)':0,'에르핀(왕도)':0,'네티':0,'실비아':0,'벨벳':0,'코미(수영복)':0})){
-  assert.equal(hero(name).mit,points,name);
+ for(const [guard,ticks] of [[[30,6,'all','magic'],5],[[30,2,'all'],5],[[30,6,'all'],21]]){
+  assert.ok(guardValue(guard,ticks).team<6);
  }
- const fixed=ids('왕르핀 비비(신성) 벨라 모모 우이');
- const guarded=evaluate([...fixed,hero('슈로').id]);
- const plain=evaluate([...fixed,hero('우로스').id]);
+ assert.ok(guardValue([11,8,'low3','physical'],6).personal<guardValue([11,8,'low3'],6).personal);
+ for(const p of pool){
+  const {target,team,personal}=p.protection;
+  assert.ok(Number.isInteger(personal)&&personal>=0&&personal<=3,p.name);
+  if(target!=='all')assert.equal(team,0,p.name);
+ }
+});
+test('피코라는 저체력 3명 물리 한정 힐러, 캬롯은 근처 지원, 역셰는 확률형이다',()=>{
+ const pico=hero('피코라'),carrot=hero('캬롯'),shady=hero('셰이디(역전)');
+ assert.deepEqual([...rows[pico.id][10].guard],[11,8,'low3','physical']);
+ assert.ok(pico.healer&&pico.score<hero('아라그니아').score);
+ assert.deepEqual([...rows[carrot.id][10].guard],[16,8,'nearby']);
+ assert.ok(!carrot.healer&&carrot.sp&&carrot.score<hero('가비아').score);
+ assert.equal(shady.protection.target,'random');
+ assert.ok(!shady.healer&&!shady.protection.personal);
+ for(const name of ['네르(빡침)','에르핀(왕도)','네티','실비아','벨벳','코미(수영복)']){
+  assert.equal(hero(name).protection.target,null,name);
+ }
+});
+test('범위 피감과 무작위 피감이 함께 있어도 전원 피감 가점이 생기지 않는다',()=>{
+ const fixed=ids('왕르핀 마고 요미 슈로 모모');
+ const guarded=evaluate([...fixed,hero('오로라').id]);
+ const plain=evaluate([...fixed,hero('코미').id]);
  assert.ok(eligible(guarded)&&eligible(plain));
- assert.equal((guarded.rank[1]-guarded.individual)-(plain.rank[1]-plain.individual),4);
- const multiple=evaluate(ids('왕르핀 마고 오로라 요미 슈로 모모'));
- assert.ok(eligible(multiple));
- assert.equal(multiple.mit,6);
+ assert.equal(plain.teamGuard,0);
+ assert.equal(guarded.teamGuard,6);
+ assert.equal((guarded.rank[1]-guarded.individual)-(plain.rank[1]-plain.individual),6);
+ const partial=evaluate(ids('왕르핀 캬롯 피코라 이드 슈로 셰이디(역전)'));
+ assert.ok(eligible(partial));
+ assert.equal(partial.teamGuard,0);
 });
 test('초반 웨이브 역할과 왕르핀 우선순위',()=>{
  const mute=hero('뮤트');
@@ -150,7 +175,7 @@ test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우�
   assert.equal(shieldValue(p,cols),0);
  }
  assert.equal(hero('실비아').sp,0);
- assert.equal(hero('코미(수영복)').mit,0);
+ assert.equal(hero('코미(수영복)').protection.team,0);
 });
 test('활발 4명을 억지로 채우기보다 우울 3성 두 명을 편성한다',()=>{
  const roster=ids('왕르핀 마고 루드 마리 밍스 바나 베니 쥬비 로네(시장) 리스티 가비아 로네 바리에');

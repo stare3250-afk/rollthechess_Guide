@@ -9,7 +9,9 @@
 // standout은 3성과 경쟁할 2성. 첫 시전은 opening [최대 SP, 시작 SP, 틱당 SP]에서 계산.
 // area 광역, sp 아군 SP, taunt 도발, aid 보조 회복, conditional 조건부 보호막
 // heal [대상, 회복 기준, 지속] / shield [체력 %, 초, 대상, 제한 열]
-// guard [아군 받는 피해 감소 %, 초, 범위(단일 1/일부 2/전체 3), 제한]. 전이·적 약화는 제외.
+// guard [아군 받는 피해 감소 %, 초, 대상, 피해 유형 제한]. 전이·적 약화는 제외.
+// all만 전원 피감. wide 넓은 아군 영역, nearby 근처, enemyZone 적 위치, front 전열.
+// low1·low3 남은 HP 비율 순, priority 최대 HP·공격력 기준, random 무작위.
 // 탱커 stats [HP, 치저, 치피저]. 물리·마법 방어력과 그 증감은 점수에 반영하지 않는다.
 // heal·basicHeal은 최대 HP %, lostHeal은 잃은 HP %, regen은 [초당 최대 HP %, 초].
 // barrier·reduce·teamHP·help·decoy는 [%, 초, 범위]. allyHeal [공격력, 초당 계수 %, 초, 인원].
@@ -20,16 +22,16 @@ const rows=[
  ["나이아","순수","중열","서포터",[],"마법","naia",{"recovery":[105,0,4480],"reach":3,"steady":7,"extra":4},3,false,{"heal":[1,2,2],"opening":[240,0,42]}],
  ["다야","순수","후열","딜러",[],"마법","daya",{"hit":[133,45,236],"reach":4,"steady":6,"extra":2},3,false,{"opening":[370,0,24],"area":1}],
  ["델리아","순수","전열","딜러",[],"물리","delia",{"hit":[138,150,350],"reach":4,"steady":3,"extra":4},3,false,{"area":1,"opening":[400,200,25]}],
- ["라이카","순수","전열","딜러",[],"물리","laika",{"hit":[128,150,0],"reach":2,"steady":5,"extra":6},3,false,{"opening":[510,390,30],"guard":[30,12,2,"magic"]}],
+ ["라이카","순수","전열","딜러",[],"물리","laika",{"hit":[128,150,0],"reach":2,"steady":5,"extra":6},3,false,{"opening":[510,390,30],"guard":[30,12,"front","magic"]}],
  ["란","순수","후열","딜러",["란아가"],"마법","ran",{"hit":[133,80,460],"reach":6,"steady":7,"extra":3},3,true,{"area":1,"opening":[390,210,30]}],
- ["로네","순수","전열","탱커",[],"물리","rohne",{"stats":[1861,144,151],"reduce":[35,7]},2,false,{"opening":[370,0,18],"guard":[37,6,1]}],
+ ["로네","순수","전열","탱커",[],"물리","rohne",{"stats":[1861,144,151],"reduce":[35,7]},2,false,{"opening":[370,0,18],"guard":[37,6,"low1"]}],
  ["마고","순수","중열","서포터",[],"마법","mago",{"recovery":[74,0,876],"reach":7,"steady":6,"extra":0},2,false,{"heal":[3,2,2],"opening":[400,0,22]}],
  ["마요(멋짐)","순수","중열","딜러",["마멋","멋마요"],"물리","mayo-cool",{"hit":[133,110,1250],"reach":5,"steady":6,"extra":2},3,false,{"area":1,"opening":[400,120,40]}],
  ["뮤트","순수","후열","서포터",[],"마법","mute",{"effect":6,"reach":2,"steady":3,"extra":2},3,false,{"opening":[480,0,15],"sp":1}],
  ["비비","순수","전열","탱커",[],"마법","vivi",{"stats":[2745,271,250],"barrier":[27,6],"basicHeal":8},3,true,{"opening":[300,40,20]}],
  ["빅우드","순수","전열","탱커",[],"물리","bigwood",{"stats":[1608,130,139],"barrier":[102,6],"only":"magic"},2,false,{"opening":[360,80,21],"standout":true}],
  ["사리","순수","중열","딜러",[],"물리","sari",{"hit":[65,45,115],"reach":1,"steady":4,"extra":1},1,false,{"opening":[400,0,21]}],
- ["셰럼","순수","전열","탱커",[],"마법","sherum",{"stats":[2279,158,238],"reduce":[3,10],"help":[11,10,2]},3,false,{"opening":[350,175,25],"guard":[3,10,2]}],
+ ["셰럼","순수","전열","탱커",[],"마법","sherum",{"stats":[2279,158,238],"reduce":[3,10],"help":[11,10,2]},3,false,{"opening":[350,175,25],"guard":[3,10,"nearby"]}],
  ["스패럿","순수","후열","서포터",["앵무"],"물리","sparrot",{"recovery":[123,18,0],"reach":7,"steady":8,"extra":6},3,false,{"heal":[3,3,2],"opening":[300,0,35]}],
  ["스피키","순수","후열","서포터",[],"마법","speaki",{"effect":7,"reach":2,"steady":7,"extra":1},2,false,{"sp":1,"opening":[370,0,37]}],
  ["아이리스","순수","후열","딜러",[],"물리","iris",{"hit":[null,50,900],"reach":1,"steady":6,"extra":3},3,false,{"opening":[400,0,25]}],
@@ -40,7 +42,7 @@ const rows=[
  ["오팔","순수","중열","서포터",[],"물리","opal",{"recovery":[103,0,2160],"reach":5,"steady":5,"extra":6},3,false,{"conditional":true,"heal":[2,2,2],"opening":[360,90,30]}],
  ["이드(재활)","순수","전열","탱커",["재이드"],"마법","ed-rehab",{"stats":[2743,238,268],"help":[30,8,2]},3,false,{"aid":"조건부","opening":[440,220,20]}],
  ["캐시","순수","후열","딜러",[],"물리","kathy",{"hit":[133,90,700],"reach":5,"steady":6,"extra":4},3,false,{"area":1,"opening":[400,150,20]}],
- ["캬롯","순수","후열","서포터",[],"마법","kyarot",{"effect":8,"reach":5,"steady":6,"extra":6},3,false,{"sp":1,"opening":[360,160,30],"guard":[16,8,2]}],
+ ["캬롯","순수","후열","서포터",[],"마법","kyarot",{"effect":7,"reach":3,"steady":4,"extra":3},3,false,{"sp":1,"opening":[360,160,30],"guard":[16,8,"nearby"]}],
  ["큐이","순수","중열","서포터",[],"마법","kyuri",{"recovery":[38,0,510],"reach":2,"steady":6,"extra":0},1,false,{"heal":[1,2,1],"opening":[400,0,32]}],
  ["헤일리","순수","중열","딜러",[],"물리","haley",{"hit":[124,85,318],"reach":5,"steady":5,"extra":2},3,false,{"area":1,"opening":[400,340,30]}],
  ["그윈","냉정","전열","서포터",[],"마법","guin",{"effect":5,"reach":5,"steady":4,"extra":3},3,false,{"opening":[450,270,18]}],
@@ -70,7 +72,7 @@ const rows=[
  ["코페","냉정","중열","딜러",[],"마법","coffe",{"hit":[133,50,0],"reach":1,"steady":3,"extra":1},3,false,{"opening":[360,0,60]}],
  ["파트라","냉정","전열","딜러",[],"물리","patula",{"hit":[53,55,135],"reach":1,"steady":5,"extra":1},1,false,{"opening":[450,0,24]}],
  ["프리클","냉정","중열","딜러",["뿌링클"],"마법","fricle",{"hit":[92,60,420],"reach":5,"steady":4,"extra":1},3,false,{"area":1,"opening":[400,0,36]}],
- ["피코라","냉정","후열","서포터",[],"마법","picora",{"recovery":[113,0,700],"reach":5,"steady":6,"extra":5},3,false,{"heal":[2,2,1],"opening":[300,120,30],"guard":[11,8,2,"physical"]}],
+ ["피코라","냉정","후열","서포터",[],"마법","picora",{"recovery":[113,0,700],"reach":4,"steady":5,"extra":3},3,false,{"heal":[2,2,1],"opening":[300,120,30],"guard":[11,8,"low3","physical"]}],
  ["네르","광기","전열","서포터",[],"마법","ner",{"effect":7,"reach":7,"steady":7,"extra":0},3,false,{"opening":[510,255,34]}],
  ["네티","광기","전열","탱커",[],"물리","neti",{"stats":[2511,238,238]},3,false,{"shield":[45,10,3,""],"opening":[300,150,25]}],
  ["다야(퓨어샤인)","광기","중열","서포터",["퓨다야","퓨어샤인"],"마법","daya-pureshine",{"recovery":[118,45.0,0],"reach":5,"steady":6,"extra":6},3,false,{"heal":[2,3,2],"shield":[32,6,1,"중열"],"opening":[300,0,25]}],
@@ -92,7 +94,7 @@ const rows=[
  ["앨리스","광기","중열","딜러",[],"마법","alice",{"hit":[123,50,438],"reach":5,"steady":3,"extra":3},3,false,{"area":1,"opening":[370,0,26]}],
  ["유미미","광기","후열","딜러",[],"물리","yumimi",{"hit":[66,60,285],"reach":1,"steady":6,"extra":0},1,false,{"opening":[400,0,20]}],
  ["이프리트","광기","전열","딜러",[],"마법","ifrit",{"hit":[61,55,170],"reach":5,"steady":5,"extra":1},2,false,{"area":1,"opening":[350,0,20]}],
- ["크레페(맛들림)","광기","중열","서포터",["크레페","맛레페"],"물리","crepe-tasteful",{"effect":3,"reach":5,"steady":2,"extra":1},3,false,{"aid":"기본","opening":[210,170,35],"guard":[8,12,2,"ranged"]}],
+ ["크레페(맛들림)","광기","중열","서포터",["크레페","맛레페"],"물리","crepe-tasteful",{"effect":3,"reach":5,"steady":2,"extra":1},3,false,{"aid":"기본","opening":[210,170,35],"guard":[8,12,"nearby","ranged"]}],
  ["클로에","광기","전열","탱커",["클황","건치"],"마법","chloe",{"stats":[2915,265,256],"barrier":[48,8]},3,true,{"opening":[400,240,16]}],
  ["티그(영웅)","광기","전체열","딜러",["영티"],"물리","tig-hero",{"hit":[143,170,1280],"reach":6,"steady":6,"extra":4},3,true,{"area":1,"opening":[400,0,25]}],
  ["폴랑","광기","후열","서포터",[],"물리","polan",{"recovery":[108,0,805],"reach":7,"steady":6,"extra":7},3,false,{"heal":[3,2,2],"opening":[420,0,35]}],
@@ -114,8 +116,8 @@ const rows=[
  ["베니","활발","전열","딜러",[],"물리","beni",{"hit":[75,80,0],"reach":1,"steady":4,"extra":3},2,false,{"opening":[300,0,25]}],
  ["벨라","활발","전열","탱커",[],"마법","vela",{"stats":[2743,238,258],"teamHP":[30,7,3],"control":4},3,true,{"taunt":1,"opening":[300,100,25]}],
  ["셀리네","활발","전열","탱커",[],"마법","selline",{"stats":[2395,158,258],"control":4.5},3,false,{"taunt":1,"opening":[480,260,30]}],
- ["셰이디(역전)","활발","후열","서포터",["활이디","역셰"],"물리","shady-twisted",{"effect":6,"reach":5,"steady":2,"extra":3},3,false,{"aid":"조건부","opening":[400,120,40],"guard":[30,5,1,"conditional"]}],
- ["슈로","활발","전열","서포터",[],"물리","suro",{"effect":9,"reach":6,"steady":8,"extra":7},3,false,{"aid":"조건부","opening":[375,250,25],"guard":[25,6,2]}],
+ ["셰이디(역전)","활발","후열","서포터",["활이디","역셰"],"물리","shady-twisted",{"effect":6,"reach":5,"steady":2,"extra":3},3,false,{"aid":"조건부","opening":[400,120,40],"guard":[50,5,"random"]}],
+ ["슈로","활발","전열","서포터",[],"물리","suro",{"effect":9,"reach":6,"steady":8,"extra":7},3,false,{"aid":"조건부","opening":[375,250,25],"guard":[25,6,"wide"]}],
  ["슈팡","활발","후열","서포터",[],"마법","shoupan",{"recovery":[108,0,2228],"reach":5,"steady":6,"extra":3},3,false,{"heal":[2,2,2],"opening":[300,0,24]}],
  ["스피키(메이드)","활발","후열","딜러",["메피키"],"마법","speaki-maid",{"hit":[128,75,153],"reach":5,"steady":3,"extra":2},3,false,{"area":1,"opening":[400,200,25]}],
  ["아르코","활발","중열","딜러",[],"물리","arco",{"hit":[128,70,440],"reach":6,"steady":7,"extra":4},3,false,{"area":1,"opening":[400,200,40]}],
@@ -143,10 +145,10 @@ const rows=[
  ["아멜리아(R41)","우울","후열","서포터",["사멜리아"],"마법","amelia-r41",{"recovery":[113,12,0],"reach":5,"steady":8,"extra":6},3,false,{"conditional":true,"heal":[2,3,2],"opening":[300,200,30]}],
  ["아사나","우울","전열","탱커",[],"물리","asana",{"stats":[2511,238,238],"barrier":[35,5]},3,false,{"opening":[400,350,25]}],
  ["에슈르","우울","후열","딜러",[],"마법","ashur",{"hit":[129,55,413],"reach":5,"steady":6,"extra":1},3,false,{"area":1,"opening":[350,200,14]}],
- ["오로라","우울","전열","탱커",["오로롱"],"마법","aurora",{"stats":[2743,248,258],"help":[16,10,3]},3,false,{"aid":"조건부","opening":[400,350,25],"guard":[32,10,3]}],
+ ["오로라","우울","전열","탱커",["오로롱"],"마법","aurora",{"stats":[2743,248,258],"help":[16,10,3]},3,false,{"aid":"조건부","opening":[400,350,25],"guard":[32,10,"all"]}],
  ["오르","우울","후열","서포터",[],"마법","orr",{"effect":5,"reach":2,"steady":3,"extra":2},3,false,{"opening":[400,320,40]}],
- ["요미","우울","중열","딜러",[],"마법","yomi",{"hit":[143,60,990],"reach":5,"steady":5,"extra":9},3,true,{"area":1,"opening":[400,250,25],"guard":[40,6,2]}],
- ["죠안","우울","전체열","서포터",["마이볼"],"물리","joanne",{"effect":8,"reach":5,"steady":7,"extra":6},3,true,{"conditional":true,"opening":[480,340,40],"guard":[11,10,2]}],
+ ["요미","우울","중열","딜러",[],"마법","yomi",{"hit":[143,60,990],"reach":5,"steady":5,"extra":9},3,true,{"area":1,"opening":[400,250,25],"guard":[40,6,"enemyZone"]}],
+ ["죠안","우울","전체열","서포터",["마이볼"],"물리","joanne",{"effect":8,"reach":5,"steady":7,"extra":6},3,true,{"conditional":true,"opening":[480,340,40],"guard":[11,10,"priority"]}],
  ["쵸피","우울","중열","딜러",[],"물리","chopi",{"hit":[53,55,400],"reach":5,"steady":5,"extra":0},1,false,{"area":1,"opening":[290,0,15]}],
  ["코미","우울","전열","탱커",[],"물리","kommy",{"stats":[2338,166,179],"regen":[12,4],"immune":4},3,false,{"opening":[510,0,18]}],
  ["키디언","우울","전열","딜러",["아가용"],"물리","kidian",{"hit":[63,80,580],"reach":1,"steady":5,"extra":1},3,false,{"opening":[350,306,28]}],

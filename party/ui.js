@@ -9,6 +9,12 @@ const sample=new Set(parseNames('왕르핀 실비아 벨라 모모 우이 비비
 const preferred=[...new Set([...invasionGuide.map(n=>byName.get(norm(n))),...parseNames('시온 우로스 네티 셀리네 힐데 코미 에르핀 피코라 리코타 우이(기억) 뮤트').found])];
 const priority=new Set(preferred);
 const ordered=[...preferred.map(i=>pool[i]),...pool.filter(p=>!priority.has(p.id)).sort((a,b)=>a.name.localeCompare(b.name,'ko'))];
+// Presentation only. Never sort the pool used by the party engine.
+const listInfo=rows.map(([,,,,,,,tier,stars,eldyne])=>({
+ tier,stars,eldyne,grade:eldyne?'엘다인':stars+'성'
+}));
+const laneButtons=$('#laneFilters');
+let laneFilter='';
 const storeKey='trickcal.beginner.inv.1';
 let inspected=null;
 let selected=new Set(),locked=new Set(),filter=-1,results=null,swap=null,chosenTeam=null,toastTimer;
@@ -30,14 +36,36 @@ function notify(msg,action){
  if(action){const btn=document.createElement('button');btn.textContent='되돌리기';btn.onclick=()=>{box.hidden=true;action()};box.append(btn)}
  toastTimer=setTimeout(()=>box.hidden=true,action?5400:2100);
 }
-function rowButton(p){
- const own=selected.has(p.id),description=p.name+' · '+p.trait+' '+p.lane+' '+duty(p);
- return '<button data-pick="'+p.id+'" aria-pressed="'+own+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'><span class="orb">'+portrait(p)+'</span><span class="name">'+p.short+'</span><i class="mark">'+icon('check')+'</i></button>';
+function gradeMark(p){
+ const {stars,eldyne,grade}=listInfo[p.id];
+ return '<span aria-hidden="true" class="grade '+(eldyne?'eldyne':'stars-'+stars)+'" title="'+grade+'">'+
+  (eldyne?'✦ 엘다인':'★'.repeat(stars))+'</span>';
 }
+function rowButton(p){
+ const m=listInfo[p.id],own=selected.has(p.id);
+ const description=p.name+' · '+p.trait+' '+p.lane+' '+duty(p)+' · '+m.grade+' · '+guideTierNames[m.tier];
+ return '<button data-pick="'+p.id+'" aria-pressed="'+own+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'><span class="orb">'+portrait(p)+gradeMark(p)+'</span><span class="name">'+p.short+'</span><i class="mark">'+icon('check')+'</i></button>';
+}
+function listMarkup(items){
+ const mode=$('#order').value;
+ if(mode==='name')items.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+ if(mode==='guide'||mode==='name')return items.map(rowButton).join('');
+ const byTier=mode==='tier';
+ const groups=byTier?Object.values(guideTierNames):['엘다인','3성','2성','1성'];
+ return groups.map((name,index)=>{
+  const group=items.filter(p=>{
+   const m=listInfo[p.id];
+   return (byTier?guideTierNames[m.tier]:m.grade)===name;
+  });
+  if(!group.length)return '';
+  return '<h4 class="list-group group-'+index+'">'+name+' <small>'+group.length+'명</small></h4>'+group.map(rowButton).join('');
+ }).join('');
+}
+$('#filters').innerHTML=['전체',...traits].map((t,i)=>'<button type="button" data-filter="'+(i-1)+'">'+t+'</button>').join('');
 function showList(reset=true){
  const query=norm($('#q').value),mine=$('#owned').checked;
- // Keep the tapped button and the current scroll position when the grid is unchanged.
- if(!reset&&!mine&&!query){
+ // A selection does not change a normal grid. Keep its scroll position and focus.
+ if(!reset&&!mine){
   for(const button of $('#list').querySelectorAll('[data-pick]')){
    const pressed=String(selected.has(+button.dataset.pick));
    if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
@@ -45,16 +73,19 @@ function showList(reset=true){
   return;
  }
  const parsed=query?parseNames($('#q').value).found:[];
- const multi=parsed.length>1;
  const items=ordered.filter(p=>{
-  if(query)return (multi&&parsed.includes(p.id))||[p.name,...p.aliases].some(k=>norm(k).includes(query));
-  return (!mine||selected.has(p.id))&&(filter<0||filter===p.c);
+  if(mine&&!selected.has(p.id))return false;
+  if(filter>=0&&filter!==p.c)return false;
+  if(laneFilter&&p.lane!==laneFilter)return false;
+  return !query||(parsed.length>1&&parsed.includes(p.id))||[p.name,...p.aliases].some(k=>norm(k).includes(query));
  });
  const list=$('#list'),y=list.scrollTop;
  $('#wipe').hidden=!$('#q').value;
  $('#matches').textContent=items.length+'명';
- $('#filters').innerHTML=['전체',...traits].map((t,i)=>'<button data-filter="'+(i-1)+'" aria-pressed="'+(i-1===filter)+'">'+t+'</button>').join('');
- list.innerHTML=items.map(rowButton).join('')||'<p>'+(query?'이름을 확인해 줘. 쉼표로 여러 명을 추가할 수도 있어.':mine?'선택한 사도가 없어. 필터를 바꿔 봐.':'다른 성격을 골라 봐.')+'</p>';
+ for(const b of $('#filters').children)b.setAttribute('aria-pressed',+b.dataset.filter===filter);
+ for(const b of laneButtons.children)b.setAttribute('aria-pressed',b.dataset.lane===laneFilter);
+ const empty=mine&&!selected.size?'선택한 사도가 없어.':query?'검색어와 필터를 확인해 줘.':'조건에 맞는 사도가 없어.';
+ list.innerHTML=items.length?listMarkup(items):'<p>'+empty+' <button type="button" data-clear-list>필터 초기화</button></p>';
  list.scrollTop=reset?0:y;
 }
 const overview=$('#chosen'),faces=$('#pickedFaces'),roster=$('#roster');
@@ -110,7 +141,7 @@ function showRoster(){
  const chips=$('.chips'),top=chips.scrollTop;
  chips.innerHTML=[...selected].map(i=>{
   const pin=pins.has(i),auto=i===royalId;
-  return '<div class="chip '+(pin?'pinned':'')+'"><button data-lock="'+i+'" aria-label="'+label(i)+(auto?' 0순위 자동 고정':' 고정')+'" aria-pressed="'+pin+'"'+(auto?' disabled':'')+'>'+icon('star')+portrait(pool[i])+label(i)+(auto?' · 0순위':'')+'</button><button data-del="'+i+'" aria-label="'+label(i)+' 빼기">'+icon('close')+'</button></div>';
+  return '<div class="chip '+(pin?'pinned':'')+'"><button data-lock="'+i+'" aria-label="'+label(i)+' · '+listInfo[i].grade+(auto?' 0순위 자동 고정':' 고정')+'" aria-pressed="'+pin+'"'+(auto?' disabled':'')+'>'+icon('star')+'<span class="roster-photo">'+portrait(pool[i])+gradeMark(pool[i])+'</span>'+label(i)+(auto?' · 0순위':'')+'</button><button data-del="'+i+'" aria-label="'+label(i)+' 빼기">'+icon('close')+'</button></div>';
  }).join('');
  chips.scrollTop=top;
 }
@@ -137,7 +168,10 @@ roster.addEventListener('click',e=>{
  if(roster.open&&focus)roster.querySelector(focus)?.focus({preventScroll:true});
 });
 function clearSearch(){
- $('#q').value='';$('#feedback').textContent='';filter=-1;$('#owned').checked=false;
+ $('#q').value='';$('#feedback').textContent='';
+}
+function resetFilters(){
+ clearSearch();filter=-1;laneFilter='';$('#owned').checked=false;
 }
 // A shorter result can reduce the page's scroll range on a wide screen.
 // Keep just the visible space until the user scrolls back up.
@@ -159,9 +193,7 @@ function update(reset=false){
 function toggle(id){
  $('#notice').hidden=true;const add=!selected.has(id);
  if(!add){selected.delete(id);locked.delete(id)}else selected.add(id);
- const clear=!!$('#q').value;
- if(clear)clearSearch();
- update(clear);
+ update();
 }
 function pin(id){
  if(id===royalId)return;
@@ -358,7 +390,7 @@ function copyParty(){
  function fallback(){const d=$('#copyBox');d.querySelector('textarea').value=text;d.showModal();d.querySelector('textarea').select()}
  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>notify('파티를 복사했어.')).catch(fallback);else fallback();
 }
-function example(){$('#notice').hidden=true;selected=new Set(sample);locked.clear();clearSearch();update(true)}
+function example(){$('#notice').hidden=true;selected=new Set(sample);locked.clear();resetFilters();update(true)}
 $('#form').onsubmit=e=>{
  e.preventDefault();
  const {found,unknown}=parseNames($('#q').value);
@@ -368,21 +400,23 @@ $('#form').onsubmit=e=>{
  if(unknown.length){$('#feedback').textContent='다시 확인할 이름 · '+unknown.join(', ');$('#q').value=unknown.join(', ');showList()}
  else if(old===selected.size)$('#feedback').textContent='이미 명단에 있는 사도야.';
 };
-$('#q').oninput=()=>{$('#feedback').textContent='';filter=-1;$('#owned').checked=false;showList()};
+$('#q').oninput=()=>{$('#feedback').textContent='';showList()};
 $('#q').onpaste=e=>{const s=e.clipboardData?.getData('text/plain');if(s&&/[\n\r]/.test(s)){e.preventDefault();const q=$('#q');q.setRangeText(s.replace(/[\n\r]+/g,', ').slice(0,3500),q.selectionStart,q.selectionEnd,'end');q.oninput()}};
 $('#wipe').onclick=()=>{clearSearch();showList();$('#q').focus()};
-$('#owned').onchange=()=>{$('#q').value='';$('#feedback').textContent='';showList()};
+$('#owned').onchange=$('#order').onchange=()=>showList();
 $('#reset').onclick=()=>{
  if(!selected.size)return example();
  const oldSel=[...selected],oldLock=[...locked];
- selected.clear();locked.clear();clearSearch();update(true);
- notify('명단을 비웠어.',()=>{if(!selected.size){selected=new Set(oldSel);locked=new Set(oldLock);clearSearch();update(true)}});
+ selected.clear();locked.clear();resetFilters();update(true);
+ notify('명단을 비웠어.',()=>{if(!selected.size){selected=new Set(oldSel);locked=new Set(oldLock);resetFilters();update(true)}});
 };
 $('#picker').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
  if('pick'in d)toggle(+d.pick);
- if('filter'in d){filter=+d.filter;$('#q').value='';$('#feedback').textContent='';showList()}
+ if('filter'in d){filter=+d.filter;showList()}
+ if('lane'in d){laneFilter=d.lane;showList()}
+ if('clearList'in d){resetFilters();showList()}
 });
 $('#answer').onchange=e=>{
  const field=e.target.dataset.versus;

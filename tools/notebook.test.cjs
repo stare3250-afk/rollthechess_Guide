@@ -98,6 +98,17 @@ assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>
 assert.equal(run('illustration({id:"no-image"})'),'');
 const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
 const cardIds=html=>Array.from(html.matchAll(/class="save" type="button" data-id="([a-z0-9-]+)"/g),m=>m[1]);
+// The party builder runs on its own page, outside the article viewer.
+for(const html of [front,mobileHome,run('beginner()'),run('mobileStudy()'),run('all("battle","newbie")'),run('results("침략 파티")'),run('results("덱추천")')]){
+  assert.equal(linked(html).filter(id=>id==='invasion-party').length,1);
+  assert.ok(html.includes('data-guide="invasion-party" href="./party/" data-original'));
+}
+for(const html of [front,mobileHome]){
+  const party=html.indexOf('class="party-shortcut"');
+  assert.ok(html.indexOf('class="starter"')<party&&party<html.indexOf('class="quick-links"'));
+}
+assert.ok(!linked(run('all("external")')).includes('invasion-party'));
+assert.ok(fs.existsSync(path.resolve(__dirname,'../party/index.html')));
 for(const view of ['beginner()','all("start","newbie")','all("hero")','all("tools")','results("사도 추천")','results("스킬표")','results("손리세 추천표")']){
   const html=run(view);
   assert.deepEqual(cardIds(html).filter(id=>['pick','recommend'].includes(id)),['pick']);

@@ -15,6 +15,7 @@ catalog.guides=catalog.guides.filter(g=>!suspended.has(g.id));
 catalog.shortcuts=catalog.shortcuts.filter(([id])=>!suspended.has(id));
 catalog.suggestions=catalog.suggestions.filter(id=>!suspended.has(id)&&!['caution','season'].includes(catalog.statuses?.[id]));
 function sourceKind(g){
+  if(g.id==='invasion-party')return '';
   if(/^https:\/\/(?:gall|m)\.dcinside\.com\//.test(g.url))return '';
   if(/^https:\/\/docs\.google\.com\//.test(g.url))return '외부 문서';
   if(/^https:\/\/(?:www\.)?youtube\.com\//.test(g.url))return '외부 영상';
@@ -164,7 +165,11 @@ function recordVisit(e){
 }
 content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
-const guideLink=(g,inPhone=false)=>`data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.edition||g.url)}`;
+const guideLink=(g,inPhone=false)=>{
+  // Local tools need the full page, including when launched from bookmarked rows.
+  if(g.id==='invasion-party')return 'data-guide="invasion-party" href="./party/" data-original';
+  return `data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.edition||g.url)}`;
+};
 // Show the publisher, including the account for independently run GitHub Pages.
 const publishers={
   'epidgames.oqupie.com':['에피드 고객센터','globe'],
@@ -457,6 +462,17 @@ function quickLinks(){
     </a>`;
   }).join('')}</nav>`;
 }
+function partyShortcut(){
+  const g=byId.get('invasion-party');
+  if(!g)return '';
+  const faces=['ui','erpin-royale','vela'].map(file=>
+    `<img src="./party/portraits/${file}.webp" width="42" height="42" alt="" decoding="async">`).join('');
+  return `<a class="party-shortcut" ${guideLink(g)}>
+    <span class="party-faces" aria-hidden="true">${faces}</span>
+    <span class="party-title"><strong>${esc(g.title)}</strong><small>보유 사도로 6인 파티 추천</small></span>
+    ${svg('next')}
+  </a>`;
+}
 function home(selection){
   const compact=!!mobile?.matches;
   const schedule=window.guideAgenda?.home(lounge?.events,compact)||'';
@@ -475,10 +491,10 @@ function home(selection){
   const stats='<div id="home-stats"></div>';
   // Keep DOM and keyboard order in sync with each layout.
   const sections=compact?[
-    schedule,starter,quickLinks(),shelf,lunch,
+    schedule,starter,partyShortcut(),quickLinks(),shelf,lunch,
     `<aside class="home-feed" aria-label="소식과 전투 기록">${news}${stats}</aside>`
   ]:[
-    `<div class="guide-column">${starter}${quickLinks()}${shelf}${news}</div>`,
+    `<div class="guide-column">${starter}${partyShortcut()}${quickLinks()}${shelf}${news}</div>`,
     `<aside class="home-feed" aria-label="일정과 전투 기록">${schedule}${lunch}${stats}</aside>`
   ];
   return `<div class="toc">
@@ -620,7 +636,7 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const context=isGuideNote(g)?`<span class="note-parent">${esc(byId.get(g.parent).title)}</span>`:'';
   return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div>${context}<strong>${esc(g.title)}</strong>
-      <small>${badge}${esc(g.summary)}</small>${stamps(g)}</div>${svg(g.id==='pve'?'next':'out')}</a>
+      <small>${badge}${esc(g.summary)}</small>${stamps(g)}</div>${svg(g.id==='pve'||g.id==='invasion-party'?'next':'out')}</a>
     ${saveButton(g)}
     ${includePanel?collectionPanel(g.id):''}
   </div>`;
@@ -1348,7 +1364,7 @@ function pulse(el,frames,duration=275){
 }
 // Pointer feedback is independent of activation. Let the browser handle links,
 // touch scrolling, long presses and keyboard clicks as usual.
-const touchTargets='.quick-links a,.reading summary,.guide-notes summary,.note-row a,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
+const touchTargets='.party-shortcut,.quick-links a,.reading summary,.guide-notes summary,.note-row a,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
 let held=null,coverPress=null,tapEffect=null;
 function unmodified(e){
   return !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey;

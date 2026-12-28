@@ -295,3 +295,29 @@ textarea{width:100%;height:170px;margin:16px 0;border:1px solid var(--line);bord
  #list.with-review .orb{width:49px;height:52px}
  #list.with-review .mark{left:40px}
 }
+
+/* Missing roles belong to the party, not to any one row of the board. */
+.vacancies{display:flex;gap:9px;margin-top:15px}
+.vacancy{--accent:#8a4b12;--edge:#d59b51;--wash:#fff6df;flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:94px;padding:12px 5px;border-radius:15px;background:var(--wash);border:2px dashed var(--edge);color:var(--accent);text-align:center;line-height:1.25}
+.vacancy.sword{--accent:#a43730;--edge:#e89785;--wash:#fff0ea}
+.vacancy.shield{--accent:#2b5489;--edge:#82a8d7;--wash:#edf5ff}
+.vacancy.heart{--accent:#09634f;--edge:#64b69b;--wash:#e7f8ef}
+.vacancy svg{width:34px;height:34px;stroke-width:1.9}
+.vacancy strong{font-family:var(--pop);font-size:1.42rem;font-weight:900}
+.vacancy span{font-size:1rem;font-weight:750}
+.vacancy:not(:only-child){flex-direction:column}
+.vacancy:only-child{gap:10px;flex-wrap:wrap}
+.vacancy:only-child strong{font-size:clamp(1.6rem,4vw,1.95rem)}
+.vacancy:only-child span{font-size:1.28rem}
+.vacancy-count{font-size:1rem;text-align:center;margin-top:10px;color:var(--ink)}
+.vacancy-count b{color:#a54020}
+@media(max-width:885px){
+ #jump.incomplete{background:#99441f;box-shadow:0 4px #6a2d12,0 4px 16px #46271930;font-size:1.08rem;white-space:nowrap;max-width:calc(100% - 24px)}
+}
+@media(max-width:430px){
+ .vacancies{gap:6px;margin-top:12px}
+ .vacancy{min-height:84px;padding:10px 2px}
+ .vacancy:not(:only-child) strong{font-size:1.25rem}
+ .vacancy:not(:only-child) span{font-size:.94rem}
+ .vacancy:not(:only-child) svg{width:28px;height:28px}
+}

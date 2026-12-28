@@ -365,17 +365,27 @@ function comparePanel(team){
  '<div class="diffskill"><p><strong>'+p.short+' · '+fitNames[p.fit]+'</strong> '+p.use+'</p><p><strong>'+q.short+' · '+fitNames[q.fit]+'</strong> '+q.use+'</p></div>'+
  '<div class="line bottom"><strong>'+diff+'</strong><button class="light" data-swap="'+(swap!==null?-1:inspected)+'">'+(swap!==null?'기본 추천으로':'교체안 보기')+'</button></div></section>';
 }
-function partial(){
- const {need,missing,release,suggestions,blocked}=gapsFor(selected,locked);
+const roleIcons={'딜러':'sword','탱커':'shield','힐러':'heart'};
+function vacancyPanel(need,missing){
+ if(!need&&!missing.length)return '';
+ // Capacity and missing roles overlap. A required healer can also fill an open slot.
+ const roles=missing.map(role=>{
+  const symbol=roleIcons[role];
+  return '<div class="vacancy '+symbol+'">'+icon(symbol)+'<strong>'+role+'</strong><span>1명 필요</span></div>';
+ });
+ if(!roles.length)roles.push('<div class="vacancy">'+icon('group')+'<strong>'+need+'명 더 필요해</strong></div>');
+ const note=missing.length&&need>missing.length?'<p class="vacancy-count">이 역할을 포함해 <b>'+need+'명</b>을 더 골라 줘.</p>':'';
+ return '<div class="vacancies">'+roles.join('')+'</div>'+note;
+}
+function partial({need,missing,release,suggestions,blocked}){
  const pins=requiredPicks(selected,locked);
  const picked=[...pins,...[...selected].filter(i=>!pins.has(i))],{positions}=place(picked);
  const rows=lanes.map((l,j)=>picked.filter((i,k)=>positions[k]===j));
- const title=need?'배치할 사도 '+need+'명이 더 필요해':missing.length?missing.join('·')+' 자리가 비어 있어':release.length||blocked?'고정한 자리를 확인해 줘':'성격 조합을 맞출 수 없어';
+ const title=need||missing.length?'부족한 자리':release.length||blocked?'고정한 자리를 확인해 줘':'성격 조합을 맞출 수 없어';
  const slot=(id)=>{const p=pool[id];return '<div class="slot" '+tint(p.c)+'><span class="face">'+portrait(p)+'</span><div><b>'+p.short+'</b><span class="sub">'+p.trait+' '+duty(p)+'</span></div></div>'};
  const board=need&&picked.length<6?'<div class="board">'+rows.map((col,j)=>'<section class="lane"><h3>'+lanes[j]+'</h3>'+(col.slice(0,3).map(slot).join('')||'<div class="blank">빈 열</div>')+'</section>').join('')+'</div>':'';
  const traitsInRoster=traits.map((name,i)=>{const n=picked.filter(id=>pool[id].c===i).length;return n?name+' '+n+'명':''}).filter(Boolean);
  const hints=[];
- if(missing.length)hints.push('부족한 역할　'+missing.join('·')+'<br>');
  if(missing.includes('힐러'))hints.push('‘힐러순’에서 주 힐러를 골라 줘. 보호막과 보조 회복만으로는 힐러 자리를 채울 수 없어.');
  if(need&&picked.length>6-need)hints.push('한 열에 3명까지 배치할 수 있어. '+lanes.filter((l,j)=>rows[j].length<3).join(' 또는 ')+' 사도를 더 골라 줘.');
  if(release.length)hints.push(fmt(release.map(label))+' 고정을 풀면 지금 보유한 사도만으로 편성할 수 있어.');
@@ -386,16 +396,29 @@ function partial(){
   const p=pool[id];return '<button data-own="'+id+'" aria-label="'+p.name+' 보유 명단에 추가">'+portrait(p)+'<span><b>'+p.short+'</b><small>'+p.trait+' · '+p.lane+' · '+duty(p)+'</small></span><em>'+patternName(pattern)+'</em><strong>+ 추가</strong></button>';
  }).join('')+'</div></section>':'';
  return '<div class="line"><h2>'+icon('star')+title+'</h2><button class="guide-btn" data-how>편성 조건 ↗</button></div>'+
+  vacancyPanel(need,missing)+
+  (hints.length?'<p class="warn">'+hints.join(' ')+'</p>':'')+
   '<p class="baseonly"><b>4+2 · 2+2+2 · 6단일</b> 딜러·탱커·힐러 최소 1명씩</p>'+
-  '<p class="basis">보유 성격　'+traitsInRoster.join(' · ')+'</p>'+board+
-  '<p class="warn">'+hints.join(' ')+'</p>'+advice;
+  '<p class="basis">보유 성격　'+traitsInRoster.join(' · ')+'</p>'+board+advice;
 }
 function render(){
  const demo=!selected.size;
  const ids=demo?sample:selected;
  const team=recommend(ids,locked);
  const answer=$('#answer');
- if(!team){chosenTeam=null;results=[];swap=null;inspected=null;answer.innerHTML=partial();return jump()}
+ const jumpButton=$('#jump');
+ if(!team){
+  chosenTeam=null;results=[];swap=null;inspected=null;
+  const gaps=gapsFor(selected,locked);
+  const {need,missing,release,blocked}=gaps;
+  answer.innerHTML=partial(gaps);
+  const message=missing.length?missing.join('·')+' 필요':need?need+'명 더 필요해':release.length||blocked?'고정 확인':'성격 조합 확인';
+  jumpButton.classList.add('incomplete');
+  jumpButton.textContent=message+' ↓';
+  return jump();
+ }
+ jumpButton.classList.remove('incomplete');
+ jumpButton.textContent='추천 파티 보기';
  results=changes(team,ids,locked);
  if(swap!==null&&!results[swap])swap=null;
  chosenTeam=swap===null?team:results[swap].test;
@@ -413,7 +436,6 @@ function render(){
 function jump(){
  const b=$('#jump'),r=$('#answer').getBoundingClientRect();
  b.hidden=!selected.size||r.top<innerHeight*.72;
- b.textContent=chosenTeam?'추천 파티 보기':'채울 자리 확인';
 }
 function copyParty(){
  const t=chosenTeam;let k=0;

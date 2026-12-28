@@ -9,23 +9,44 @@ function supportRating(profile,ticks,isShield=false){
   [...profile,speed];
  return {parts,score:parts.reduce((a,b)=>a+b,0),ticks,lane:lane||''};
 }
+// Normalize a first cast + two attacks to 120 ATK. If a base stat isn't
+// available, compare the coefficients alone. Heals use a 2000 HP target.
+function openingRating(p){
+ let value=p.effect;
+ if(p.hit){
+  const [atk,basic,cast]=p.hit;
+  value=(atk===null?1:atk/120)*(basic*2+cast)/100;
+ }else if(p.recovery){
+  const [atk,hp,coeff]=p.recovery;
+  value=(hp+atk*coeff/2000)/3;
+ }
+ return [Math.min(10,Math.round(value))+p.reach+p.steady,p.extra];
+}
+// Direct ally mitigation only. Give restricted effects half credit. Scope
+// approximates the number of allies protected in a six-member party.
+function guardValue(guard,ticks){
+ if(!guard)return 0;
+ const [pct,seconds,scope,limit]=guard;
+ // A late first cast covers less of the opening wave.
+ const strength=Math.min(1,pct/30)*Math.min(1,seconds/6)*10/Math.max(10,ticks);
+ return Math.max(1,Math.round(6*strength*[0,1/3,.8,1][scope]*(limit ? .5 : 1)));
+}
 // Compare a physical wave and a magic wave equally. In each case start at half
 // HP, then take another 50% of max HP evenly over 6 s after the first cast.
 // These are scoring assumptions, not an in-game damage or healing formula.
-function tankRating(p,shield){
- const [hp,physical,magic,crit,critDamage]=p.stats;
+function tankRating(p,shield,guard){
+ const [hp,crit,critDamage]=p.stats;
  // Fixed scales near the upper end of KR Lv.1 base stats. Adding a new tank
  // or changing the owned roster must not rescale everyone else's rating.
  const fraction=(n,scale)=>Math.min(1,n/scale);
- const base=9*fraction(hp,3000)+5*fraction((physical+magic)/2,280)
-  +fraction(crit,280)+fraction(critDamage,280);
+ const base=14*fraction(hp,3000)+fraction(crit,280)+fraction(critDamage,280);
  const seconds=6,damage=50;
  const uptime=([,duration=seconds])=>fraction(duration,seconds);
  const effect=profile=>profile?profile[0]*uptime(profile):0;
- const heal=(p.heal||0)+(p.basicHeal||0)+(p.lostHeal||0)/2+seconds*effect(p.regen);
+ const heal=(p.heal||0)+2*(p.basicHeal||0)+(p.lostHeal||0)/2+seconds*effect(p.regen);
  const wall=p.barrier||shield;
  const absorb=wall?Math.min(wall[0],damage*uptime(wall)):0;
- const reduction=effect(p.reduce||p.teamReduce)*damage/100;
+ const reduction=effect(p.reduce||(guard?.[2]===3&&guard))*damage/100;
  function saved(type){
   const protection=p.only&&p.only!==type?0:absorb+reduction;
   return Math.min(damage,heal+effect(p.teamHP)+protection);
@@ -33,8 +54,12 @@ function tankRating(p,shield){
  const sustain=9*(saved('physical')+saved('magic'))/(2*damage);
  // Count the strongest shared effect once. A 40% full-party effect gives
  // 8 points. Personal barriers never give ally points or fill a healer slot.
- const shared=shield||p.teamReduce||p.teamHP||p.help;
- const support=shared?8*fraction(effect(shared),40)*shared[2]/3:0;
+ const shared=shield||p.teamHP||p.help;
+ let support=shared?8*fraction(effect(shared),40)*shared[2]/3:0;
+ if(p.allyHeal){
+  const [atk,pct,duration,targets]=p.allyHeal;
+  support=Math.max(support,2*targets*fraction(atk*pct*duration/2000,30));
+ }
  const control=(p.control||0)+((p.immune||0)+(p.weaken||0))/2;
  const diversion=6*fraction(effect(p.decoy),100);
  return [Math.round(base+sustain),Math.min(10,Math.round(support+control+diversion))];
@@ -48,9 +73,11 @@ function invasionScore(stars,standout,[primary,utility],ticks){
  return (stars===3?60:standout?55:20)+skill;
 }
 const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eldyne,skills],id)=>{
- const {area=0,mit=0,sp=0,taunt=0,aid,conditional,heal,shield,opening,standout=false}=skills;
+ const {area=0,guard,sp=0,taunt=0,aid,conditional,heal,shield,opening,standout=false}=skills;
  const [max,start,tick]=opening,ticks=Math.ceil((max-start)/tick);
- const ratings=role==='탱커'?tankRating(profile,shield):profile;
+ const mit=guardValue(guard,ticks);
+ const [primary,extra]=role==='탱커'?tankRating(profile,shield,guard):openingRating(profile);
+ const ratings=[primary,Math.min(10,extra+Math.ceil(mit/2))];
  const score=invasionScore(stars,standout,ratings,ticks);
  const recovery=supportRating(heal,ticks),barrier=supportRating(shield,ticks,true);
  const tank=+(role==='탱커'),deal=+(role==='딜러');
@@ -145,8 +172,8 @@ function compositionBonus(twoDealers,area,balanced,singleHealer,reliable,synergy
 function ranking(t){
  const bonus=compositionBonus(t.deal>=2,t.area>0,t.tank===1&&t.deal>=2&&t.deal<=3,
   t.healer===1,t.healScore>=7,t.synergy.value,t.royalFormation);
- const support=+(t.mit>0)+ +(t.sp>0)+ +(t.phys>0&&t.phys<t.deal)+ +(t.taunt>0)+ +(t.shield>0);
- return [6-t.oneStar,t.individual+bonus,t.threeStar,t.synergy.value,support,t.healScore,t.shieldScore];
+ const support=+(t.sp>0)+ +(t.phys>0&&t.phys<t.deal)+ +(t.taunt>0)+ +(t.shield>0);
+ return [6-t.oneStar,t.individual+bonus+t.mit,t.threeStar,t.synergy.value,support,t.healScore,t.shieldScore];
 }
 function difference(a,b){return a.rank.findIndex((v,i)=>v!==b.rank[i])}
 function compare(a,b){
@@ -165,7 +192,7 @@ function evaluate(ids){
   t.oneStar+=+(p.stars===1);t.threeStar+=+(p.stars===3);
   t.individual+=p.score;
   t.tank+=p.tank;t.deal+=p.deal;t.healer+=p.healer;t.shield+=+(shield>0);
-  t.phys+=p.phys;t.area+=p.area;t.mit+=p.mit;t.sp+=p.sp;t.taunt+=p.taunt;
+  t.phys+=p.phys;t.area+=p.area;t.mit=Math.max(t.mit,p.mit);t.sp+=p.sp;t.taunt+=p.taunt;
  }
  const royal=ids.includes(royalId);
  t.synergy=harmony(counts,royal);
@@ -206,12 +233,14 @@ function recommend(selected,locked){
  }
  // The remaining list is score-sorted. Its next k entries are an upper
  // bound on any k picks, even before lane, role and trait restrictions.
- const prefix=[0],tail=[],nonOneLeft=[];
+ const prefix=[0],tail=[],nonOneLeft=[],bestGuard=[],pickedGuard=[0];
+ bestGuard[rest.length]=0;
  const nextRole=[1,2,4].map(bit=>({bit,next:[]}));
  tail[rest.length]=nonOneLeft[rest.length]=0;
  for(const id of rest)prefix.push(prefix.at(-1)+pool[id].score);
  for(let i=rest.length-1;i>=0;i--){
   tail[i]=tail[i+1]|lookup[rest[i]];
+  bestGuard[i]=Math.max(bestGuard[i+1],pool[rest[i]].mit);
   nonOneLeft[i]=nonOneLeft[i+1]+(pool[rest[i]].stars>1);
   for(const {bit,next} of nextRole)next[i]=(lookup[rest[i]]&bit)?i:next[i+1];
  }
@@ -219,6 +248,7 @@ function recommend(selected,locked){
  let best=null,flags=0,tanks=0,deals=0,heals=0,oneStar=0,individual=0;
  function push(id){
   const p=pool[id];path.push(id);counts[p.c]++;if(p.l>=0)fixed[p.l]++;
+  pickedGuard[path.length]=Math.max(pickedGuard[path.length-1],p.mit);
   individual+=p.score;oneStar+=+(p.stars===1);
   tanks+=p.tank;deals+=p.deal;heals+=p.healer;flags|=lookup[id];
  }
@@ -246,7 +276,8 @@ function recommend(selected,locked){
   const bonus=compositionBonus(enough,!!((flags|tail[start])&8),tanks<=1&&deals<=3&&enough,
    heals<=1,true,100,formationBound(start,slots));
   // Keep equal scores for the remaining tiebreakers.
-  return ceiling+bonus>=best.rank[1];
+  const guard=Math.max(pickedGuard[path.length],slots?bestGuard[start]:0);
+  return ceiling+bonus+guard>=best.rank[1];
  }
  function visit(start){
   const slots=6-path.length;

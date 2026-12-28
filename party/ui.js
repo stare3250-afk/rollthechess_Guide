@@ -7,9 +7,9 @@ function duty(p){
  if(p.tank||p.deal)return p.role;
  if(p.healer)return '힐러';
  if(p.barrier)return '보호막';
- if(p.mit)return '피해 경감';
+ if(p.mit>=2)return '피해 경감';
  if(p.sp)return 'SP 지원';
- return p.aid==='기본'?'보조 회복':'지원';
+ return p.aid?'보조 회복':'지원';
 }
 const sample=new Set(parseNames('왕르핀 실비아 벨라 모모 우이 비비(신성) 슈로 우로스 힐데').found);
 const ordered=pool.map(p=>p.id).sort(scoreFirst).map(i=>pool[i]);

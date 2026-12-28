@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
-const {rows,tankRating,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
- vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
+const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
+ vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
 function ids(s){
  const r=parseNames(s);
  assert.equal(r.unknown.length,0,s);
@@ -33,9 +33,11 @@ test('사도 정보와 침략 점수, 회복·보호막 점수의 범위',()=>{
 test('탱커는 기본 능력치와 자기 생존 효과를 쓰고, 전용 방어는 해당 피해에만 적용한다',()=>{
  for(const p of pool.filter(p=>p.tank)){
   const profile=rows[p.id][7];
-  assert.equal(profile.stats.length,5,p.name);
+  assert.equal(profile.stats.length,3,p.name);
   assert.ok(profile.stats.every(x=>Number.isFinite(x)&&x>0),p.name);
-  assert.deepEqual(p.ratings,tankRating(profile,rows[p.id][10].shield),p.name);
+  const {shield,guard}=rows[p.id][10];
+  const [primary,other]=tankRating(profile,shield,guard);
+  assert.deepEqual([...p.ratings],[primary,Math.min(10,other+Math.ceil(p.mit/2))],p.name);
  }
  const k=hero('코미'),b=hero('빅우드');
  assert.deepEqual([k.ticks,...k.ratings,k.score],[29,21,2,84]);
@@ -49,6 +51,34 @@ test('탱커는 기본 능력치와 자기 생존 효과를 쓰고, 전용 방�
  assert.ok(tankRating({...wood,barrier:null})[0]<b.ratings[0]);
  assert.ok(tankRating({...kommy,regen:[12,2]})[0]<k.ratings[0]);
  assert.ok(tankRating({...wood,stats:kommy.stats})[0]>b.ratings[0]);
+});
+test('아군 피감은 범위·유형·지속·첫 발동에 따라 가중하고 파티에는 최댓값만 적용한다',()=>{
+ assert.equal(guardValue([30,6,3],5),6);
+ for(const [guard,ticks] of [[[30,6,1],5],[[30,6,3,'magic'],5],[[30,2,3],5],[[30,6,3],21]]){
+  assert.ok(guardValue(guard,ticks)<6);
+ }
+ for(const [name,points] of Object.entries({'오로라':6,'요미':5,'슈로':4,'캬롯':3,'죠안':2,'피코라':1,'로네':1,
+  '네르(빡침)':0,'에르핀(왕도)':0,'네티':0,'실비아':0,'벨벳':0,'코미(수영복)':0})){
+  assert.equal(hero(name).mit,points,name);
+ }
+ const fixed=ids('왕르핀 비비(신성) 벨라 모모 우이');
+ const guarded=evaluate([...fixed,hero('슈로').id]);
+ const plain=evaluate([...fixed,hero('우로스').id]);
+ assert.ok(eligible(guarded)&&eligible(plain));
+ assert.equal((guarded.rank[1]-guarded.individual)-(plain.rank[1]-plain.individual),4);
+ const multiple=evaluate(ids('왕르핀 마고 오로라 요미 슈로 모모'));
+ assert.ok(eligible(multiple));
+ assert.equal(multiple.mit,6);
+});
+test('초반 웨이브 역할과 왕르핀 우선순위',()=>{
+ const mute=hero('뮤트');
+ assert.deepEqual([mute.role,mute.deal,mute.healer,mute.sp,mute.area,mute.ticks],['서포터',0,0,1,0,32]);
+ assert.equal(hero('다야').area,1);
+ for(const name of ['멜루나','맛레페'])assert.ok(hero(name).aid&&!hero(name).healer);
+ assert.equal(hero('모모').score,hero('네르(빡침)').score);
+ const king=hero('왕르핀');
+ assert.equal(king.score,100);
+ assert.ok(pool.every(p=>p===king||p.score<king.score));
 });
 test('두 탱커로 모두 4+2가 될 때 코미가 우선이고 직접 고정은 유지된다',()=>{
  const fixed=ids('왕르핀 스패럿 리스티 시온 비비(신성)');

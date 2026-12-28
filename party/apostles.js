@@ -7,6 +7,8 @@
 // hit [공격력(미확인 null), 평타 %, 저학년 %] / recovery [공격력, 대상 HP %, 공격력 계수 합계 %]
 // healCap은 단발 회복의 강도 상한. 노어사 피코라는 강화 공격에 추가 회복이 없다.
 // effect 지원 강도(0~10), reach 적용 범위(0~7), steady 재현성(0~8), extra 부가 기여(0~10).
+// midEnhance [기본 강화타 %, 중열 훈련 강화타 %]는 중열 배치 시 강화타 1회의 차이만 반영.
+// investment는 다른 콘텐츠에서의 육성 활용도 가점. 어사이드 스킬과 별개로 평가.
 // standout은 3성과 경쟁할 2성. 첫 시전은 opening [최대 SP, 시작 SP, 틱당 SP]에서 계산.
 // area 광역, sp 아군 SP, taunt 도발, aid 보조 회복, conditional 조건부 보호막
 // heal [대상, 회복 기준, 지속] / shield [체력 %, 초, 대상, 제한 열]
@@ -52,7 +54,7 @@ const rows=[
  ["레이지","냉정","후열","딜러",[],"물리","lazy",{"hit":[68,50,115],"reach":6,"steady":6,"extra":0},1,false,{"area":1,"opening":[400,0,20]}],
  ["레테","냉정","전열","탱커",[],"물리","lethe",{"stats":[1815,148,158],"regen":[4.75,6]},2,false,{"opening":[450,0,26]}],
  ["리코타","냉정","전열","탱커",["리황"],"물리","ricota",{"stats":[2279,238,258],"reduce":[33,3],"help":[12,6,2],"allyHeal":[123,324,3,2]},3,false,{"aid":"기본","opening":[400,300,25]}],
- ["멜루나","냉정","후열","서포터",[],"마법","meluna",{"effect":4,"reach":7,"steady":1,"extra":0},3,false,{"aid":"조건부","opening":[400,0,30]}],
+ ["멜루나","냉정","후열","서포터",[],"마법","meluna",{"effect":1,"reach":7,"steady":0,"extra":0},3,false,{"aid":"조건부","opening":[400,0,30]}],
  ["바롱","냉정","전열","딜러",["재미의왕"],"마법","barong",{"hit":[130,80,315],"reach":1,"steady":4,"extra":3},3,false,{"opening":[240,160,40]}],
  ["베니(베니)","냉정","후열","딜러",["뻬니"],"물리","beni-beni",{"hit":[133,120,437],"reach":5,"steady":5,"extra":3},3,false,{"area":1,"opening":[400,250,25]}],
  ["벨벳","냉정","전열","탱커",["얼탱"],"물리","velvet",{"stats":[2779,149,143],"reduce":[19,4],"only":"physical","control":4},3,false,{"taunt":1,"opening":[400,0,26]}],
@@ -90,14 +92,14 @@ const rows=[
  ["셰이디","광기","전열","딜러",[],"물리","shady",{"hit":[90,95,593],"reach":1,"steady":4,"extra":3},3,false,{"opening":[350,245,15]}],
  ["스키아","광기","후열","딜러",[],"마법","skea",{"hit":[133,75,640],"reach":6,"steady":6,"extra":7},3,false,{"area":1,"opening":[400,200,25]}],
  ["시스트","광기","중열","딜러",[],"물리","sist",{"hit":[80,110,435],"reach":2,"steady":5,"extra":3},3,false,{"opening":[300,0,25]}],
- ["실비아","광기","전열","탱커",["은석","개볼빙"],"마법","silvia",{"stats":[2859,268,268],"regen":[6,30],"help":[56,30,2]},3,true,{"conditional":true,"opening":[400,100,25]}],
+ ["실비아","광기","전열","탱커",["은석","개볼빙"],"마법","silvia",{"stats":[2859,268,268],"regen":[6,30],"help":[56,30,2]},3,true,{"investment":5,"conditional":true,"opening":[400,100,25]}],
  ["아네트","광기","중열","서포터",[],"마법","arnet",{"effect":9,"reach":2,"steady":4,"extra":4},3,false,{"aid":"기본","opening":[400,200,25]}],
  ["앨리스","광기","중열","딜러",[],"마법","alice",{"hit":[123,50,438],"reach":5,"steady":3,"extra":3},3,false,{"area":1,"opening":[370,0,26]}],
  ["유미미","광기","후열","딜러",[],"물리","yumimi",{"hit":[66,60,285],"reach":1,"steady":6,"extra":0},1,false,{"opening":[400,0,20]}],
  ["이프리트","광기","전열","딜러",[],"마법","ifrit",{"hit":[61,55,170],"reach":5,"steady":5,"extra":1},2,false,{"area":1,"opening":[350,0,20]}],
  ["크레페(맛들림)","광기","중열","서포터",["크레페","맛레페"],"물리","crepe-tasteful",{"effect":3,"reach":5,"steady":2,"extra":1},3,false,{"aid":"기본","opening":[210,170,35],"guard":[8,12,"nearby","ranged"]}],
  ["클로에","광기","전열","탱커",["클황","건치"],"마법","chloe",{"stats":[2915,265,256],"barrier":[48,8]},3,true,{"opening":[400,240,16]}],
- ["티그(영웅)","광기","전체열","딜러",["영티"],"물리","tig-hero",{"hit":[143,170,1280],"reach":6,"steady":6,"extra":4},3,true,{"area":1,"opening":[400,0,25]}],
+ ["티그(영웅)","광기","전체열","딜러",["영티"],"물리","tig-hero",{"hit":[143,170,1280],"midEnhance":[460,855],"reach":6,"steady":6,"extra":4},3,true,{"area":1,"opening":[400,0,25]}],
  ["폴랑","광기","후열","서포터",[],"물리","polan",{"recovery":[108,0,805],"reach":7,"steady":6,"extra":7},3,false,{"heal":[3,2,2],"opening":[420,0,35]}],
  ["피라","광기","후열","서포터",[],"물리","pira",{"effect":4,"reach":5,"steady":5,"extra":2},3,false,{"opening":[400,260,25]}],
  ["하이디","광기","후열","딜러",["개씨궁"],"물리","heidi",{"hit":[128,100,0],"reach":1,"steady":4,"extra":3},3,false,{"opening":[375,0,25]}],

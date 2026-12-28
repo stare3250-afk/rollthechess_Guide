@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
-const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,eligible,requiredPicks}=
- vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,eligible,requiredPicks})');
+const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks}=
+ vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks})');
 function ids(s){
  const r=parseNames(s);
  assert.equal(r.unknown.length,0,s);
@@ -91,7 +91,7 @@ test('범위 피감과 무작위 피감이 함께 있어도 전원 피감 가점
  assert.ok(eligible(guarded)&&eligible(plain));
  assert.equal(plain.teamGuard,0);
  assert.equal(guarded.teamGuard,6);
- assert.equal((guarded.rank[2]-guarded.individual)-(plain.rank[2]-plain.individual),6);
+ assert.equal((guarded.rank[1]-guarded.individual)-(plain.rank[1]-plain.individual),6);
  const partial=evaluate(ids('왕르핀 캬롯 피코라 이드 슈로 셰이디(역전)'));
  assert.ok(eligible(partial));
  assert.equal(partial.teamGuard,0);
@@ -218,12 +218,14 @@ test('열 보호막은 같은 열의 아군이 필요하고 자유 배치로도 
  const full=ids('왕르핀 비비 모모 슈로 루드 바나');
  assert.ok(recommend(full,new Set()).shield);
 });
-test('힐러 두 명, 보호막 두 명, 힐과 보호막 모두 한 명 구성을 우선하고 직접 고정은 지킨다',()=>{
+test('힐·보호막 인원수로 순위를 매기지 않고 직접 고정을 지킨다',()=>{
  const fixed=ids('왕르핀 비비 란 캬롯 마요(멋짐)');
  for(const pair of ['아일라 스패럿','아일라 가비아','오팔 스패럿']){
   const duo=ids(pair),roster=fixed.concat(duo);
   const t=recommend(roster,new Set());
-  assert.equal(t.sustain,1,pair);
+  assert.equal(t.sustain,pair==='아일라 가비아'?1:2,pair);
+  // Keep the effects and team score fixed, varying only the number of providers.
+  assert.deepEqual(ranking({...t,sustain:1}),ranking({...t,sustain:3}));
   const pinned=recommend(roster,new Set(duo));
   assert.ok(eligible(pinned)&&pinned.sustain===2&&duo.every(i=>pinned.ids.includes(i)));
   const forced=recommend(roster.filter(i=>i!==hero('마요(멋짐)').id),new Set());
@@ -243,11 +245,57 @@ test('활발 4명을 억지로 채우기보다 우울 3성 두 명을 편성한�
  // 모모만 추가하면 나머지 활발 두 자리에 일반 2성이 필요하다.
  const mixed=recommend([...roster,hero('모모').id],new Set());
  assert.ok(mixed.ids.includes(hero('모모').id)&&mixed.threeStar===5);
- // 가비아와 우이를 함께 넣는 대신 한 명으로 유지한다. 순수 딜러를 더하면 4+2도 가능하다.
- const single=recommend([...roster,...ids('모모 슈로 우이')],new Set());
- assert.equal(single.sustain,1);
+ // 가비아와 우이를 함께 써서 왕르핀과 활발 4명을 갖춘다.
+ const together=recommend([...roster,...ids('모모 슈로 우이')],new Set());
+ assert.ok(together.royalFormation&&together.sustain===2&&ids('가비아 우이').every(i=>together.ids.includes(i)));
  const strong=recommend([...roster,...ids('모모 슈로 우이 란')],new Set());
  assert.ok(strong.royalFormation&&strong.ids.includes(hero('모모').id));
+});
+test('35명 명단에서 광기 영티·폴랑을 포함한 2+2+2가 냉정 조합보다 앞선다',()=>{
+ const roster=ids('왕르핀 스패럿 로네 마고 사리 스피키 알레트 큐이 레이지 멜루나 아야 에스피 칸타 파트라 영티 폴랑 셰이디 마요 마에스트로 2호 메죵 유미미 이프리트 마카샤 레비(졸업) 밍스 카렌 타이다 요미 아사나 레비 베루 실피르 쵸피 키샤 페스타');
+ assert.equal(roster.length,35);
+ const core=ids('왕르핀 스패럿 아사나 요미');
+ const old=evaluate([...core,...ids('아야 멜루나')]);
+ const target=evaluate([...core,...ids('영티 폴랑')]);
+ assert.ok(eligible(old)&&eligible(target));
+ assert.equal(target.synergy.value,old.synergy.value);
+ assert.equal(old.sustain,1);
+ assert.equal(target.sustain,2);
+ assert.ok(compare(target,old)<0);
+ for(const members of [roster,roster.slice().reverse()]){
+  const t=recommend(members,new Set());
+  assert.deepEqual(new Set(t.ids),new Set(target.ids));
+  assert.equal(t.synergy.pattern,'2+2+2');
+  assert.equal(t.positions[t.ids.indexOf(hero('영티').id)],1);
+  assert.equal(t.positions[t.ids.indexOf(hero('폴랑').id)],0);
+ }
+ assert.ok(hero('멜루나').score<75&&!hero('멜루나').sustain);
+});
+test('영티의 중열 강화타는 실제로 중열에 배치할 때만 반영한다',()=>{
+ const tig=hero('영티');
+ for(const [roster,middle] of [
+  ['왕르핀 스패럿 아사나 요미 영티 폴랑',true],
+  ['왕르핀 스패럿 키샤 요미 마에 영티',false],
+  ['왕르핀 비비 영티 셰이디 슈로 바나',false],
+  ['왕르핀 비비 영티 셰이디 죠안 스노키',true]
+ ]){
+  const team=ids(roster);
+  for(const order of [team,team.slice().reverse()]){
+   const t=evaluate(order);
+   assert.ok(eligible(t));
+   assert.equal(t.positions[t.ids.indexOf(tig.id)]===1,middle);
+   assert.equal(t.individual,team.reduce((s,id)=>s+pool[id].score,0)-(middle?0:5));
+  }
+ }
+});
+test('실비아는 육성 활용도만 가산하고 어사이드 SP와 자동 고정은 제외한다',()=>{
+ const silvia=hero('실비아'),netty=hero('네티');
+ assert.deepEqual([silvia.score,silvia.investment,silvia.sp,silvia.sustain],[95,5,0,0]);
+ const base=ids('왕르핀 스패럿 영티 폴랑 셰이디');
+ const roster=base.concat(silvia.id,netty.id);
+ assert.equal(requiredPicks(roster,new Set()).size,1);
+ assert.ok(recommend(roster,new Set(base)).ids.includes(silvia.id));
+ assert.ok(!recommend(roster,new Set([...base,netty.id])).ids.includes(silvia.id));
 });
 test('1성은 직접 고정했거나 편성에 필요한 경우에 남긴다',()=>{
  const list=ids('왕르핀 루드 마리 밍스 바나 마고 로네(시장) 리스티');

@@ -5,20 +5,23 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
-const {pool,parseNames,recommend,changes,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
- vm.runInNewContext(scripts.join('\n')+'\n({pool,parseNames,recommend,changes,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
+const {pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
+ vm.runInNewContext(scripts.join('\n')+'\n({pool,parseNames,recommend,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
 function ids(s){
  const r=parseNames(s);
  assert.equal(r.unknown.length,0,s);
  return r.found;
 }
 const hero=n=>pool[ids(n)[0]];
-test('침략 평가와 회복·보호막 점수의 범위',()=>{
+test('사도 정보와 침략 우선순위, 회복·보호막 점수의 범위',()=>{
  for(const p of pool){
-  assert.ok(p.use&&p.fit>0&&p.fit<=4,p.name);
+  assert.ok(Number.isInteger(p.fit)&&p.fit>0&&p.fit<=4,p.name);
+  assert.equal(hero(p.name).id,p.id);
+  assert.ok(fs.existsSync(path.join(__dirname,'..','party','portraits',p.file+'.webp')),p.name);
+  assert.ok([1,2,3].includes(p.stars)&&typeof p.eldyne==='boolean',p.name);
   assert.equal(!!p.healer,!!p.recovery);
   for(const score of [p.barrier,p.recovery].filter(Boolean)){
-   assert.ok(score.note&&score.score>=1&&score.score<=10,p.name);
+   assert.ok(score.score>=1&&score.score<=10,p.name);
    assert.equal(score.score,score.parts.reduce((a,b)=>a+b,0));
    assert.ok(Number.isFinite(score.ticks));
   }
@@ -53,12 +56,13 @@ test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우�
  assert.equal(hero('실비아').sp,0);
  assert.equal(hero('코미(수영복)').mit,0);
 });
-test('왕르핀 고정, 성격 조합과 역할 점수는 교체할 때도 유지된다',()=>{
+test('왕르핀 고정과 공명, 회복·보호막 점수는 실제 배치에 맞춰 계산한다',()=>{
  const roster=pool.map(p=>p.id),king=hero('왕르핀').id;
  const team=recommend(roster,new Set());
  assert.ok(team.royalFormation);
- for(const t of [team,...changes(team,roster,new Set()).map(c=>c.test)]){
-  assert.ok(t.ids.includes(king)&&eligible(t));
+ for(const id of roster){
+  const t=recommend(roster,new Set([id]));
+  assert.ok(t.ids.includes(king)&&t.ids.includes(id)&&eligible(t));
   assert.ok(['4+2','2+2+2','6'].includes(t.synergy.pattern));
   assert.equal(t.healScore,Math.max(...t.ids.map(i=>pool[i].recovery?.score||0)));
   assert.equal(t.shieldScore,Math.max(...t.ids.map(i=>shieldValue(pool[i],t.cols))));

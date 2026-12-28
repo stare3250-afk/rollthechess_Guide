@@ -10,14 +10,13 @@ function duty(p){
  if(p.barrier)return '보호막';
  if(p.mit)return '피해 경감';
  if(p.sp)return 'SP 지원';
- return p.flags.includes('h')?'보조 회복':'지원';
+ return p.aid==='기본'?'보조 회복':'지원';
 }
 const sample=new Set(parseNames('왕르핀 실비아 벨라 모모 우이 비비(신성) 슈로 우로스 힐데').found);
 const ordered=pool.map(p=>p.id).sort(fitFirst).map(i=>pool[i]);
-const listInfo=rows.map(([,,,,,,,,stars,eldyne])=>({stars,eldyne,grade:eldyne?'엘다인':stars+'성'}));
 const roleViews={
- heal:{key:'recovery',other:'aid',name:'힐러',minor:'보조 회복 · 힐러 자리 제외',factors:['대상','회복 기준','반복','첫 발동']},
- shield:{key:'barrier',other:'conditional',name:'아군 보호막',minor:'조건부 · 고학년 보호막',factors:['대상','비율','지속','첫 발동']}
+ heal:{key:'recovery',other:'aid',name:'힐러',minor:'보조 회복 · 힐러 자리 제외'},
+ shield:{key:'barrier',other:'conditional',name:'아군 보호막',minor:'조건부 · 고학년 보호막'}
 };
 for(const view of Object.values(roleViews)){
  const members=pool.filter(p=>p[view.key]);
@@ -30,8 +29,7 @@ for(const view of Object.values(roleViews)){
 const laneButtons=$('#laneFilters');
 let laneFilter='';
 const storeKey='trickcal.beginner.inv.1';
-let inspected=null;
-let selected=new Set(),locked=new Set(),filter=-1,results=null,swap=null,chosenTeam=null,toastTimer;
+let selected=new Set(),locked=new Set(),filter=-1,chosenTeam=null,toastTimer;
 const label=i=>pool[i].short;
 const toSet=names=>new Set(names.map(name=>byName.get(norm(name))).filter(i=>pool[i]));
 function cacheFail(){$('#storage').textContent='자동 저장이 꺼져 있어. 페이지를 닫기 전에 파티를 복사해 줘.'}
@@ -51,29 +49,27 @@ function notify(msg,action){
  toastTimer=setTimeout(()=>box.hidden=true,action?5400:2100);
 }
 function gradeMark(p){
- const {stars,eldyne,grade}=listInfo[p.id];
+ const {stars,eldyne,grade}=p;
  return '<span aria-hidden="true" class="grade '+(eldyne?'eldyne':'stars-'+stars)+'" title="'+grade+'">'+
   (eldyne?'✦ 엘다인':'★'.repeat(stars))+'</span>';
 }
-function rowButton(p,view,details){
- const m=listInfo[p.id],own=selected.has(p.id),r=view&&p[view.key];
- const rank=r?(r.tie?'공동 ':'')+r.rank+'위 · '+r.score+'점':view?(view.key==='recovery'?'보조 회복':'조건부'):fitNames[p.fit];
- const reason=view?(r?r.note:p[view.other]):p.use;
- const breakdown=r?view.factors.map((v,i)=>v+' '+r.parts[i]).join(' · ')+' ('+r.ticks+'틱)':'';
+function rowButton(p,view){
+ const r=view&&p[view.key];
+ const rank=r?(r.tie?'공동 ':'')+r.rank+'위 · '+r.score+'점':'';
  const meta=[p.trait,p.lane==='전체열'?'자유':p.lane,duty(p)].join(' ');
- const description=p.name+' · '+meta+' · '+m.grade+' · '+rank+' · '+reason+(breakdown?' '+breakdown:'');
- const name='<span class="name">'+p.short+'</span>';
- const labels=details?'<span class="review-copy"><span class="review-head">'+name+'<em>'+rank+'</em></span><span class="review-meta">'+meta+'</span><span class="review-text">'+reason+'</span>'+
-  (breakdown?'<span class="score-parts">'+breakdown+'</span>':'')+'</span>':name;
- return '<button data-pick="'+p.id+'" aria-pressed="'+own+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'><span class="orb">'+portrait(p)+gradeMark(p)+'</span>'+labels+'<i class="mark">'+icon('check')+'</i></button>';
+ const description=[p.name,meta,p.grade,rank].filter(Boolean).join(' · ');
+ return '<button data-pick="'+p.id+'" aria-pressed="'+selected.has(p.id)+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'>'+
+  '<span class="orb">'+portrait(p)+gradeMark(p)+'</span><span class="name">'+p.short+'</span>'+
+  (rank?'<span class="rank">'+rank+'</span>':'')+'<i class="mark">'+icon('check')+'</i></button>';
 }
-function listMarkup(items,mode,details){
- const view=roleViews[mode],renderRow=p=>rowButton(p,view,details);
- if(mode==='name')return items.sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(renderRow).join('');
+function listMarkup(items,mode){
+ const view=roleViews[mode],renderRow=p=>rowButton(p,view);
+ if(mode==='name')items.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+ if(!view&&mode!=='grade')return items.map(renderRow).join('');
  if(view)items.sort((a,b)=>(b[view.key]?.score||0)-(a[view.key]?.score||0));
- const groups=view?[view.name,view.minor]:mode==='tier'?Object.values(fitNames):['엘다인','3성','2성','1성'];
+ const groups=view?[view.name,view.minor]:['엘다인','3성','2성','1성'];
  return groups.map((name,index)=>{
-  const group=items.filter(p=>view?(p[view.key]?0:1)===index:(mode==='tier'?fitNames[p.fit]:listInfo[p.id].grade)===name);
+  const group=items.filter(p=>view?(p[view.key]?0:1)===index:p.grade===name);
   if(!group.length)return '';
   return '<h4 class="list-group group-'+index+'">'+name+' <small>'+group.length+'명</small></h4>'+group.map(renderRow).join('');
  }).join('');
@@ -90,10 +86,6 @@ function showList(reset=true){
   return;
  }
  const mode=$('#order').value,view=roleViews[mode];
- $('#scoring').hidden=!view;
- if(view)$('#scoring').textContent=view.name+' 순위 · 전체 기준 · 10점 만점  ⓘ';
- $('#readFit').disabled=!!view;
- if(view)$('#readFit').checked=true;
  const parsed=query?parseNames($('#q').value).found:[];
  const items=ordered.filter(p=>{
   if(view&&!p[view.key]&&!p[view.other])return false;
@@ -108,9 +100,7 @@ function showList(reset=true){
  for(const b of $('#filters').children)b.setAttribute('aria-pressed',+b.dataset.filter===filter);
  for(const b of laneButtons.children)b.setAttribute('aria-pressed',b.dataset.lane===laneFilter);
  const empty=mine&&!selected.size?'선택한 사도가 없어.':query?'검색어와 필터를 확인해 줘.':'조건에 맞는 사도가 없어.';
- const details=$('#readFit').checked||!!(query&&items.length===1);
- list.classList.toggle('with-review',details);
- list.innerHTML=items.length?listMarkup(items,mode,details):'<p>'+empty+' <button type="button" data-clear-list>필터 초기화</button></p>';
+ list.innerHTML=items.length?listMarkup(items,mode):'<p>'+empty+' <button type="button" data-clear-list>필터 초기화</button></p>';
  list.scrollTop=reset?0:y;
 }
 const overview=$('#chosen'),faces=$('#pickedFaces'),roster=$('#roster');
@@ -166,7 +156,7 @@ function showRoster(){
  const chips=$('.chips'),top=chips.scrollTop;
  chips.innerHTML=[...selected].map(i=>{
   const pin=pins.has(i),auto=i===royalId;
-  return '<div class="chip '+(pin?'pinned':'')+'"><button data-lock="'+i+'" aria-label="'+label(i)+' · '+listInfo[i].grade+(auto?' 0순위 자동 고정':' 고정')+'" aria-pressed="'+pin+'"'+(auto?' disabled':'')+'>'+icon('star')+'<span class="roster-photo">'+portrait(pool[i])+gradeMark(pool[i])+'</span>'+label(i)+(auto?' · 0순위':'')+'</button><button data-del="'+i+'" aria-label="'+label(i)+' 빼기">'+icon('close')+'</button></div>';
+  return '<div class="chip '+(pin?'pinned':'')+'"><button data-lock="'+i+'" aria-label="'+label(i)+' · '+pool[i].grade+(auto?' 0순위 자동 고정':' 고정')+'" aria-pressed="'+pin+'"'+(auto?' disabled':'')+'>'+icon('star')+'<span class="roster-photo">'+portrait(pool[i])+gradeMark(pool[i])+'</span>'+label(i)+(auto?' · 0순위':'')+'</button><button data-del="'+i+'" aria-label="'+label(i)+' 빼기">'+icon('close')+'</button></div>';
  }).join('');
  chips.scrollTop=top;
 }
@@ -197,7 +187,7 @@ function clearSearch(){
 }
 function resetFilters(){
  clearSearch();filter=-1;laneFilter='';$('#owned').checked=false;
- if(roleViews[$('#order').value]){$('#order').value='tier';$('#readFit').checked=showRatings}
+ if(roleViews[$('#order').value])$('#order').value='tier';
 }
 // A shorter result can reduce the page's scroll range on a wide screen.
 // Keep just the visible space until the user scrolls back up.
@@ -214,7 +204,7 @@ function update(reset=false){
   heldY=scrollY;
   document.body.style.minHeight=Math.ceil(heldY+document.documentElement.clientHeight)+'px';
  }
- inspected=null;swap=null;save();showChips();showList(reset);render();
+ save();showChips();showList(reset);render();
 }
 function toggle(id){
  $('#notice').hidden=true;const add=!selected.has(id);
@@ -251,75 +241,10 @@ function laneView(team){
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
 }
 const fmt=names=>names.join('·');
-const skillLink=p=>'<a class="skill" target="_blank" rel="noopener noreferrer" href="https://mediate1082.github.io/trickcal-guide/apostle/'+p.file+'.html#:~:text='+encodeURIComponent(p.skill)+'">'+p.skill+' ↗</a>';
 const patternName=p=>p==='6'?'6단일':p;
 function requirementLine(t){
  return '<div class="required"><strong>'+patternName(t.synergy.pattern)+'</strong>'+
   essentials.map(([key,name])=>'<span>'+icon('check')+name+' '+t[key]+'명</span>').join('')+'</div>';
-}
-const benefits=t=>[t.mit&&'피해 경감',t.sp&&'SP 공급',t.phys&&t.phys<t.deal&&'물리·마법 병행',t.taunt&&'도발',t.shield&&'아군 보호막'].filter(Boolean);
-function roleScores(t){
- const members=t.ids.map(i=>pool[i]);
- const entry=(name,score,value)=>{
-  if(!score)return '';
-  const names=fmt(members.filter(p=>value(p)===score).map(p=>p.short));
-  return '<span>'+name+' '+names+' <b>'+score+'점</b></span>';
- };
- return '<div class="guide-source"><button class="guide-btn" data-score>역할 점수 ⓘ</button><div>'+
-  entry('힐러',t.healScore,p=>p.recovery?.score)+entry('보호막',t.shieldScore,p=>shieldValue(p,t.cols))+'</div></div>';
-}
-function rosterNotes(t){
- const ps=t.ids.map(i=>pool[i]).sort((a,b)=>b.tank-a.tank||b.heal-a.heal||b.deal-a.deal);
- const cards=ps.map(p=>{
-  return '<div class="fact">'+portrait(p)+'<div><b>'+p.short+'</b> '+skillLink(p)+'<p><b>'+fitNames[p.fit]+'</b> · '+p.use+'</p><p>'+p.note+'</p></div></div>';
- }).join('');
- return '<details class="skillnotes" id="notes"><summary>사도별 침략 평가·스킬</summary>'+cards+
-  '<p class="foot"><a class="skill" target="_blank" rel="noopener noreferrer" href="https://mediate1082.github.io/trickcal-guide/recommend.html#content/invasion">침략 추천 사도 가이드 ↗</a></p></details>';
-}
-// Show only the first criterion that separates the two valid teams.
-function swapImpact(base,alt){
- const count=(name,a,b)=>name+' '+a+'명 → '+b+'명';
- const score=(name,a,b)=>name+' '+a+'점 → '+b+'점';
- const role=t=>'탱커 '+t.tank+'명 · 딜러 '+t.deal+'명';
- const idx=difference(base,alt);
- switch(idx){
-  case -1:return '동급';
-  case 0:return count('활발',base.synergy.counts[lively],alt.synergy.counts[lively]);
-  case 1:return count('딜러',base.deal,alt.deal);
-  case 2:return count('다수 공격 딜러',base.area,alt.area);
-  case 3:return role(base)+' → '+role(alt);
-  case 4:return count('힐러',base.healer,alt.healer);
-  case 5:case 11:return score('힐러',base.healScore,alt.healScore);
-  case 6:return count('침략 우선·바로 활용',base.ready,alt.ready);
-  case 7:return count('침략 우선',base.core,alt.core);
-  case 8:return count('후순위',6-base.usable,6-alt.usable);
-  case 9:return ''; // The formation and its bonus are already shown below.
-  case 10:return benefits(base).filter(x=>!benefits(alt).includes(x)).join('·')+' 제외';
-  case 12:return score('보호막',base.shieldScore,alt.shieldScore);
-  default:return rules[idx][0];
- }
-}
-function chooseDefault(options){
- return options.find(r=>pool[r.out].role===pool[r.add].role&&pool[r.out].heal===pool[r.add].heal&&pool[r.out].shield===pool[r.add].shield)||options[0];
-}
-function comparePanel(team){
- if(!results.length)return '';
- const example=team.royalFormation&&results.find(r=>r.test.royalFormation<team.royalFormation&&pool[r.out].role===pool[r.add].role);
- let row=results[swap??inspected]||example||chooseDefault(results);
- inspected=results.indexOf(row);
- const p=pool[row.out],q=pool[row.add],test=row.test;
- const options=(list,active)=>[...new Set(list)].map(i=>'<option value="'+i+'"'+(i===active?' selected':'')+'>'+label(i)+' · '+duty(pool[i])+'</option>').join('');
- const optionA=options(team.ids.filter(id=>results.some(r=>r.out===id)),row.out);
- const optionB=options(results.filter(r=>r.out===row.out).map(r=>r.add),row.add);
- const item=(who,what,opts)=>'<label>'+portrait(who)+'<span aria-hidden="true">'+who.short+' <small>'+duty(who)+'</small></span>'+
-  '<select aria-label="'+(what==='out'?'기본 파티에서 뺄 사도':'대신 넣을 보유 사도')+'" data-versus="'+what+'">'+opts+'</select></label>';
- const synergy=t=>patternName(t.synergy.pattern)+' (+'+t.synergy.value+'%)';
- const diff=team.synergy.pattern===test.synergy.pattern?patternName(team.synergy.pattern)+' · +'+team.synergy.value+'% 유지':synergy(team)+' → '+synergy(test);
- const impact=swapImpact(team,test);
- return '<section class="versus"><div class="line"><h3>교체 비교</h3><button class="guide-btn" data-how>추천 기준 ↗</button></div>'+
- '<div class="switcher">'+item(p,'out',optionA)+'<span aria-hidden="true">→</span>'+item(q,'add',optionB)+'</div>'+
- '<div class="line bottom"><div class="reason" role="status">'+(impact?'<b>'+impact+'</b>':'')+'<span>'+diff+'</span></div>'+
- '<button class="light" data-swap="'+(swap!==null?-1:inspected)+'">'+(swap!==null?'기본 추천으로':'교체안 보기')+'</button></div></section>';
 }
 const roleIcons={'딜러':'sword','탱커':'shield','힐러':'heart'};
 function vacancyPanel(need,missing){
@@ -337,23 +262,21 @@ function partial({need,missing,release,suggestions,blocked}){
  const pins=requiredPicks(selected,locked);
  const picked=[...pins,...[...selected].filter(i=>!pins.has(i))],{positions}=place(picked);
  const rows=lanes.map((l,j)=>picked.filter((i,k)=>positions[k]===j));
- const title=need||missing.length?'부족한 자리':release.length||blocked?'고정한 자리를 확인해 줘':'성격 조합을 맞출 수 없어';
+ const title=need||missing.length?'부족한 자리':release.length||blocked?'고정 확인':'성격 조합 불일치';
  const slot=(id)=>{const p=pool[id];return '<div class="slot" '+tint(p.c)+'><span class="face">'+portrait(p)+'</span><div><b>'+p.short+'</b><span class="sub">'+p.trait+' '+duty(p)+'</span></div></div>'};
  const board=need&&picked.length<6?'<div class="board">'+rows.map((col,j)=>'<section class="lane"><h3>'+lanes[j]+'</h3>'+(col.slice(0,3).map(slot).join('')||'<div class="blank">빈 열</div>')+'</section>').join('')+'</div>':'';
  const traitsInRoster=traits.map((name,i)=>{const n=picked.filter(id=>pool[id].c===i).length;return n?name+' '+n+'명':''}).filter(Boolean);
  const hints=[];
- if(missing.includes('힐러'))hints.push('‘힐러순’에서 주 힐러를 골라 줘. 보호막과 보조 회복만으로는 힐러 자리를 채울 수 없어.');
- if(need&&picked.length>6-need)hints.push('한 열에 3명까지 배치할 수 있어. '+lanes.filter((l,j)=>rows[j].length<3).join(' 또는 ')+' 사도를 더 골라 줘.');
- if(release.length)hints.push(fmt(release.map(label))+' 고정을 풀면 지금 보유한 사도만으로 편성할 수 있어.');
- else if(blocked)hints.push('고정을 유지하면 필수 역할과 성격 조합을 동시에 맞출 수 없어. 별을 일부 풀어 줘.');
- else if(!need&&!missing.length)hints.push('공명까지 계산해도 이 명단으로 세 역할과 성격 조합을 동시에 맞출 수 없어.');
- else if(!missing.length)hints.push(picked.includes(royalId)?'활발 4명과 왕르핀을 포함한 순수 2명을 먼저 맞춰 봐.':'같은 성격끼리 짝을 맞춰 봐. 공명으로도 부족한 자리를 채울 수 있어.');
- const advice=suggestions.length?'<section class="learn"><h3>갖고 있다면 한 명만 더 추가해 봐</h3><p class="basis">아래 사도는 현재 명단에 없어. 각자 한 명만 추가했을 때 가능한 조합이야.</p><div class="next-list">'+suggestions.map(({id,pattern})=>{
+ if(missing.includes('힐러'))hints.push('힐러순에서 선택 · 보호막과 보조 회복 제외');
+ if(need&&picked.length>6-need)hints.push('열당 최대 3명 · '+lanes.filter((l,j)=>rows[j].length<3).join(' 또는 ')+' 필요');
+ if(release.length)hints.push(fmt(release.map(label))+' 고정 해제 시 편성 가능');
+ else if(blocked)hints.push('고정 사도 변경 필요');
+ const advice=suggestions.length?'<section class="learn"><h3>한 명 추가 시 편성 가능</h3><div class="next-list">'+suggestions.map(({id,pattern})=>{
   const p=pool[id];return '<button data-own="'+id+'" aria-label="'+p.name+' 보유 명단에 추가">'+portrait(p)+'<span><b>'+p.short+'</b><small>'+p.trait+' · '+p.lane+' · '+duty(p)+'</small></span><em>'+patternName(pattern)+'</em><strong>+ 추가</strong></button>';
  }).join('')+'</div></section>':'';
- return '<div class="line"><h2>'+icon('star')+title+'</h2><button class="guide-btn" data-how>편성 조건 ↗</button></div>'+
+ return '<div class="line"><h2>'+icon('star')+title+'</h2></div>'+
   vacancyPanel(need,missing)+
-  (hints.length?'<p class="warn">'+hints.join(' ')+'</p>':'')+
+  (hints.length?'<p class="warn">'+hints.join('<br>')+'</p>':'')+
   '<p class="baseonly"><b>4+2 · 2+2+2 · 6단일</b> 딜러·탱커·힐러 최소 1명씩</p>'+
   '<p class="basis">보유 성격　'+traitsInRoster.join(' · ')+'</p>'+board+advice;
 }
@@ -364,7 +287,7 @@ function render(){
  const answer=$('#answer');
  const jumpButton=$('#jump');
  if(!team){
-  chosenTeam=null;results=[];swap=null;inspected=null;
+  chosenTeam=null;
   const gaps=gapsFor(selected,locked);
   const {need,missing,release,blocked}=gaps;
   answer.innerHTML=partial(gaps);
@@ -375,17 +298,12 @@ function render(){
  }
  jumpButton.classList.remove('incomplete');
  jumpButton.textContent='추천 파티 보기';
- results=changes(team,ids,locked);
- if(swap!==null&&!results[swap])swap=null;
- chosenTeam=swap===null?team:results[swap].test;
- const t=chosenTeam;
- const notesOpen=$('#notes')?.open;
- const tag=swap!==null?'<b>교체안</b>':demo?'<b class="demo">예시</b>':'';
- let html='<div class="line"><h2>'+icon('star')+'추천 파티 '+tag+'</h2>'+(demo?'<button class="light" id="example">직접 해보기</button>':'<button class="light" id="copy">'+icon('copy')+'파티 복사</button>')+'</div>';
-
- html+='<p class="baseonly"><b>어사이드 미개방</b> 순한맛 초반 · 동일 육성도</p>';
- html+=requirementLine(t)+laneView(t)+roleScores(t)+comparePanel(team)+rosterNotes(t);
- answer.innerHTML=html;if(notesOpen)$('#notes').open=true;jump();
+ chosenTeam=team;
+ const tag=demo?'<b class="demo">예시</b>':'';
+ answer.innerHTML='<div class="line"><h2>'+icon('star')+'추천 파티 '+tag+'</h2>'+
+  (demo?'<button class="light" id="example">직접 해보기</button>':'<button class="light" id="copy">'+icon('copy-icon')+'파티 복사</button>')+
+  '</div>'+requirementLine(team)+laneView(team);
+ jump();
 }
 function jump(){
  const b=$('#jump'),r=$('#answer').getBoundingClientRect();
@@ -410,12 +328,7 @@ $('#form').onsubmit=e=>{
 $('#q').oninput=()=>{$('#feedback').textContent='';showList()};
 $('#q').onpaste=e=>{const s=e.clipboardData?.getData('text/plain');if(s&&/[\n\r]/.test(s)){e.preventDefault();const q=$('#q');q.setRangeText(s.replace(/[\n\r]+/g,', ').slice(0,3500),q.selectionStart,q.selectionEnd,'end');q.oninput()}};
 $('#wipe').onclick=()=>{clearSearch();showList();$('#q').focus()};
-let showRatings=$('#readFit').checked;
-$('#readFit').onchange=()=>{showRatings=$('#readFit').checked;showList()};
-$('#owned').onchange=()=>showList();
-$('#order').onchange=()=>{$('#readFit').checked=showRatings;showList()};
-function showScores(){$('#how').showModal();$('#scoreHelp').focus();$('#scoreHelp').scrollIntoView({block:'start'})}
-$('#scoring').onclick=showScores;
+$('#owned').onchange=$('#order').onchange=()=>showList();
 $('#reset').onclick=()=>{
  if(!selected.size)return example();
  const oldSel=[...selected],oldLock=[...locked];
@@ -430,30 +343,15 @@ $('#picker').addEventListener('click',e=>{
  if('lane'in d){laneFilter=d.lane;showList()}
  if('clearList'in d){resetFilters();showList()}
 });
-$('#answer').onchange=e=>{
- const field=e.target.dataset.versus;
- if(!field)return;
- const i=+e.target.value;
- const row=field==='out'?chooseDefault(results.filter(r=>r.out===i)):results.find(r=>r.out===results[inspected].out&&r.add===i);
- if(!row)return;
- inspected=results.indexOf(row);swap=null;
- render();$('[data-versus="'+field+'"]').focus({preventScroll:true});
-};
 $('#answer').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.own!==undefined){const id=+b.dataset.own;if(!selected.has(id))toggle(id);return}
  if(b.id==='example')example();
  if(b.id==='copy')copyParty();
- if('score'in b.dataset)showScores();
- if('how'in b.dataset){$('#how').showModal();$('#how').scrollTop=0}
- if(b.dataset.swap!==undefined){swap=+b.dataset.swap===-1?null:+b.dataset.swap;render();$('#answer').scrollIntoView({block:'start'});$('#answer').focus({preventScroll:true})}
 };
 $('#jump').onclick=()=>{$('#answer').scrollIntoView({block:'start'});$('#answer').focus({preventScroll:true})};
 window.addEventListener('scroll',jump,{passive:true});window.addEventListener('resize',jump);
-$('#about').onclick=()=>{$('#how').showModal();$('#how').scrollTop=0};
-$('#closeHow').onclick=()=>$('#how').close();
 $('#copyBox button').onclick=()=>$('#copyBox').close();
-document.querySelectorAll('.refs a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});
 const initialSort=new URLSearchParams(location.search).get('sort');
 if(initialSort==='heal'||initialSort==='shield')$('#order').value=initialSort;
 showChips();showList();render();

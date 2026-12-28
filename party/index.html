@@ -6,26 +6,25 @@
 <meta name="theme-color" content="#e6f2fb">
 <title>첫 침략 파티 짜기 · 트릭컬 갤러리 공략 모음</title>
 <meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
-<link rel="stylesheet" href="style.css?v=12">
-<script defer src="apostles.js?v=10"></script><script defer src="engine.js?v=10"></script><script defer src="ui.js?v=12"></script>
+<link rel="stylesheet" href="style.css?v=13">
+<script defer src="apostles.js?v=13"></script><script defer src="engine.js?v=13"></script><script defer src="ui.js?v=13"></script>
 </head>
 <body>
+<!-- 사도 명단·초상화 출처 https://github.com/mediate1082/trickcal-guide · 게임 이미지 © 에피드게임즈 -->
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
 <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></symbol>
 <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.5 7.1 1-5.2 5.1 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5.2-5.1 7.1-1Z"/></symbol>
 <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 4v5c0 6-6 10-9 11-3-1-9-5-9-11V6Z"/><path d="M12 7v9M8 11h8"/></symbol>
 <symbol id="sword" viewBox="0 0 24 24"><path d="m7.5 13.5 11-11 3-.1-.3 3.6-10.6 10.6M5 11l8 8m-5-3-5 5M2 19l3 3"/></symbol>
 <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-2 4 7 0 12 7 17 0 26 4 21 12Z"/><path d="M12 10v6m-3-3h6"/></symbol>
-<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-2 0-2-3V5q0-3 3-3h9q2 0 2 3"/></symbol>
+<symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-2 0-2-3V5q0-3 3-3h9q2 0 2 3"/></symbol>
 <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-<symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-7-2-10-1v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/></symbol>
 <symbol id="group" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-2c0-5 14-5 14 0v2M16 4c5 0 5 8 0 8m2 3q4 0 4 5"/></symbol>
 </svg>
 <header class="mast">
  <img src="art/guide.webp" width="138" height="76" alt="">
  <div><a class="guide-home" href="../#home">← 공략집 홈</a><h1>첫 침략 파티 짜기</h1></div>
- <button class="plain" id="about"><svg><use href="#book"/></svg>추천 기준</button>
 </header>
 <main>
 <section class="paper pick" id="picker">
@@ -37,7 +36,7 @@
   <span id="pickedFaces" aria-hidden="true"></span>
   <span class="line"><small></small><strong>전체 보기 ›</strong></span>
  </button>
- <div class="line under"><h3>사도 목록 <small id="matches" aria-live="polite"></small></h3><label><input type="checkbox" id="readFit"> 평가 보기</label><label><input type="checkbox" id="owned" aria-label="선택한 사도만"> 선택만</label></div>
+ <div class="line under"><h3>사도 목록 <small id="matches" aria-live="polite"></small></h3><label><input type="checkbox" id="owned" aria-label="선택한 사도만"> 선택만</label></div>
  <nav id="filters" aria-label="성격별 필터"></nav>
  <div class="list-tools">
   <nav id="laneFilters" aria-label="배치별 필터">
@@ -52,7 +51,6 @@
    <option value="grade">성급순</option><option value="name">이름순</option>
   </select><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></label>
  </div>
- <button type="button" id="scoring" hidden></button>
  <div id="list" aria-label="사도 목록"></div>
  <div class="foot" id="storage">명단은 이 브라우저에만 저장돼.</div>
 </section>
@@ -64,50 +62,6 @@
  <div class="line"><h2 id="rosterTitle">선택한 사도 <b id="rosterCount"></b></h2><button class="light" id="closeRoster" autofocus>닫기</button></div>
  <p id="rosterHint" role="status"></p>
  <div class="chips"></div>
-</dialog>
-<dialog id="how"><div class="line"><h2>어떻게 추천해?</h2><button class="light" id="closeHow" aria-label="닫기"><svg><use href="#close"/></svg></button></div>
-<p><b>모두 어사이드 미개방</b>으로 가정해. 순한맛 침략을 처음 시작하고 육성도가 비슷할 때 쓸 여섯 명을 골라. 이미 많이 키운 사도는 ★로 고정해 줘.</p>
-<h3>편성에 꼭 필요한 조건</h3>
-<p><b>딜러·탱커·힐러를 각각 한 명 이상</b> 넣어. 힐러는 초반부터 원하는 대상이나 범위에 꾸준히 회복을 줄 수 있는지 따로 확인해. 자가 회복, 확률·피격·치명상 조건, 입힌 피해나 고학년에 크게 의존하는 회복은 보조로 구분해. 탱커 한 명으로 힐러 자리까지 채울 수는 없어.</p>
-<p><b>우이(기억)은 딜러</b>야. 고학년 연못을 써야 광역딜이 나와서 첫 저학년 광역 공격에는 포함하지 않아. 일반 우이는 힐러야.</p>
-<p>공명을 배정한 뒤 <b>4+2, 2+2+2, 6단일</b>만 추천해. 한 열에는 최대 세 명까지 두고 전체열 사도는 빈자리에 배치해. 교체안에도 같은 기준을 적용해.</p>
-<p class="core"><strong>0순위 · 에르핀(왕도)</strong> 보유하면 왕르핀의 자리를 먼저 확보해. 이미 고정한 인원과 충돌하면 나중에 고정한 자리부터 필요한 만큼만 보류해. 조건이 맞는 6명이 없으면 필요한 사도나 풀어야 할 고정을 알려 줘.</p>
-<h3>가능한 조합이 여러 개면?</h3>
-<ol class="steps">
-<li><b>왕르핀 + 활발</b>　왕르핀이 있으면 활발 4명과 순수 2명을 우선해. 실비아는 어사이드 2성부터 아군 SP를 회복하므로 별도 우선권이 없어.</li>
-<li><b>적 무리 처리</b>　딜러가 두 명 이상인 조합, 다수 공격 딜러가 있는 조합, 탱커 한 명과 딜러 두세 명인 조합 순으로 봐. 이 조건은 선호 기준이라 딜러가 한 명이어도 추천할 수 있어.</li>
-<li><b>회복</b>　힐러가 한 명인 구성을 우선하고, 그다음 힐러 점수가 7점 이상인 조합을 골라. 7점은 초반에 안정적으로 회복할 수 있는지를 구분하기 위해 이 도구에서 정한 기준이야.</li>
-<li><b>순한맛 초반 활용도</b>　‘침략 우선’과 ‘바로 활용’의 합계가 많은 파티, 그중 ‘침략 우선’이 많은 파티, ‘후순위’가 적은 파티 순으로 봐.</li>
-<li><b>성격 효과</b>　체력과 주는 피해가 4+2는 75%, 2+2+2는 60%, 6단일은 100% 증가해. 공명은 합계가 가장 높은 성격에 배정해. 동률이면 왕르핀과 활발 4명을 우선해.</li>
-<li><b>역할 보완</b>　피해 경감, SP 공급, 물리·마법 딜러 병행, 도발, 아군 보호막 중 갖춘 종류 수를 봐. 그래도 같으면 힐러 점수와 보호막 점수를 차례로 비교해. 한 역할은 가장 높은 점수 한 명만 반영해.</li>
-</ol>
-<p>끝까지 같으면 동급으로 보고 명단 순서로 한 조합을 보여 줘. 보유 목록과 직접 고정한 자리는 정렬을 바꿔도 유지돼.</p>
-<h3>사도별 침략 평가</h3>
-<p>‘평가 보기’를 켜면 사도마다 초반에 맡을 일과 약점이 보여. 어사이드 없이 적 무리를 빨리 줄이는지, 첫 공격을 버티게 하는지, 저학년·일반 공격만으로 쓸 수 있는지를 판단했어.</p>
-<p><b>침략 우선</b>은 초반 주력 또는 생존의 중심이야. <b>바로 활용</b>은 별도 준비 없이 제 역할을 해. <b>상황별</b>은 적 배치나 특정 조합이 필요해. <b>후순위</b>는 준비가 오래 걸리거나 다수전에서 맡길 일이 적어.</p>
-<h3 id="scoreHelp" tabindex="-1">힐러와 보호막은 어떻게 비교해?</h3>
-<p>‘힐러순’과 ‘보호막순’은 전체 명단에서 같은 역할끼리 매긴 순위야. 필터로 좁혀도 순위는 그대로야. 같은 점수는 공동 순위야. 10점은 이 도구의 초반 활용도 평가야. 장비와 적에 따라 달라지는 실제 회복량 대신 얼마나 안정적으로 쓸 수 있는지 봐. 우이의 SP 지원처럼 다른 역할의 이점은 편성에서 따로 비교해.</p>
-<p><b>힐러</b>　대상은 전원 또는 전원 중 다친 대상을 따라가는 구슬 3점, 주변·여러 명 2점, 한 명 1점. 회복 기준은 저학년에 대상 최대 HP 비례 효과가 있으면 3점, 공격력 비례는 2점. 지속 회복이나 반복 회복이 있으면 2점, 한 번의 시전으로 끝나는 순간 회복은 1점. 여기에 첫 발동 점수를 더해.</p>
-<p><b>보호막</b>　전원 3점, 체력이 낮은 3명 2점, 특정 열·한 명 1점. 최대 HP 대비 40% 이상은 3점, 30% 이상은 2점, 그 미만은 1점. 지속시간은 8초 이상 2점, 5초 이상 1점, 더 짧으면 0점. 여기에 첫 발동 점수를 더해.</p>
-<p>열 전용 보호막은 같은 열에 다른 아군이 있어야 반영해. 자기 보호막은 제외해. 초과 회복, 전투불능 위기, 고학년에만 생기는 아군 보호막은 따로 표시해.</p>
-<p><b>첫 발동</b>　스킬 1레벨의 기본 SP만 비교해. 최대 SP에서 시작 SP를 빼고 틱당 SP로 나눈 값을 올림해. 5틱 이내 2점, 10틱 이내 1점, 그 뒤는 0점이야. 타격·외부 SP 공급·시전 동작을 빼고 비교한 값이라 실제 발동 시간과 차이가 있어.</p>
-<h3>근거 자료 · 2026.12.28</h3>
-<p>사도별 일반·강화 공격, 저학년과 고학년, 어사이드로 추가되는 효과를 대조했어. 고학년에 의존하는 사도는 따로 설명했어. 가이드에 이름이 실렸다는 이유로 가산점을 주지 않아. 장비·카드·적 방어력과 실전 승률은 반영하지 않아.</p>
-<div class="refs">
-<a href="https://mediate1082.github.io/trickcal-guide/recommend.html#content/invasion">사도 스킬 가이드 · 콘텐츠별 추천 사도 → 침략</a>
-<a href="https://mediate1082.github.io/trickcal-guide/">사도 스킬 가이드 · 사도별 스킬과 태생 성급</a>
-<a href="https://mediate1082.github.io/trickcal-guide/data/low_skill_DB.csv">기본 저학년 스킬 데이터 (CSV)</a>
-<a href="https://mediate1082.github.io/trickcal-guide/data/normal_Atk_DB.csv">기본·강화 공격 (CSV)</a>
-<a href="https://mediate1082.github.io/trickcal-guide/data/sp_DB.csv">시작 SP와 회복 수치 (CSV)</a>
-<a href="https://mediate1082.github.io/trickcal-guide/data/high_skill_DB.csv">고학년 스킬 (CSV)</a>
-<a href="https://mediate1082.github.io/trickcal-guide/data/aside_DB.csv">어사이드 효과 대조 (CSV)</a>
-<a href="https://mediate1082.github.io/trickcal-guide/data/Usage_DB.csv">사도별 운용 평가 (CSV)</a>
-<a href="https://www.ggemguide.com/guides/mobile/614/">초반 침략과 역할 구성</a>
-<a href="https://ggemguide.com/guides/mobile/1105/">성격별 효과 계산</a>
-<a href="https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&amp;no=3891335">3주년 유입 · 순한맛 44지 진행 사례</a>
-<a href="../#all/newbie">트릭컬 갤러리 · 뉴비 공략</a>
-<a href="https://github.com/mediate1082/trickcal-guide">사도 명단과 초상화 출처</a></div>
-<p class="foot">사도 명단과 초상화는 트릭컬 사도 가이드를 참고했어. 게임 이미지의 권리는 에피드게임즈에 있어.</p>
 </dialog>
 <dialog id="copyBox"><h2>추천 파티 복사</h2><textarea aria-label="추천 파티 내용" readonly></textarea><button class="primary">닫기</button></dialog>
 </body>

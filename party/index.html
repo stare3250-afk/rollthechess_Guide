@@ -41,8 +41,8 @@
 </script>
 <title>첫 침략 파티 짜기 · 트릭컬 갤러리 공략 모음</title>
 <meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
-<link rel="stylesheet" href="style.css?v=21">
-<script defer src="apostles.js?v=21"></script><script defer src="engine.js?v=21"></script><script defer src="ui.js?v=21"></script>
+<link rel="stylesheet" href="style.css?v=22">
+<script defer src="apostles.js?v=21"></script><script defer src="engine.js?v=21"></script><script defer src="ui.js?v=22"></script>
 </head>
 <body>
 <!-- 사도 명단·초상화 출처 https://github.com/mediate1082/trickcal-guide · 게임 이미지 © 에피드게임즈 -->
@@ -77,6 +77,14 @@
  </button>
  <div class="line under"><h3>사도 목록 <small id="matches" aria-live="polite"></small></h3><label><input type="checkbox" id="owned" aria-label="선택한 사도만"> 선택만</label></div>
  <nav id="filters" aria-label="성격별 필터"></nav>
+ <nav id="roleFilters" aria-label="역할별 필터">
+  <button type="button" data-role="" aria-label="모든 역할">전체</button>
+  <button type="button" data-role="deal">딜러</button>
+  <button type="button" data-role="tank">탱커</button>
+  <button type="button" data-role="recovery">힐러</button>
+  <button type="button" data-role="barrier" aria-label="아군 보호막">보호막</button>
+  <button type="button" data-role="support" aria-label="기타 지원">지원</button>
+ </nav>
  <div class="list-tools">
   <nav id="laneFilters" aria-label="배치별 필터">
    <button type="button" data-lane="" aria-pressed="true" aria-label="모든 열">전체</button>

@@ -32,8 +32,12 @@ for(const view of Object.values(roleViews)){
   r.tie=members.some(q=>q!==p&&q[view.key].score===r.score);
  }
 }
-const laneButtons=$('#laneFilters');
-let laneFilter='';
+const laneButtons=$('#laneFilters'),roleButtons=$('#roleFilters');
+let laneFilter='',roleFilter='';
+function matchesRole(p){
+ if(roleFilter==='support')return p.role==='서포터'&&!p.sustain;
+ return !roleFilter||!!p[roleFilter];
+}
 const storeKey='trickcal.beginner.inv.1';
 let selected=new Set(),locked=new Set(),filter=-1,chosenTeam=null,toastTimer;
 const label=i=>pool[i].short;
@@ -94,6 +98,7 @@ function showList(reset=true){
  const mode=$('#order').value,view=roleViews[mode];
  const parsed=query?parseNames($('#q').value).found:[];
  const items=ordered.filter(p=>{
+  if(!matchesRole(p))return false;
   if(view&&!p[view.key]&&!p[view.other])return false;
   if(mine&&!selected.has(p.id))return false;
   if(filter>=0&&filter!==p.c)return false;
@@ -104,6 +109,7 @@ function showList(reset=true){
  $('#wipe').hidden=!$('#q').value;
  $('#matches').textContent=items.length+'명';
  for(const b of $('#filters').children)b.setAttribute('aria-pressed',+b.dataset.filter===filter);
+ for(const b of roleButtons.children)b.setAttribute('aria-pressed',b.dataset.role===roleFilter);
  for(const b of laneButtons.children)b.setAttribute('aria-pressed',b.dataset.lane===laneFilter);
  const empty=mine&&!selected.size?'선택한 사도가 없어.':query?'검색어와 필터를 확인해 줘.':'조건에 맞는 사도가 없어.';
  list.innerHTML=items.length?listMarkup(items,mode):'<p>'+empty+' <button type="button" data-clear-list>필터 초기화</button></p>';
@@ -192,7 +198,7 @@ function clearSearch(){
  $('#q').value='';$('#feedback').textContent='';
 }
 function resetFilters(){
- clearSearch();filter=-1;laneFilter='';$('#owned').checked=false;
+ clearSearch();filter=-1;laneFilter='';roleFilter='';$('#owned').checked=false;
  if(roleViews[$('#order').value])$('#order').value='tier';
 }
 // A shorter result can reduce the page's scroll range on a wide screen.
@@ -280,7 +286,7 @@ function partial({need,missing,release,blocked}){
  const hints=[];
  if(missing.includes(sustainLabel)){
   const restricted=picked.find(i=>pool[i].barrier?.lane);
-  hints.push(restricted!==undefined?label(restricted)+'의 보호막을 받으려면 '+pool[restricted].barrier.lane+'에 아군 1명 추가':'힐러순 또는 보호막순에서 선택');
+  hints.push(restricted!==undefined?label(restricted)+'의 보호막을 받으려면 '+pool[restricted].barrier.lane+'에 아군 1명 추가':'사도 목록에서 힐러 또는 보호막 선택');
  }
  if(need&&picked.length>6-need)hints.push('열당 최대 3명 · '+lanes.filter((l,j)=>rows[j].length<3).join(' 또는 ')+' 필요');
  if(release.length)hints.push(fmt(release.map(label))+' 고정 해제 시 편성 가능');
@@ -339,7 +345,13 @@ $('#form').onsubmit=e=>{
 $('#q').oninput=()=>{$('#feedback').textContent='';showList()};
 $('#q').onpaste=e=>{const s=e.clipboardData?.getData('text/plain');if(s&&/[\n\r]/.test(s)){e.preventDefault();const q=$('#q');q.setRangeText(s.replace(/[\n\r]+/g,', ').slice(0,3500),q.selectionStart,q.selectionEnd,'end');q.oninput()}};
 $('#wipe').onclick=()=>{clearSearch();showList();$('#q').focus()};
-$('#owned').onchange=$('#order').onchange=()=>showList();
+$('#owned').onchange=()=>showList();
+// The two skill rankings also narrow the list. The latest role choice wins.
+$('#order').onchange=()=>{
+ const view=roleViews[$('#order').value];
+ if(view&&view.key!==roleFilter)roleFilter='';
+ showList();
+};
 function clearRoster(){
  if(!selected.size)return;
  const oldSel=[...selected],oldLock=[...locked];
@@ -353,6 +365,12 @@ $('#picker').addEventListener('click',e=>{
  const d=b.dataset;
  if('pick'in d)toggle(+d.pick);
  if('filter'in d){filter=+d.filter;showList()}
+ if('role'in d){
+  roleFilter=d.role;
+  const order=$('#order'),view=roleViews[order.value];
+  if(view&&view.key!==roleFilter)order.value='tier';
+  showList();
+ }
  if('lane'in d){laneFilter=d.lane;showList()}
  if('clearList'in d){resetFilters();showList()}
 });

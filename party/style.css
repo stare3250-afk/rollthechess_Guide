@@ -68,10 +68,12 @@ input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;margin-rig
 #filters{display:flex;gap:4px;margin:11px 0 7px}
 #filters button{background:#eef3f8;border:1px solid transparent;border-radius:10px;flex:1;font-size:.9rem;min-height:36px;padding:3px 0;white-space:nowrap}
 #filters [aria-pressed=true]{background:#304865;color:#fff}
+#roleFilters{margin-bottom:7px}
+#roleFilters [data-role=barrier]{flex:1.25}
 .list-tools{display:flex;align-items:stretch;gap:9px;margin-bottom:9px}
-#laneFilters{display:flex;gap:3px;flex:1;min-width:0}
-#laneFilters button{flex:1;min-width:0;padding:4px 0;border-radius:9px;border:1px solid var(--line);font-size:.88rem;line-height:1.2;white-space:nowrap;background:#fff;color:#465c79;min-height:35px}
-#laneFilters [aria-pressed=true]{background:#226d5a;color:#fff;border-color:#226d5a}
+:is(#laneFilters,#roleFilters){display:flex;gap:3px;flex:1;min-width:0}
+:is(#laneFilters,#roleFilters) button{flex:1;min-width:0;padding:4px 0;border-radius:9px;border:1px solid var(--line);font-size:.88rem;line-height:1.2;white-space:nowrap;background:#fff;color:#465c79;min-height:35px}
+:is(#laneFilters,#roleFilters) [aria-pressed=true]{background:#226d5a;color:#fff;border-color:#226d5a}
 .list-sort{position:relative;flex:none}
 #order{width:100%;height:100%;padding:5px 24px 5px 10px;appearance:none;-webkit-appearance:none;border:1px solid #bccddd;border-radius:9px;background:white;color:var(--ink);font:inherit;font-weight:750;letter-spacing:inherit;cursor:pointer}
 .list-sort svg{position:absolute;right:6px;width:15px;height:15px;pointer-events:none}
@@ -145,7 +147,7 @@ textarea{width:100%;height:170px;margin:16px 0;border:1px solid var(--line);bord
  h2{font-size:1.19rem;gap:5px}h2 b{font-size:.8rem}
  .paper{padding:16px 13px 18px;border-radius:17px}.help{font-size:.93rem}
  #list{grid-template-columns:repeat(4,minmax(0,1fr));max-height:302px;gap:5px}#list .orb{height:64px}#list [data-pick]{min-height:93px;font-size:.835rem}
- .list-tools{gap:6px}.list-sort,#laneFilters button{font-size:.82rem}
+ .list-tools{gap:6px}.list-sort,:is(#laneFilters,#roleFilters) button{font-size:.82rem}
  #order{padding-left:8px;padding-right:21px}
  #filters{gap:3px}#filters button{font-size:.85rem}
  .board{padding:8px 6px;gap:5px}.lane{gap:6px}.slot{flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px 2px;min-height:105px;gap:4px;border-radius:11px}
@@ -273,8 +275,8 @@ textarea{width:100%;height:170px;margin:16px 0;border:1px solid var(--line);bord
 [data-theme=dark] .under{border-color:var(--line)}
 [data-theme=dark] #filters button{background:var(--surface)}
 [data-theme=dark] #filters [aria-pressed=true]{color:var(--deep);background:var(--blue)}
-[data-theme=dark] #laneFilters button{color:var(--muted);background:var(--deep)}
-[data-theme=dark] #laneFilters [aria-pressed=true]{color:var(--deep);background:var(--green);border-color:var(--green)}
+[data-theme=dark] :is(#laneFilters,#roleFilters) button{color:var(--muted);background:var(--deep)}
+[data-theme=dark] :is(#laneFilters,#roleFilters) [aria-pressed=true]{color:var(--deep);background:var(--green);border-color:var(--green)}
 [data-theme=dark] :is(#list,.chips){scrollbar-color:#647f9f transparent}
 [data-theme=dark] #list [data-pick]{background:var(--surface);border-color:var(--line)}
 [data-theme=dark] #list .orb{background:linear-gradient(125deg,#ffffff12,transparent),var(--tint)}

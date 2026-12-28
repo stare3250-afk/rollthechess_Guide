@@ -4,15 +4,29 @@ const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
 const colors=[['#e3f6e5','#18674b'],['#e2edff','#2858a2'],['#ffe3e2','#ab3843'],['#fff0c9','#885609'],['#eee3ff','#70469f'],['#d9f2f3','#116471']];
 const tint=i=>'style="--tint:'+colors[i][0]+';--tone:'+colors[i][1]+'"';
 const portrait=p=>'<img width="64" height="64" src="portraits/'+p.file+'.webp" alt="" decoding="async">';
-const duty=p=>p.tank?'탱커':p.deal?'딜러':p.healer?'힐러':p.shield?'보호막':'지원';
+function duty(p){
+ if(p.tank||p.deal)return p.role;
+ if(p.healer)return '힐러';
+ if(p.barrier)return '보호막';
+ if(p.mit)return '피해 경감';
+ if(p.sp)return 'SP 지원';
+ return p.flags.includes('h')?'보조 회복':'지원';
+}
 const sample=new Set(parseNames('왕르핀 실비아 벨라 모모 우이 비비(신성) 슈로 우로스 힐데').found);
-const preferred=[...new Set([...invasionGuide.map(n=>byName.get(norm(n))),...parseNames('시온 우로스 네티 셀리네 힐데 코미 에르핀 피코라 리코타 우이(기억) 뮤트').found])];
-const priority=new Set(preferred);
-const ordered=[...preferred.map(i=>pool[i]),...pool.filter(p=>!priority.has(p.id)).sort((a,b)=>a.name.localeCompare(b.name,'ko'))];
-// Presentation only. Never sort the pool used by the party engine.
-const listInfo=rows.map(([,,,,,,,tier,stars,eldyne])=>({
- tier,stars,eldyne,grade:eldyne?'엘다인':stars+'성'
-}));
+const ordered=pool.map(p=>p.id).sort(fitFirst).map(i=>pool[i]);
+const listInfo=rows.map(([,,,,,,,,stars,eldyne])=>({stars,eldyne,grade:eldyne?'엘다인':stars+'성'}));
+const roleViews={
+ heal:{key:'recovery',other:'aid',name:'힐러',minor:'보조 회복 · 힐러 자리 제외',factors:['대상','회복 기준','반복','첫 발동']},
+ shield:{key:'barrier',other:'conditional',name:'아군 보호막',minor:'조건부 · 고학년 보호막',factors:['대상','비율','지속','첫 발동']}
+};
+for(const view of Object.values(roleViews)){
+ const members=pool.filter(p=>p[view.key]);
+ for(const p of members){
+  const r=p[view.key];
+  r.rank=1+members.filter(q=>q[view.key].score>r.score).length;
+  r.tie=members.some(q=>q!==p&&q[view.key].score===r.score);
+ }
+}
 const laneButtons=$('#laneFilters');
 let laneFilter='';
 const storeKey='trickcal.beginner.inv.1';
@@ -41,24 +55,27 @@ function gradeMark(p){
  return '<span aria-hidden="true" class="grade '+(eldyne?'eldyne':'stars-'+stars)+'" title="'+grade+'">'+
   (eldyne?'✦ 엘다인':'★'.repeat(stars))+'</span>';
 }
-function rowButton(p){
- const m=listInfo[p.id],own=selected.has(p.id);
- const description=p.name+' · '+p.trait+' '+p.lane+' '+duty(p)+' · '+m.grade+' · '+guideTierNames[m.tier];
- return '<button data-pick="'+p.id+'" aria-pressed="'+own+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'><span class="orb">'+portrait(p)+gradeMark(p)+'</span><span class="name">'+p.short+'</span><i class="mark">'+icon('check')+'</i></button>';
+function rowButton(p,view,details){
+ const m=listInfo[p.id],own=selected.has(p.id),r=view&&p[view.key];
+ const rank=r?(r.tie?'공동 ':'')+r.rank+'위 · '+r.score+'점':view?(view.key==='recovery'?'보조 회복':'조건부'):fitNames[p.fit];
+ const reason=view?(r?r.note:p[view.other]):p.use;
+ const breakdown=r?view.factors.map((v,i)=>v+' '+r.parts[i]).join(' · ')+' ('+r.ticks+'틱)':'';
+ const meta=[p.trait,p.lane==='전체열'?'자유':p.lane,duty(p)].join(' ');
+ const description=p.name+' · '+meta+' · '+m.grade+' · '+rank+' · '+reason+(breakdown?' '+breakdown:'');
+ const name='<span class="name">'+p.short+'</span>';
+ const labels=details?'<span class="review-copy"><span class="review-head">'+name+'<em>'+rank+'</em></span><span class="review-meta">'+meta+'</span><span class="review-text">'+reason+'</span>'+
+  (breakdown?'<span class="score-parts">'+breakdown+'</span>':'')+'</span>':name;
+ return '<button data-pick="'+p.id+'" aria-pressed="'+own+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'><span class="orb">'+portrait(p)+gradeMark(p)+'</span>'+labels+'<i class="mark">'+icon('check')+'</i></button>';
 }
-function listMarkup(items){
- const mode=$('#order').value;
- if(mode==='name')items.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
- if(mode==='guide'||mode==='name')return items.map(rowButton).join('');
- const byTier=mode==='tier';
- const groups=byTier?Object.values(guideTierNames):['엘다인','3성','2성','1성'];
+function listMarkup(items,mode,details){
+ const view=roleViews[mode],renderRow=p=>rowButton(p,view,details);
+ if(mode==='name')return items.sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(renderRow).join('');
+ if(view)items.sort((a,b)=>(b[view.key]?.score||0)-(a[view.key]?.score||0));
+ const groups=view?[view.name,view.minor]:mode==='tier'?Object.values(fitNames):['엘다인','3성','2성','1성'];
  return groups.map((name,index)=>{
-  const group=items.filter(p=>{
-   const m=listInfo[p.id];
-   return (byTier?guideTierNames[m.tier]:m.grade)===name;
-  });
+  const group=items.filter(p=>view?(p[view.key]?0:1)===index:(mode==='tier'?fitNames[p.fit]:listInfo[p.id].grade)===name);
   if(!group.length)return '';
-  return '<h4 class="list-group group-'+index+'">'+name+' <small>'+group.length+'명</small></h4>'+group.map(rowButton).join('');
+  return '<h4 class="list-group group-'+index+'">'+name+' <small>'+group.length+'명</small></h4>'+group.map(renderRow).join('');
  }).join('');
 }
 $('#filters').innerHTML=['전체',...traits].map((t,i)=>'<button type="button" data-filter="'+(i-1)+'">'+t+'</button>').join('');
@@ -72,8 +89,14 @@ function showList(reset=true){
   }
   return;
  }
+ const mode=$('#order').value,view=roleViews[mode];
+ $('#scoring').hidden=!view;
+ if(view)$('#scoring').textContent=view.name+' 순위 · 전체 기준 · 10점 만점  ⓘ';
+ $('#readFit').disabled=!!view;
+ if(view)$('#readFit').checked=true;
  const parsed=query?parseNames($('#q').value).found:[];
  const items=ordered.filter(p=>{
+  if(view&&!p[view.key]&&!p[view.other])return false;
   if(mine&&!selected.has(p.id))return false;
   if(filter>=0&&filter!==p.c)return false;
   if(laneFilter&&p.lane!==laneFilter)return false;
@@ -85,7 +108,9 @@ function showList(reset=true){
  for(const b of $('#filters').children)b.setAttribute('aria-pressed',+b.dataset.filter===filter);
  for(const b of laneButtons.children)b.setAttribute('aria-pressed',b.dataset.lane===laneFilter);
  const empty=mine&&!selected.size?'선택한 사도가 없어.':query?'검색어와 필터를 확인해 줘.':'조건에 맞는 사도가 없어.';
- list.innerHTML=items.length?listMarkup(items):'<p>'+empty+' <button type="button" data-clear-list>필터 초기화</button></p>';
+ const details=$('#readFit').checked||!!(query&&items.length===1);
+ list.classList.toggle('with-review',details);
+ list.innerHTML=items.length?listMarkup(items,mode,details):'<p>'+empty+' <button type="button" data-clear-list>필터 초기화</button></p>';
  list.scrollTop=reset?0:y;
 }
 const overview=$('#chosen'),faces=$('#pickedFaces'),roster=$('#roster');
@@ -172,6 +197,7 @@ function clearSearch(){
 }
 function resetFilters(){
  clearSearch();filter=-1;laneFilter='';$('#owned').checked=false;
+ if(roleViews[$('#order').value]){$('#order').value='tier';$('#readFit').checked=showRatings}
 }
 // A shorter result can reduce the page's scroll range on a wide screen.
 // Keep just the visible space until the user scrolls back up.
@@ -231,12 +257,9 @@ function requirementLine(t){
  return '<div class="required"><strong>'+patternName(t.synergy.pattern)+'</strong>'+
   essentials.map(([key,name])=>'<span>'+icon('check')+name+' '+t[key]+'명</span>').join('')+'</div>';
 }
-const benefits=t=>[t.mit&&'피해 경감',t.sp&&'SP 공급',t.phys&&t.phys<t.deal&&'물리·마법 병행',t.taunt&&'도발'].filter(Boolean);
-function guideNotes(t){
- const listed=t.ids.filter(id=>pool[id].guide).sort(guideFirst);
+const benefits=t=>[t.mit&&'피해 경감',t.sp&&'SP 공급',t.phys&&t.phys<t.deal&&'물리·마법 병행',t.taunt&&'도발',t.shield&&'아군 보호막'].filter(Boolean);
+function invasionNotes(t){
  const royal=t.ids.includes(royalId);
- const source='<a class="skill" href="https://mediate1082.github.io/trickcal-guide/recommend.html#content/invasion" target="_blank" rel="noopener noreferrer">침략 추천 ↗</a>';
- const match=listed.length?listed.length+'명 · '+listed.map(label).join(', '):'해당 사도가 없어 기본 스킬과 역할로 편성했어.';
  let core='';
  if(royal){
   const heading=t.royalFormation?'왕르핀 + 활발 4명':'왕르핀 0순위';
@@ -245,22 +268,26 @@ function guideNotes(t){
   const support=t.ids.some(i=>pool[i].name==='우이')?' 우이의 개굴비로 왕르핀의 체력과 SP를 채울 수 있어.':'';
   core='<p class="core"><strong>'+heading+'</strong> '+formation+support+'</p>';
  }
- return core+'<div class="guide-source">'+source+'<span>'+match+'</span></div>';
+ const who=(field,score)=>fmt(t.ids.map(i=>pool[i]).filter(p=>score&&(field==='heal'?p.recovery?.score:shieldValue(p,t.cols))===score).map(p=>p.short));
+ const heal=who('heal',t.healScore),shield=who('shield',t.shieldScore);
+ const scores='힐러 '+heal+' '+t.healScore+'점'+(shield?' · 보호막 '+shield+' '+t.shieldScore+'점':'');
+ const warnings=t.ids.map(i=>pool[i]).filter(p=>p.fit>=3||p.name==='우이(기억)'||p.name==='실비아').map(p=>'<p class="fit-warn"><b>'+p.short+'</b> '+p.use+'</p>').join('');
+ return core+'<div class="guide-source"><button class="guide-btn" data-score>역할 점수 ⓘ</button><span>'+scores+'</span></div>'+warnings;
 }
 function why(t,ids){
  const manual=[...requiredPicks(ids,locked)].filter(id=>id!==royalId);
  const ps=t.ids.map(i=>pool[i]),names=fn=>fmt(ps.filter(fn).map(p=>p.short));
  const block=ps.filter(p=>!p.deal||p.mit||p.sp||p.heal||p.shield||p.rescue).map(p=>{
-  const traits=[p.taunt?'도발':p.tank?'탱커':'',p.heal?'회복':p.rescue?'긴급 회복':'',effectiveShield(p.id,t.cols)&&'보호막',p.mit&&'피해 경감',p.sp&&'SP'].filter(Boolean);
+  const traits=[p.taunt?'도발':p.tank?'탱커':'',p.healer?'회복':p.rescue?'긴급 회복':p.aid&&(p.flags.includes('h')||p.flags.includes('H'))?'보조 회복':'',effectiveShield(p.id,t.cols)&&'보호막',p.mit&&'피해 경감',p.sp&&'SP'].filter(Boolean);
   return p.short+'('+(traits.join('·')||'지원')+')';
  });
- const multi=names(p=>p.area),single=ps.filter(p=>p.deal&&!p.area).map(p=>p.short+'('+p.attack+')');
+ const multi=names(p=>p.area),single=ps.filter(p=>p.deal&&!p.area).map(p=>p.short+'('+(p.name==='우이(기억)'?'고학년 광역':p.attack)+')');
  const forced=requiredPicks(ids,locked).size===6?'여섯 자리가 모두 고정됐어.':ids.size===6?'선택한 여섯 명이 모두 출전해.':!results.length?'한 명만 바꿔서 성격과 역할을 유지할 수 있는 후보가 없어.':'';
- const roleSummary='힐러 · '+names(p=>p.healer);
+ const roleSummary='침략 우선 '+t.core+'명 · 바로 활용 '+(t.ready-t.core)+'명'+(t.ready<6?' · 그 외 '+(6-t.ready)+'명':'');
  const flexibility=forced?forced:(manual.length?'★ '+manual.map(label).join('·')+' 고정 · ':'')+roleSummary;
  const attacks=[multi&&multi+'(다수 공격)',single.length&&single.join(', ')].filter(Boolean).join(', ');
  return '<section class="evidence"><div class="line"><h3>'+(forced||swap!==null?'이 파티의 역할':'왜 이 6명일까?')+'</h3><button class="guide-btn" data-how>선발 순서 ↗</button></div>'+
- '<p class="basis">'+flexibility+'</p>'+guideNotes(t)+
+ '<p class="basis">'+flexibility+'</p>'+invasionNotes(t)+
  (block.length?'<div class="roleline"><b>생존·지원</b><span>'+block.join(', ')+'</span></div>':'')+
  (attacks?'<div class="roleline"><b>적 정리</b><span>'+attacks+(t.phys&&t.phys<t.deal?' · 물리와 마법을 모두 써.':'')+'</span></div>':'')+
  '</section>';
@@ -279,39 +306,43 @@ function rosterNotes(t){
   else if(swap===null&&choices.length){
    const r=chooseDefault(choices),i=difference(t,r.test);
    const alt=r.test;
-   const brief=[
-    formationLoss(alt),'딜러가 한 명만 남아','다수 공격 딜러가 빠져',
-    '탱커 '+alt.tank+'명·딜러 '+alt.deal+'명이 돼','침략 추천 사도가 '+t.guideCount+'명에서 '+alt.guideCount+'명으로 줄어','성격 효과가 +'+t.synergy.value+'%에서 +'+alt.synergy.value+'%로 줄어',
-    benefits(t).filter(x=>!benefits(alt).includes(x)).join(', ')+' 효과가 빠져','회복 역할이 겹쳐'
-   ];
-   insight=i<0?label(r.add)+' 선택도 동급이야. 더 키운 쪽을 써.':label(r.add)+' 투입 시 '+brief[i]+'.';
+   const brief=loss(t,alt,i);
+   insight=i<0?label(r.add)+' 선택도 동급이야. 더 키운 쪽을 써.':label(r.add)+' 투입 시 '+brief;
   }
-  return '<div class="fact">'+portrait(p)+'<div><b>'+p.short+'</b> '+skillLink(p)+'<p>'+p.note+'</p>'+(insight?'<p class="choice">'+insight+'</p>':'')+'</div></div>';
+  return '<div class="fact">'+portrait(p)+'<div><b>'+p.short+'</b> '+skillLink(p)+'<p><b>'+fitNames[p.fit]+'</b> · '+p.use+'</p><p>'+p.note+'</p>'+(insight?'<p class="choice">'+insight+'</p>':'')+'</div></div>';
  }).join('');
+ const listed=ps.filter(p=>p.guide).map(p=>p.short);
+ const reference=listed.length?'<p class="foot"><a class="skill" target="_blank" rel="noopener noreferrer" href="https://mediate1082.github.io/trickcal-guide/recommend.html#content/invasion">가이드 침략 명단과 비교 ↗</a> · '+fmt(listed)+' 수록 (가산점 없음)</p>':'';
  const dealer=ps.filter(p=>p.area),front=ps.filter(p=>p.tank);
  const raise=(t.ids.includes(royalId)?'왕르핀의 공격 장비부터 올려 봐. ':dealer.length?'적이 쌓이면 '+fmt(dealer.map(p=>p.short))+' 중 더 키운 한 명의 공격 장비부터 올려 봐. ':'')+
  (front.length?'회복을 받기 전에 '+fmt(front.map(p=>p.short))+' 쪽이 무너지면 체력·방어 장비부터 챙겨.':'');
- return '<details class="skillnotes" id="notes"><summary>6명 각자의 역할과 저학년 스킬 보기</summary>'+cards+'<p class="foot">스킬 이름을 누르면 사도 가이드가 열려. 스킬 설명은 어사이드 미개방 기준이야.</p></details>'+
+ return '<details class="skillnotes" id="notes"><summary>6명 각자의 침략 평가와 스킬 보기</summary>'+cards+reference+'<p class="foot">스킬 이름을 누르면 사도 가이드가 열려. 어사이드 미개방 기준이야.</p></details>'+
  (raise?'<div class="train"><b>육성 순서</b> '+raise+'</div>':'');
+}
+function loss(base,alt,idx){
+ if(idx<0)return '이 기준에서는 동급이야.';
+ const role=t=>'탱커 '+t.tank+'명·딜러 '+t.deal+'명';
+ const lost=benefits(base).filter(x=>!benefits(alt).includes(x));
+ return [
+  ()=>formationLoss(alt)+'.',
+  ()=>'딜러가 한 명만 남아.',
+  ()=>'저학년부터 여러 적을 공격할 딜러가 빠져.',
+  ()=>role(base)+' 구성이 '+role(alt)+'으로 바뀌어.',
+  ()=>'힐러가 한 명 더 들어가서 역할이 겹쳐.',
+  ()=>'첫 회복과 지속력을 반영한 힐러 점수가 '+base.healScore+'점에서 '+alt.healScore+'점으로 내려가.',
+  ()=>'침략 우선과 바로 활용을 합친 인원이 '+base.ready+'명에서 '+alt.ready+'명으로 줄어.',
+  ()=>'침략 우선 사도가 '+base.core+'명에서 '+alt.core+'명으로 줄어.',
+  ()=>'후순위 사도가 한 명 늘어.',
+  ()=>patternName(base.synergy.pattern)+' 조합이 '+patternName(alt.synergy.pattern)+' 조합으로 바뀌어 성격 효과가 '+(base.synergy.value-alt.synergy.value)+'%p 줄어.',
+  ()=>lost.join(', ')+' 효과가 빠져.',
+  ()=>'힐러 점수가 '+base.healScore+'점에서 '+alt.healScore+'점으로 내려가.',
+  ()=>'아군 보호막 점수가 '+base.shieldScore+'점에서 '+alt.shieldScore+'점으로 내려가.'
+ ][idx]();
 }
 function explain(base,row){
  const alt=row.test,idx=difference(base,alt),out=pool[row.out];
  if(idx<0)return '<b>이 기준에선 동급이야.</b> 더 키운 사도를 써도 돼.';
- const a=benefits(base),b=benefits(alt);
- const lost=a.filter(x=>!b.includes(x)),gain=b.filter(x=>!a.includes(x));
- const role=t=>'탱커 '+t.tank+'명·딜러 '+t.deal+'명';
- const tiers=t=>t.synergy.counts.filter(Boolean).sort((x,y)=>y-x).join('+');
- const reason=[
-  ()=>formationLoss(alt)+'. '+(alt.synergy.value===base.synergy.value?'총 성격 효과는 같아서 활발 조합을 우선했어.':alt.synergy.value>base.synergy.value?'교체안의 총 성격 효과는 더 높아.':'총 성격 효과가 '+(base.synergy.value-alt.synergy.value)+'%p 줄어.'),
-  ()=>'딜러가 한 명만 남아서 화력을 한 명에게 의존하게 돼.',
-  ()=>'저학년 스킬로 여러 적을 처리할 딜러가 사라져.',
-  ()=>role(base)+' 구성을 우선했어. 교체하면 '+role(alt)+' 구성이 돼.',
-  ()=>'기본 역할을 갖춘 뒤 가이드의 침략 추천 사도를 먼저 넣었어. 교체하면 추천 사도가 '+base.guideCount+'명에서 '+alt.guideCount+'명으로 줄어.'+(alt.synergy.value>base.synergy.value?' 대신 성격 보너스는 '+(alt.synergy.value-base.synergy.value)+'%p 올라.':''),
-  ()=>tiers(base)+' 조합이 '+tiers(alt)+' 조합으로 바뀌면서 성격 효과가 '+(base.synergy.value-alt.synergy.value)+'%p 줄어.',
-  ()=>'교체하면 '+lost.join(', ')+' 효과가 빠져.'+(gain.length?' 대신 '+gain.join(', ')+' 효과가 생겨.':''),
-  ()=>'이미 회복을 맡을 사도가 있어서 두 번째 회복보다 다른 역할을 먼저 채웠어.'
- ][idx]();
- return '<b>'+out.short+' 추천 이유 · '+rules[idx][0]+'</b><p>'+reason+'</p>';
+ return '<b>'+out.short+' 추천 이유 · '+rules[idx][0]+'</b><p>'+loss(base,alt,idx)+'</p>';
 }
 function chooseDefault(options){
  return options.find(r=>pool[r.out].role===pool[r.add].role&&pool[r.out].heal===pool[r.add].heal&&pool[r.out].shield===pool[r.add].shield)||options[0];
@@ -331,7 +362,7 @@ function comparePanel(team){
  return '<section class="versus"><div class="line"><h3>한 자리 바꿔 보면?</h3><small>조건을 지키는 교체만 표시</small></div>'+
  '<div class="switcher">'+item(p,'out',optionA)+'<span aria-hidden="true">→</span>'+item(q,'add',optionB)+'</div>'+
  '<div class="reason" role="status">'+explain(team,row)+'</div>'+
- '<div class="diffskill"><p><strong>'+p.short+'</strong> '+p.note+'</p><p><strong>'+q.short+'</strong> '+q.note+'</p></div>'+
+ '<div class="diffskill"><p><strong>'+p.short+' · '+fitNames[p.fit]+'</strong> '+p.use+'</p><p><strong>'+q.short+' · '+fitNames[q.fit]+'</strong> '+q.use+'</p></div>'+
  '<div class="line bottom"><strong>'+diff+'</strong><button class="light" data-swap="'+(swap!==null?-1:inspected)+'">'+(swap!==null?'기본 추천으로':'교체안 보기')+'</button></div></section>';
 }
 function partial(){
@@ -345,7 +376,7 @@ function partial(){
  const traitsInRoster=traits.map((name,i)=>{const n=picked.filter(id=>pool[id].c===i).length;return n?name+' '+n+'명':''}).filter(Boolean);
  const hints=[];
  if(missing.length)hints.push('부족한 역할　'+missing.join('·')+'<br>');
- if(missing.includes('힐러'))hints.push('저학년 스킬로 아군을 직접 회복하는 서포터가 필요해. 보호막과 자기 회복은 힐러로 세지 않아.');
+ if(missing.includes('힐러'))hints.push('‘힐러순’에서 주 힐러를 골라 줘. 보호막과 보조 회복만으로는 힐러 자리를 채울 수 없어.');
  if(need&&picked.length>6-need)hints.push('한 열에 3명까지 배치할 수 있어. '+lanes.filter((l,j)=>rows[j].length<3).join(' 또는 ')+' 사도를 더 골라 줘.');
  if(release.length)hints.push(fmt(release.map(label))+' 고정을 풀면 지금 보유한 사도만으로 편성할 수 있어.');
  else if(blocked)hints.push('고정을 유지하면 필수 역할과 성격 조합을 동시에 맞출 수 없어. 별을 일부 풀어 줘.');
@@ -373,7 +404,7 @@ function render(){
  const tag=swap!==null?'<b>교체안</b>':demo?'<b class="demo">예시</b>':'';
  let html='<div class="line"><h2>'+icon('star')+'추천 파티 '+tag+'</h2>'+(demo?'<button class="light" id="example">직접 해보기</button>':'<button class="light" id="copy">'+icon('copy')+'파티 복사</button>')+'</div>';
 
- html+='<p class="baseonly"><b>어사이드 미개방</b> 기본 저학년 스킬 · 같은 육성도 기준</p>';
+ html+='<p class="baseonly"><b>어사이드 미개방</b> 순한맛 초반 · 같은 육성도 기준</p>';
  if(demo)html+='<p class="demohelp">예시 '+sample.size+'명으로 계산했어. 보유 사도를 골라 내 파티를 확인해 봐.</p>';
  html+=requirementLine(t)+laneView(t)+why(t,ids)+comparePanel(team)+rosterNotes(t);
  html+='<p class="foot">순한맛 초반 편성 예시야. 승률이나 클리어를 예측하지 않아.</p>';
@@ -403,7 +434,12 @@ $('#form').onsubmit=e=>{
 $('#q').oninput=()=>{$('#feedback').textContent='';showList()};
 $('#q').onpaste=e=>{const s=e.clipboardData?.getData('text/plain');if(s&&/[\n\r]/.test(s)){e.preventDefault();const q=$('#q');q.setRangeText(s.replace(/[\n\r]+/g,', ').slice(0,3500),q.selectionStart,q.selectionEnd,'end');q.oninput()}};
 $('#wipe').onclick=()=>{clearSearch();showList();$('#q').focus()};
-$('#owned').onchange=$('#order').onchange=()=>showList();
+let showRatings=$('#readFit').checked;
+$('#readFit').onchange=()=>{showRatings=$('#readFit').checked;showList()};
+$('#owned').onchange=()=>showList();
+$('#order').onchange=()=>{$('#readFit').checked=showRatings;showList()};
+function showScores(){$('#how').showModal();$('#scoreHelp').focus();$('#scoreHelp').scrollIntoView({block:'start'})}
+$('#scoring').onclick=showScores;
 $('#reset').onclick=()=>{
  if(!selected.size)return example();
  const oldSel=[...selected],oldLock=[...locked];
@@ -432,13 +468,16 @@ $('#answer').onclick=e=>{
  if(b.dataset.own!==undefined){const id=+b.dataset.own;if(!selected.has(id))toggle(id);return}
  if(b.id==='example')example();
  if(b.id==='copy')copyParty();
- if('how'in b.dataset)$('#how').showModal();
+ if('score'in b.dataset)showScores();
+ if('how'in b.dataset){$('#how').showModal();$('#how').scrollTop=0}
  if(b.dataset.swap!==undefined){swap=+b.dataset.swap===-1?null:+b.dataset.swap;render();$('#answer').scrollIntoView({block:'start'});$('#answer').focus({preventScroll:true})}
 };
 $('#jump').onclick=()=>{$('#answer').scrollIntoView({block:'start'});$('#answer').focus({preventScroll:true})};
 window.addEventListener('scroll',jump,{passive:true});window.addEventListener('resize',jump);
-$('#about').onclick=()=>$('#how').showModal();
+$('#about').onclick=()=>{$('#how').showModal();$('#how').scrollTop=0};
 $('#closeHow').onclick=()=>$('#how').close();
 $('#copyBox button').onclick=()=>$('#copyBox').close();
 document.querySelectorAll('.refs a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});
+const initialSort=new URLSearchParams(location.search).get('sort');
+if(initialSort==='heal'||initialSort==='shield')$('#order').value=initialSort;
 showChips();showList();render();

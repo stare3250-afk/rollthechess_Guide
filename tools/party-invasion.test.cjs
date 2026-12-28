@@ -1,0 +1,91 @@
+'use strict';
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
+const {pool,parseNames,recommend,changes,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks}=
+ vm.runInNewContext(scripts.join('\n')+'\n({pool,parseNames,recommend,changes,shieldValue,missingRoles,evaluate,compare,eligible,requiredPicks})');
+function ids(s){
+ const r=parseNames(s);
+ assert.equal(r.unknown.length,0,s);
+ return r.found;
+}
+const hero=n=>pool[ids(n)[0]];
+test('침략 평가와 회복·보호막 점수의 범위',()=>{
+ for(const p of pool){
+  assert.ok(p.use&&p.fit>0&&p.fit<=4,p.name);
+  assert.equal(!!p.healer,!!p.recovery);
+  for(const score of [p.barrier,p.recovery].filter(Boolean)){
+   assert.ok(score.note&&score.score>=1&&score.score<=10,p.name);
+   assert.equal(score.score,score.parts.reduce((a,b)=>a+b,0));
+   assert.ok(Number.isFinite(score.ticks));
+  }
+ }
+});
+test('일반 우이와 우이(기억)은 서로 다른 자리를 채운다',()=>{
+ assert.equal(hero('우이').healer,1);
+ const p=hero('우이(기억)');
+ assert.equal(p.role,'딜러');
+ assert.equal(p.healer+p.area,0);
+ const t=recommend(ids('우이(기억) 아라그니아 레테 코미(수영복) 이드 그윈'),new Set());
+ assert.equal(t.deal,1);
+ assert.equal(t.healer,2);
+ assert.equal(t.area,0);
+});
+test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우지 않는다',()=>{
+ for(const name of ['맛레페','아일라','슈로','아네트','포셔','셰이디(역전)','오로라','우로스','우이(기억)']){
+  assert.ok(missingRoles(ids(name)).includes('힐러'),name);
+ }
+ const team=ids('실비아 네르 스키아 리뉴아 롤렛 맛레페');
+ assert.equal(recommend(team,new Set()),null);
+ assert.ok(recommend([...team,hero('폴랑').id],new Set()));
+ for(const n of ['아라그니아','실비아','아멜리아(R41)','이드','우이','비비','캬롯','힐데']){
+  assert.equal(shieldValue(hero(n),[2,2,2]),0,n);
+ }
+ for(const n of ['스노키','다야(퓨어샤인)','바나']){
+  const p=hero(n),cols=[2,2,2];
+  assert.ok(shieldValue(p,cols)>0);
+  cols[p.l]=1;
+  assert.equal(shieldValue(p,cols),0);
+ }
+ assert.equal(hero('실비아').sp,0);
+ assert.equal(hero('코미(수영복)').mit,0);
+});
+test('왕르핀 고정, 성격 조합과 역할 점수는 교체할 때도 유지된다',()=>{
+ const roster=pool.map(p=>p.id),king=hero('왕르핀').id;
+ const team=recommend(roster,new Set());
+ assert.ok(team.royalFormation);
+ for(const t of [team,...changes(team,roster,new Set()).map(c=>c.test)]){
+  assert.ok(t.ids.includes(king)&&eligible(t));
+  assert.ok(['4+2','2+2+2','6'].includes(t.synergy.pattern));
+  assert.equal(t.healScore,Math.max(...t.ids.map(i=>pool[i].recovery?.score||0)));
+  assert.equal(t.shieldScore,Math.max(...t.ids.map(i=>shieldValue(pool[i],t.cols))));
+  assert.ok(compare(team,t)<=0);
+ }
+});
+test('최적화된 탐색은 같은 명단의 모든 6인 조합을 확인한 결과와 같다',()=>{
+ let seed=4422;
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(let k=0;k<220;k++){
+  const roster=new Set(),size=6+Math.floor(rand()*8);
+  if(k%2)roster.add(hero('왕르핀').id);
+  if(k%3===0)roster.add(hero('우이(기억)').id);
+  while(roster.size<size)roster.add(Math.floor(rand()*pool.length));
+  const locks=new Set([...roster].slice(0,k%4)),picked=[...requiredPicks(roster,locks)];
+  const bench=[...roster].filter(i=>!picked.includes(i));
+  let best=null;
+  function visit(start){
+   if(picked.length===6){
+    const t=evaluate(picked.slice());
+    if(eligible(t)&&(!best||compare(t,best)<0))best=t;
+    return;
+   }
+   for(let i=start;i<bench.length;i++){picked.push(bench[i]);visit(i+1);picked.pop()}
+  }
+  visit(0);
+  const actual=recommend(roster,locks);
+  assert.deepEqual(actual?.rank,best?.rank,'roster '+k);
+ }
+});

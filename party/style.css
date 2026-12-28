@@ -264,3 +264,34 @@ textarea{width:100%;height:170px;margin:16px 0;border:1px solid var(--line);bord
 }
 
 .mast .guide-home:is(:hover,:focus-visible){color:var(--green);text-decoration:underline;text-underline-offset:3px}
+
+/* Invasion review rows reuse the selection controls and the fixed-height preview. */
+.under{flex-wrap:wrap;gap:5px}
+.under h3{margin-right:auto}
+.under label{min-height:30px;font-size:.84rem;white-space:nowrap}
+.under input{margin:0 5px}
+#scoring{font-size:.84rem;font-weight:700;color:#315e96;padding:2px 2px 9px;text-align:left;width:100%}
+#list.with-review{grid-template-columns:minmax(0,1fr)}
+#list.with-review [data-pick]{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:start;min-height:82px;text-align:left;padding:10px 9px}
+#list.with-review .orb{width:58px;height:60px;overflow:visible}
+#list.with-review .mark{top:6px;left:53px;right:auto}
+.review-copy,.review-text,.review-meta,.score-parts{display:block}
+.review-head{display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap;justify-content:space-between}
+#list .review-head .name{font-size:.94rem;letter-spacing:-.04em}
+.review-head em{font-style:normal;font-size:.78rem;background:#e9f6ee;color:#17634c;padding:3px 6px;border-radius:6px}
+.review-meta,.score-parts{font-size:.76rem;color:var(--muted);font-weight:550;line-height:1.5;margin-top:3px}
+.review-text{font-weight:500;line-height:1.52;font-size:.87rem;margin-top:5px;color:var(--ink)}
+.score-parts{border-top:1px dashed var(--line);padding-top:5px;margin-top:6px}
+#answer .fit-warn{font-size:.9rem;line-height:1.65;margin:8px 0;color:#654c22}
+#scoreHelp{scroll-margin-top:15px}
+#list .group-0:before{background:var(--green)}
+#list .group-1:before{background:#4377ad}
+#list .group-2:before{background:#c58416}
+@media(max-width:390px){
+ .under h3{font-size:1rem;gap:4px}
+ .under small,.under label{font-size:.78rem}
+ .under input{margin:0 3px}
+ #list.with-review [data-pick]{grid-template-columns:49px minmax(0,1fr);padding:9px 6px;gap:8px}
+ #list.with-review .orb{width:49px;height:52px}
+ #list.with-review .mark{left:40px}
+}

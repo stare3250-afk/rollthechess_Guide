@@ -247,12 +247,15 @@ function main([cmd='check',arg]){
     compare(parse(prev),data);
     console.log('기준본 대비 누락·미확인 주소 변경·번호 변경 없음');
   }
-  const cards=data.guides.filter(g=>!g.inline&&g.id!=='pve');
-  console.log('공략 '+cards.length+'개 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
-  console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건 / 보스 PvE '+(data.bosses.length+Object.keys(data.pveInfo).length)+'편');
+  // Mirror the directory without hiding the original index from editorial lists.
+  const stopped=id=>data.statuses?.[id]==='stop';
+  const cards=data.guides.filter(g=>!g.inline&&g.id!=='pve'&&g.id!=='beginner'&&!stopped(g.id)&&!stopped(g.parent));
+  const bossCount=stopped('pve')?0:Object.values(data.pveMenus).flat().flatMap(group=>group.ids).filter(id=>!stopped(id)).length;
+  console.log('일반 공략 '+cards.length+'편 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
+  console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건 / 보스 PvE '+bossCount+'편');
   const directory=[...data.indexGroups,data.contentCover];
-  console.log(directory.map(a=>a.label+' '+cards.filter(g=>g.audience===a.id).length).join(' | '));
-  console.log(Object.entries(data.topics).map(([k,v])=>v+' '+cards.filter(g=>g.topics.includes(k)).length).join(' | '));
+  console.log(directory.map(a=>a.label+' '+cards.filter(g=>g.audience===a.id).length+'편').join(' | '));
+  console.log(Object.entries(data.topics).map(([k,v])=>v+' '+cards.filter(g=>g.topics.includes(k)).length+'편').join(' | '));
   if(cmd==='check'||cmd==='add')return;
   requireThat(!arg||directory.some(a=>a.id===arg),'대상은 newbie, advanced, contents, common 중 하나로 지정하세요.');
   if(cmd==='held'){

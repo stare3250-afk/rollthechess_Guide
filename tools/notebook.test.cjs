@@ -82,15 +82,15 @@ assert.doesNotMatch(front,/feed-switch|aria-controls="home-(news|stats)"/);
 assert.match(front,/id="home-news"[\s\S]*?lounge-board[\s\S]*?id="home-stats"/);
 const covers=run('all("")');
 assert.doesNotMatch(covers,/data-guide=|class="result"|class="jump"/);
-assert.equal((covers.match(/data-cover=/g)||[]).length,5);
-assert.equal((covers.match(/<img /g)||[]).length,5);
+assert.equal((covers.match(/data-cover=/g)||[]).length,6);
+assert.equal((covers.match(/<img /g)||[]).length,6);
 for(const id of ['newbie','advanced','contents','common','pve'])assert.ok(covers.includes('href="#all/'+id+'"'));
 assert.match(covers,/심화 공략/);
 assert.equal((run('beginner()').match(/class="number"/g)||[]).length,14);
 assert.match(run('results("평농")'),/data-guide="farm"/);
 const artIds=html=>Array.from(html.matchAll(/src="\.\/art\/guides\/([a-z0-9-]+)\.webp(?:\?v=\d+)?"/g),m=>m[1]);
-const artGuides=Array.from(run('guides.filter(g=>g.imageX!=null).map(g=>g.id)'));
-assert.deepEqual(artIds(covers),[]);
+const artGuides=Array.from(run('directoryEntries.filter(g=>g.imageX!=null).map(g=>g.id)'));
+assert.deepEqual(artIds(covers),['pick']);
 assert.deepEqual(artIds(run('pinShelf()')),Array.from(run('catalog.suggestions')));
 assert.deepEqual(artIds(run('results("평농")')),['farm']);
 assert.deepEqual(artIds(front),['beginner',...run('catalog.suggestions')]);
@@ -217,8 +217,29 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
 const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0-9-]+\.webp"[^>]*><\/span><span>([^<]+)<\/span>/g),m=>m[1]);
 assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니펠(죽음)']);
 assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);
-assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common']);
-assert.match(covers,/콘텐츠별 공략<span class="cover-count">7개/);
+assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common','external']);
+assert.equal((covers.match(/class="directory-pair"/g)||[]).length,3);
+assert.ok(covers.includes('data-cover="external" href="#topic/external"'));
+for(const view of ['all("","newbie")','all("start","newbie")','all("start")']){
+  assert.ok(!linked(run(view)).includes('beginner'));
+}
+assert.ok(linked(run('beginner()')).includes('beginner'));
+assert.ok(run('byId.has("beginner")'));
+assert.match(run('all("external")'),/data-cover="external" href="#all"[^>]*aria-current="page"/);
+assert.match(run('all("external")'),/data-cover="newbie" href="#all\/newbie"/);
+assert.doesNotMatch(run('all("external")'),/class="jump"|scene-replay/);
+assert.match(run('all("external","newbie")'),/data-cover="external" href="#topic\/external"/);
+assert.match(run('all("external","newbie")'),/외부 자료 · \d+편/);
+const checkOld=run('yearOld'),today=Date.parse('2026-12-28T00:00:00+09:00');
+assert.ok(checkOld({date:'2025.12.28'},today));
+assert.ok(!checkOld({date:'2025.12.28'},today-1));
+for(const g of [{date:'2025.02.30'},{date:'2027.01.01'},{},{date:'2024.12.15',checked:'2026-12-26'}]){
+  assert.ok(!checkOld(g,today));
+}
+assert.match(run('stamps({id:"older",date:"2022.10.12",url:"https://gall.dcinside.com/"})'),/작성 1년 경과/);
+assert.doesNotMatch(run('stamps(byId.get("rank"))'),/기준 기준|mark-aged/);
+assert.match(run('stamps(byId.get("rank"))'),/mark-caution/);
+assert.match(run('stamps(byId.get("pay"))'),/mark-season/);
 // Independently check the catalog dates and numeric post IDs, including shared posts.
 const byPublication=ids=>{
   const posts=Array.from(ids,id=>run(`catalog.pveInfo["${id}"]||byId.get("${id}")`));
@@ -246,8 +267,18 @@ for(const view of ['beginner()','mobileStudy()']){
 }
 assert.deepEqual(linked(run('results("캬롯의 정원")')),['garden','upgrade']);
 assert.deepEqual(linked(run('all("","contents","bad-id")')),linked(activities));
-assert.match(covers,/보스 PvE<span class="cover-count">56개/);
-assert.match(pvePage(),/class="r-count">56편/);
+// Compare counts with real entries, including grouped notes and merged links.
+const counts=Object.fromEntries([...covers.matchAll(/data-cover="(\w+)"[\s\S]*?class="cover-count">(\d+)편/g)].map(m=>[m[1],Number(m[2])]));
+assert.equal(Object.keys(counts).length,6);
+for(const [id,total] of Object.entries(counts)){
+  const html=id==='external'?run('all("external")'):run('all("",'+JSON.stringify(id)+')');
+  const expected=id==='pve'?run('Object.values(catalog.pveMenus).flat().flatMap(g=>g.ids).filter(id=>byId.has(id)).length'):cardIds(html).length;
+  assert.equal(total,expected,id);
+  assert.ok(html.includes('class="r-count">'+total+'편'),id);
+  assert.equal((html.match(/data-cover=/g)||[]).length,6);
+  assert.ok(html.includes('class="directory-back"'),id);
+}
+assert.deepEqual(cardIds(run('all("external")')).sort(),Array.from(run('directoryEntries.filter(g=>sourceKind(g)).map(g=>g.id)')).sort());
 assert.match(pvePage(),/data-film="pve"/);
 assert.match(pvePage(),/film-play clasp-replay/);
 for(const id of ['newbie','advanced','common']){
@@ -335,13 +366,13 @@ run('saved.add("'+partId+'")');
 assert.ok(linked(run('bookmarkPage()')).includes(partId));
 assert.ok(linked(run('pinShelf()')).includes(partId));
 run('saved.clear()');
-const everyone=Array.from(run('guides.map(g=>g.id)'));
+const everyone=Array.from(run('guides.filter(g=>g.id!=="beginner").map(g=>g.id)'));
 const groups=['newbie','advanced','common'];
 const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
 partitions.push(cardIds(activities));
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
 // Two article thumbnails also appear in the new groups.
-assert.deepEqual([...groups,'contents'].flatMap(k=>artIds(run('all("","'+k+'")'))).sort(),[...artGuides,'artifact','adventure'].sort());
+assert.deepEqual([...groups,'contents'].flatMap(k=>artIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'artifact','adventure'].sort());
 const photoFiles=html=>Array.from(html.matchAll(/class="guide-photo"><img src="\.\/art\/([^"]+)\.webp"/g),m=>m[1]);
 assert.deepEqual(photoFiles(run('beginner()')),['board/gate','board/crit']);
 assert.deepEqual(photoFiles(run('mobileStudy()')),['board/gate','board/crit']);

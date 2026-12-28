@@ -78,10 +78,19 @@ for(const [id,set] of collections){
 if(byId.has('pve'))for(const old of catalog.legacyBosses){
   byId.set(old.id,{...old,parent:'pve',part:true,short:old.title,topics:['battle'],audience:'pve'});
 }
-const directoryGroups=[...indexGroups];
-directoryGroups.splice(2,0,catalog.contentCover,catalog.pveCover);
-const audiences=new Map(directoryGroups.map(group=>[group.id,group]));
-const forAudience=(id,list=guides)=>id?list.filter(g=>g.audience===id):list;
+const activityCover={...catalog.contentCover,name:'교단·생활',label:'생활'};
+const audiences=new Map([...indexGroups,activityCover,catalog.pveCover].map(group=>[group.id,group]));
+// External resources are a view of existing posts, not a second set of entries.
+const externalCover={id:'external',label:'외부',name:'외부 자료',picture:'resources',
+  cover:'guides/pick',caption:'도구 · 문서 · 외부 글'};
+const directorySections=[
+  {title:'성장 단계별',ids:['newbie','advanced']},
+  {title:catalog.contentCover.name,ids:['contents','pve']},
+  {title:'자료 모음',ids:['common','external']}
+];
+// Keep the gallery index accessible from #begin and existing bookmarks.
+const directoryEntries=guides.filter(g=>g.id!=='beginner');
+const forAudience=id=>id?directoryEntries.filter(g=>g.audience===id):directoryEntries;
 const hasTopic=(g,id)=>id==='external'?!!sourceKind(g):!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
 const listRoute=(topic,id)=> (topic?'#topic/'+topic:'#all')+(id?'/'+id:'');
 const svg = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -243,14 +252,29 @@ window.addEventListener('pageshow',syncRevisions);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRevisions();});
 syncRevisions();
 
+// Age describes publication, not accuracy. Use whole dates in Korea.
+function yearOld(g,now=Date.now()){
+  const day=86400000;
+  const today=Math.floor((now+9*3600000)/day)*day;
+  const before=date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&today-Date.parse(date)>=365*day
+    &&new Date(date).toISOString().slice(0,10)===date;
+  return before(publishedOn(g).replaceAll('.','-'))&&(!g.checked||before(g.checked.replaceAll('.','-')));
+}
 function stamps(g,compact=false,showSource=true){
   const kind=sourceKind(g),status=statusOf(g),label=marks[status];
   const basis=status==='current'?g.checked:g.basis;
   const entry=currentEntry(g.id);
   const revision=kind?'':`<time data-revision="${g.id}" title="원문 작성일 또는 수정 확인일"${entry?' datetime="'+entry.date+'"':' hidden'}>${revisionText(entry)}</time>`;
-  if(!label&&(!kind||!showSource))return revision;
   const detail=basis?esc(basis.replaceAll('-','.')):'';
-  return `<span class="guide-stamps">${label?`<span class="stamp mark-${status}" title="${label} ${detail}">${label}${detail&&!compact?' · '+detail+(status==='caution'?' 기준':''):''}</span>`:''}${kind&&showSource?sourceStamp(g,kind,compact):''}</span>${revision}`;
+  const suffix=status==='caution'&&!detail.endsWith('기준')?' 기준':'';
+  let mark='';
+  if(label){
+    mark=`<span class="stamp mark-${status}" title="${label} ${detail}">${label}${detail&&!compact?' · '+detail+suffix:''}</span>`;
+  }else if(!compact&&yearOld(g)){
+    mark=`<span class="stamp mark-aged" title="원문 작성일로부터 365일 이상 지났어요">작성 1년 경과 · ${esc(publishedOn(g))}</span>`;
+  }
+  const source=kind&&showSource?sourceStamp(g,kind,compact):'';
+  return (mark||source?`<span class="guide-stamps">${mark}${source}</span>`:'')+revision;
 }
 window.guideStamps=stamps;
 function ribbonTheme(g){
@@ -636,7 +660,7 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const context=isGuideNote(g)?`<span class="note-parent">${esc(byId.get(g.parent).title)}</span>`:'';
   return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div>${context}<strong>${esc(g.title)}</strong>
-      <small>${badge}${esc(g.summary)}</small>${stamps(g)}</div>${svg(g.id==='pve'||g.id==='invasion-party'?'next':'out')}</a>
+      <small>${badge}${esc(g.summary).replace(/ · (\d{4}\.\d{2}\.\d{2} 기준)$/, ' <span class="guide-date">· $1</span>')}</small>${stamps(g)}</div>${svg(g.id==='pve'||g.id==='invasion-party'?'next':'out')}</a>
     ${saveButton(g)}
     ${includePanel?collectionPanel(g.id):''}
   </div>`;
@@ -741,7 +765,7 @@ const bossKeys=new Map(Object.entries({
 let onlyBossGuides=false;
 function bossRow(g){
   const year=g.date.slice(0,4);
-  const date=year<'2026'?`<b class="year-tag" data-year="${year}">${year}년</b> ${g.date.slice(5)}`:g.date;
+  const date=yearOld(g)?`<b class="year-tag" data-year="${year}">작성 1년 경과</b> ${g.date}`:g.date;
   const type=g.stat?'통계':g.memo?'일반':'';
   return `<div class="result boss-line">
     <a ${guideLink(g)} data-original title="${g.basis?esc(g.basis)+' · ':''}디시 원문 새 탭에서 열기">
@@ -799,20 +823,19 @@ function pvePage(key,part){
   const rows=selected?selected.rows:groups.flatMap(g=>g.rows);
   const label=section==='common'?'프론티어 공통':selected?.name||(mode==='clash'?'대충돌 전체':name);
   const modeLink=(key,title)=>`<a href="#all/pve/${key}"${active(mode===key)}>${title}</a>`;
-  const count=[...pveModes.values()].reduce((n,m)=>n+pveCount(m.groups),0);
   return `<section class="guide-list pve-page" data-mode="${mode}" data-section="${section}" data-label="${esc(label)}">
-    ${filmBanner('pve',count)}
+    ${filmBanner('pve')}
     <nav class="pve-modes" aria-label="보스 콘텐츠">
       ${modeLink('frontier','프론티어')}${modeLink('clash','<span>차원 </span>대충돌')}${modeLink('clash2','<span>차원 </span>대충돌 2.0')}${modeLink('abyss','심해 대격돌')}
     </nav>
     ${mode==='clash2'?`<nav class="clash2-picks" aria-label="차원 대충돌 2.0 보스별 공략">
-      <a href="#all/pve/clash2"${active(!section)}>전체 <small>${pveCount(groups)}</small></a>
-      ${groups.map(g=>`<a href="#all/pve/clash2/${g.id}"${active(section===g.id)}>${esc(g.name)} <small>${g.rows.length}</small></a>`).join('')}
+      <a href="#all/pve/clash2"${active(!section)}>전체 <small>${pveCount(groups)}편</small></a>
+      ${groups.map(g=>`<a href="#all/pve/clash2/${g.id}"${active(section===g.id)}>${esc(g.name)} <small>${g.rows.length}편</small></a>`).join('')}
     </nav>`:''}
     <div class="r-sections">
     ${bosses.length?`<nav class="pve-portraits" aria-label="${name} 보스별 공략">
-      <a href="#all/pve/${mode}"${active(!section||section===common?.id)}><span class="orb plain">${svg('list')}</span><span>${common?'공통':'전체'}</span><small>${common?common.rows.length:pveCount(groups)}</small></a>
-      ${bosses.map(g=>`<a href="#all/pve/${mode}/${g.id}"${active(section===g.id)}><span class="orb"><img src="./art/bosses/${g.art}.webp" alt="" width="84" height="84"></span><span>${esc(g.name)}</span><small>${g.rows.length||"준비 중"}</small></a>`).join('')}
+      <a href="#all/pve/${mode}"${active(!section||section===common?.id)}><span class="orb plain">${svg('list')}</span><span>${common?'공통':'전체'}</span><small>${common?common.rows.length:pveCount(groups)}편</small></a>
+      ${bosses.map(g=>`<a href="#all/pve/${mode}/${g.id}"${active(section===g.id)}><span class="orb"><img src="./art/bosses/${g.art}.webp" alt="" width="84" height="84"></span><span>${esc(g.name)}</span><small>${g.rows.length?g.rows.length+"편":"준비 중"}</small></a>`).join('')}
     </nav>`:''}
     <div class="r-reading">
     <div class="r-top"><h3><span class="boss-name">${esc(label)}</span><span class="boss-total">${rows.filter(g=>!onlyBossGuides||(!g.memo&&!g.stat)).length+"편"}</span></h3>
@@ -1035,18 +1058,25 @@ function guideArt(group){
   if(group.id==='contents')return './art/'+group.cover;
   return './art/'+(['newbie','advanced'].includes(group.id)?'scenes/'+group.id:group.cover)+'.webp';
 }
-function filmBanner(id,count){
-  const g=audiences.get(id);
+function directoryCount(id){
+  if(id==='pve')return pveCount([...pveModes.values()].flatMap(m=>m.groups));
+  if(id==='contents')return contentMenus.reduce((n,m)=>n+m.rows.length,0);
+  if(id==='external')return directoryEntries.filter(g=>sourceKind(g)).length;
+  return forAudience(id).length;
+}
+function filmBanner(id,selection){
+  const g=id==='external'?externalCover:audiences.get(id);
+  const count=directoryCount(id);
   const replay=id==='pve'?'clasp-replay':'scene-replay';
   const alt=id==='pve'?'주먹을 맞대는 에르핀(왕도)과 흑뉴아':'';
   return `<div class="film-banner" data-film="${id}">
     <div class="heading film-frame">
       <div class="film-art"><img src="${guideArt(g)}" alt="${alt}"></div>
-      <div class="film-title">
+      <div class="film-title"${selection||id==='pve'?' data-total':''}>
         <div><h2>${esc(g.name)}</h2><span class="r-count">${count}편</span></div>
-        <p>${esc(g.caption)}</p>
+        <p>${selection?esc(selection.label)+' · '+selection.count+'편':esc(g.caption)}</p>
       </div>
-      ${id==='contents'?'':`<button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
+      ${id==='contents'||id==='external'?'':`<button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3Q4 1 6 2L17 9Q18.5 10 17 11L6 18Q4 19 4 17Z"/></svg>
       </button>`}
     </div>
@@ -1055,38 +1085,37 @@ function filmBanner(id,count){
 
 function guideCovers(topic,audience){
   const compact=Boolean(topic||audience);
-  return `<nav class="guide-covers ${compact?'compact':'expanded'}" aria-label="공략 분류">
-    ${directoryGroups.map(g=>{
-      const active=audience===g.id;
-      const pool=forAudience(g.id);
-      const count=g.id==='pve'?pveCount([...pveModes.values()].flatMap(m=>m.groups)):pool.length;
-      const keep=g.id!=='contents'&&topic&&pool.some(guide=>hasTopic(guide,topic));
-      const href=active?'#all':listRoute(keep?topic:'',g.id);
-      const label=active?g.name+' 접기':g.name;
-      const title=compact&&g.id!=='pve'?g.label:g.name;
-      const caption=g.id==='contents'
-        ?contentMenus.map(m=>`<span>${esc(m.name)}</span>`).join('')
-        :esc(g.caption);
-      return `<a class="cover-choice ${g.picture}" data-cover="${g.id}" href="${href}"
-          aria-label="${esc(label)}" ${active?'aria-current="page"':''}>
-          <span class="cover-photo"><img src="${guideArt(g)}" alt="" decoding="async"></span>
-          <span class="cover-copy"><strong>${esc(title)}<span class="cover-count">${count}개</span></strong><span>${caption}</span></span>
-          <span class="cover-arrow">${svg('next')}</span>
-        </a>`;
-    }).join('')}
-  </nav>`;
+  const current=audience||(topic==='external'?'external':'');
+  const card=id=>{
+    const external=id==='external';
+    const g=external?externalCover:audiences.get(id);
+    const active=current===id;
+    const keep=topic&&topic!=='external'&&id!=='contents'&&forAudience(id).some(guide=>hasTopic(guide,topic));
+    const href=active?'#all':external?'#topic/external':listRoute(keep?topic:'',id);
+    const total=compact?'':directoryCount(id)+'편';
+    const count=total?`<span class="cover-count">${total}</span>`:'';
+    const caption=id==='contents'?contentMenus.map(m=>`<span>${esc(m.name)}</span>`).join(''):esc(g.caption);
+    return `<a class="cover-choice ${g.picture}" data-cover="${id}" href="${href}"
+        aria-label="${esc(g.name)}${total?' '+total:''}${active?' 접기':''}" ${active?'aria-current="page"':''}>
+        <span class="cover-photo"><img src="${guideArt(g)}" alt="" decoding="async"></span>
+        <span class="cover-copy"><strong>${esc(compact?g.label:g.name)}${count}</strong>${compact?'':`<span>${caption}</span>`}</span>
+        <span class="cover-arrow">${svg('next')}</span>
+      </a>`;
+  };
+  const back=`<a class="directory-back" href="#all" aria-label="전체 분류로 돌아가기">${svg('next')}전체</a>`;
+  const sections=directorySections.map(({title,ids})=>{
+    const cards=ids.map(card).join('');
+    return compact?cards:`<div class="directory-pair" role="group" aria-label="${title}"><h3>${title}</h3>${cards}</div>`;
+  }).join('');
+  return `<nav class="guide-covers ${compact?'compact':'expanded'}" aria-label="공략 분류">${compact?back:''}${sections}</nav>`;
 }
 function contentPage(current){
   const selected=contentMenus.find(m=>m.id===current);
   const entries=(selected?[selected]:contentMenus)
     .map(m=>({...m,rows:[...m.rows].sort(newestFirst)})).sort(newestGroup);
   const tab=(id,label)=>`<a data-topic="${id}" href="${contentPath(id)}"${id===(selected?.id||'')?' aria-current="page"':''}>${esc(label)}</a>`;
-  const count=forAudience('contents').length;
   return guideCovers('','contents')+`<section class="guide-list activity-list">
-    <div class="return-head"><a href="#all">${svg('next')}분류 선택</a>
-      <span>${selected?esc(selected.name)+' · '+selected.rows.length+'편':contentMenus.length+'개 콘텐츠'}</span>
-    </div>
-    ${filmBanner('contents',count)}
+    ${filmBanner('contents',selected&&{label:selected.name,count:selected.rows.length})}
     <nav class="jump" aria-label="콘텐츠 선택">${tab('','전체')}${contentMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
     ${entries.map(m=>{
       const items=guideRows(m.rows,false);
@@ -1103,22 +1132,18 @@ function all(topic,audience='',mode='',boss=''){
   if(!build&&!Object.hasOwn(topics,topic))topic='';
   if(!audiences.has(audience))audience='';
   const covers=guideCovers(topic,audience);
-  if(!topic&&!audience){
-    const external=guides.some(g=>sourceKind(g))?
-      `<nav class="guide-jumps" aria-label="바로 찾기"><a href="#topic/external">${svg('out')}외부 자료${svg('next')}</a></nav>`:'';
-    return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers+external;
-  }
+  if(!topic&&!audience)return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers;
   const pool=forAudience(audience);
   const list=pool.filter(g=>hasTopic(g,topic)).sort(newestFirst);
   const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
-  const top=audience?`<div class="return-head"><a href="#all">${svg('next')}분류 선택</a>
-    ${topic?`<span>${esc(name)} · ${list.length}편</span>`:''}</div>`+filmBanner(audience,pool.length):
-    `<div class="list-head">${heading(name,list.length,'list')}
-    <a href="#all">분류 선택${svg('next')}</a></div>`;
-  const topicNav=`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
-    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${esc(label)}</a>`
+  const external=topic==='external'&&!audience;
+  const top=audience?filmBanner(audience,topic&&{label:name,count:list.length}):
+    external?filmBanner('external'):
+    `<div class="list-head"><div class="heading"><h2>${svg('list')}${esc(name)}</h2><span>${list.length}편</span></div></div>`;
+  const topicNav=external?'':`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
+    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${id==='external'&&audience?'외부만':esc(label)}</a>`
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
     [...new Set(guides.map(sourceKind).filter(Boolean))].flatMap((kind,i)=>{
@@ -1127,7 +1152,7 @@ function all(topic,audience='',mode='',boss=''){
     }).join(''):
     list.length?guideRows(list,!audience):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
-  const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 운영하는 자료예요. 이용 전에 해당 사이트의 갱신일을 확인하세요.</p>':'';
+  const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 제공하는 자료예요. 최신 정보는 각 출처에서 확인해 주세요.</p>':'';
   return covers+`<section class="guide-list">${top}${topicNav}${note}${rows}</section>`;
 }
 function bookmarkPage(){
@@ -1902,7 +1927,7 @@ function changeDirectory(origin){
   }
   if(!list)return;
   const topic=list.querySelector('.jump [aria-current]')?.dataset.topic;
-  const side=direction(origin.audience,id,[...audiences.keys()]);
+  const side=direction(origin.audience,id,directorySections.flatMap(section=>section.ids));
   const dir=side||direction(origin.topic,topic,[...Object.keys(topics),'build'])||1;
   leaveList(origin,dir);
   if(side&&active)tween(active,[

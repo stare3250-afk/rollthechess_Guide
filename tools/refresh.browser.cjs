@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','apostles.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css','guide-scenes.js','guide-scenes.css',
-  'butter.js','effects.js','mobile.css','desktop-home.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
+  'butter.js','effects.js','mobile.css','desktop-home.css','directory.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
@@ -521,7 +521,8 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   await returned.locator('.cover .game-title img').waitFor();
   const boss=returned.locator('.expanded [data-cover=pve]');
   await returned.waitForFunction(()=>!document.documentElement.dataset.pageTurn);
-  assert.equal(await boss.locator('.cover-count').textContent(),'54개');
+  const total=await returned.evaluate(()=>Object.values(catalog.pveMenus).flat().flatMap(group=>group.ids).filter(id=>byId.has(id)).length);
+  assert.equal(await boss.locator('.cover-count').textContent(),total+'편');
   await boss.evaluate(a=>a.scrollIntoView({block:'center',behavior:'instant'}));
   const beforeBoss=await returned.evaluate(()=>scrollY);
   for(let visit=0;visit<2;visit++){
@@ -531,10 +532,9 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     await boss.waitFor();
     await returned.waitForFunction(y=>Math.abs(scrollY-y)<3,beforeBoss);
   }
-  // The fourth cover extends past the fold on short screens. Check that the
-  // external link is completely clear of the fixed tab bar after scrolling.
+  // The last pair stays clear of the fixed tab bar, even on short screens.
   await returned.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
-  const jump=await rect('.guide-jumps a');
+  const jump=await rect('.expanded [data-cover=external]');
   assert.ok(jump.y+jump.height<=(await rect('#tabs')).y);
   await returned.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
   await returned.setViewportSize({width:390,height:810});

@@ -13,7 +13,7 @@ function duty(p){
  return p.aid==='기본'?'보조 회복':'지원';
 }
 const sample=new Set(parseNames('왕르핀 실비아 벨라 모모 우이 비비(신성) 슈로 우로스 힐데').found);
-const ordered=pool.map(p=>p.id).sort(fitFirst).map(i=>pool[i]);
+const ordered=pool.map(p=>p.id).sort(scoreFirst).map(i=>pool[i]);
 const roleViews={
  heal:{key:'recovery',other:'aid',name:'힐러',minor:'보조 회복 · 힐러 자리 제외'},
  shield:{key:'barrier',other:'conditional',name:'아군 보호막',minor:'조건부 · 고학년 보호막'}

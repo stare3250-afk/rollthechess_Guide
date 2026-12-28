@@ -1,21 +1,30 @@
 'use strict';
 const traits=['순수','냉정','광기','활발','우울','공명'], lanes=['후열','중열','전열'];
 // Skill level 1, no Asides. Conditional effects never fill the healer slot.
-function supportRating(profile,opening,isShield=false){
+function supportRating(profile,ticks,isShield=false){
  if(!profile)return null;
- const [max,start,tick]=opening;
- const ticks=Math.ceil((max-start)/tick),speed=ticks<=5?2:ticks<=10?1:0;
+ const speed=ticks<=5?2:ticks<=10?1:0;
  const [pct,seconds,coverage,lane]=profile;
  const parts=isShield?[coverage,pct>=40?3:pct>=30?2:1,seconds>=8?2:seconds>=5?1:0,speed]:
   [...profile,speed];
  return {parts,score:parts.reduce((a,b)=>a+b,0),ticks,lane:lane||''};
 }
-const pool=rows.map(([name,trait,lane,role,aliases,attack,file,fit,stars,eldyne,skills={}],id)=>{
- const {area=0,mit=0,sp=0,taunt=0,aid,conditional,heal,shield,opening}=skills;
- const recovery=supportRating(heal,opening),barrier=supportRating(shield,opening,true);
+// Local points for a first invasion party, not a combat damage estimate.
+// 3★ and Eldyne start at 60. Exceptional 2★ can compete on skill value.
+function invasionScore(stars,standout,[primary,utility],ticks){
+ const speed=ticks<=5?5:ticks<=10?4:ticks<=15?3:ticks<=20?2:ticks<=30?1:0;
+ const skill=primary+utility+speed;
+ if(stars===1)return Math.floor(skill/2);
+ return (stars===3?60:standout?55:20)+skill;
+}
+const pool=rows.map(([name,trait,lane,role,aliases,attack,file,ratings,stars,eldyne,skills],id)=>{
+ const {area=0,mit=0,sp=0,taunt=0,aid,conditional,heal,shield,opening,standout=false}=skills;
+ const [max,start,tick]=opening,ticks=Math.ceil((max-start)/tick);
+ const score=invasionScore(stars,standout,ratings,ticks);
+ const recovery=supportRating(heal,ticks),barrier=supportRating(shield,ticks,true);
  const tank=+(role==='탱커'),deal=+(role==='딜러');
  return {id,name,short:name==='시온 더 다크불릿'?'시온':name,trait,c:traits.indexOf(trait),lane,l:lanes.indexOf(lane),
-  role,aliases,file,fit,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,mit,sp,taunt,aid,conditional,
+  role,aliases,file,score,ratings,standout,ticks,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,mit,sp,taunt,aid,conditional,
   tank,deal,healer:+!!recovery,recovery,barrier,phys:+(deal&&attack==='물리')};
 });
 const royalId=pool.find(p=>p.name==='에르핀(왕도)').id;
@@ -32,8 +41,8 @@ function patternOf(counts){
 function royalFormation(counts){
  return +(counts[lively]===4&&counts[pure]===2);
 }
-// Fit bands must stay contiguous for the prefix bounds below. Stable IDs break ties.
-const fitFirst=(a,b)=>pool[a].fit-pool[b].fit||+(b===royalId)-+(a===royalId)||a-b;
+// Keep the search and the invasion list in the same order.
+const scoreFirst=(a,b)=>pool[b].score-pool[a].score||+(b===royalId)-+(a===royalId)||a-b;
 // A stored set can predate ownership of Royal Erpin. Preserve requested stars
 // in storage, but reserve her slot first and suspend only conflicting stars.
 function requiredPicks(selected,locked){
@@ -97,26 +106,17 @@ function eligible(t){
  return t.ids.length===6&&new Set(t.ids).size===6&&t.cols.every(n=>n<=3)
   &&t.deal>=1&&t.tank>=1&&t.healer>=1&&!!t.synergy.pattern;
 }
-// Rank only legal parties. Leave 1★ apostles available for pins or a missing role.
-// Four lively allies are a preference only if no low-priority filler is needed.
-const rules=[
- ['태생 1성 최소화',t=>6-t.oneStar],
- ['왕르핀과 활발 4명',t=>t.usable===6?t.royalFormation:0],
- ['딜러 두 명 이상',t=>+(t.deal>=2)],
- ['다수 공격 딜러',t=>+(t.area>0)],
- ['기본 구성',t=>+(t.tank===1&&t.deal>=2&&t.deal<=3)],
- ['힐러 한 명',t=>+(t.healer===1)],
- ['회복 안정성',t=>+(t.healScore>=7)],
- ['바로 쓸 수 있는 사도',t=>t.ready],
- ['침략 우선',t=>t.core],
- ['후순위 최소화',t=>t.usable],
- ['태생 3성·엘다인',t=>t.threeStar],
- ['성격 효과',t=>t.synergy.value],
- ['역할 보완',t=>+(t.mit>0)+ +(t.sp>0)+ +(t.phys>0&&t.phys<t.deal)+ +(t.taunt>0)+ +(t.shield>0)],
- ['힐러 점수',t=>t.healScore],
- ['아군 보호막 점수',t=>t.shieldScore]
-];
-const ranking=t=>rules.map(([,fn])=>fn(t));
+// Bonuses are in the same units as individual scores. They break close calls
+// without forcing an ordinary 2★ into a slot just for a trait or role bonus.
+function compositionBonus(twoDealers,area,balanced,singleHealer,reliable,synergy,royal){
+ return 8*twoDealers+5*area+6*balanced+6*singleHealer+3*reliable+(synergy-60)/5+8*royal;
+}
+function ranking(t){
+ const bonus=compositionBonus(t.deal>=2,t.area>0,t.tank===1&&t.deal>=2&&t.deal<=3,
+  t.healer===1,t.healScore>=7,t.synergy.value,t.royalFormation);
+ const support=+(t.mit>0)+ +(t.sp>0)+ +(t.phys>0&&t.phys<t.deal)+ +(t.taunt>0)+ +(t.shield>0);
+ return [6-t.oneStar,t.individual+bonus,t.threeStar,t.synergy.value,support,t.healScore,t.shieldScore];
+}
 function difference(a,b){return a.rank.findIndex((v,i)=>v!==b.rank[i])}
 function compare(a,b){
  const i=difference(a,b);
@@ -124,7 +124,7 @@ function compare(a,b){
 }
 function evaluate(ids){
  const {cols,positions}=place(ids);
- const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,ready:0,core:0,usable:0,tank:0,deal:0,healer:0,shield:0,phys:0,area:0,mit:0,sp:0,taunt:0};
+ const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,individual:0,tank:0,deal:0,healer:0,shield:0,phys:0,area:0,mit:0,sp:0,taunt:0};
  const counts=[0,0,0,0,0,0];
  for(const id of ids){
   const p=pool[id];counts[p.c]++;
@@ -132,7 +132,7 @@ function evaluate(ids){
   const shield=shieldValue(p,cols);
   t.shieldScore=Math.max(t.shieldScore,shield);
   t.oneStar+=+(p.stars===1);t.threeStar+=+(p.stars===3);
-  t.ready+=+(p.fit<=2);t.core+=+(p.fit===1);t.usable+=+(p.fit<=3);
+  t.individual+=p.score;
   t.tank+=p.tank;t.deal+=p.deal;t.healer+=p.healer;t.shield+=+(shield>0);
   t.phys+=p.phys;t.area+=p.area;t.mit+=p.mit;t.sp+=p.sp;t.taunt+=p.taunt;
  }
@@ -150,13 +150,13 @@ function capacity(ids){
 // capabilities, and every free slot may take the most favorable trait.
 // A prefix is discarded only if even that cannot improve the incumbent.
 function recommend(selected,locked){
- const ids=Array.from(selected).filter(i=>pool[i]).sort(fitFirst);
+ const ids=Array.from(selected).filter(i=>pool[i]).sort(scoreFirst);
  const pins=requiredPicks(ids,locked);
  const hold=[...pins],rest=ids.filter(i=>!pins.has(i));
  if(hold.length>6||capacity(hold)<hold.length||capacity(ids)<6||new Set(ids).size!==ids.length)return null;
  if(missingRoles(ids).length||missingRoles(hold).length>6-hold.length)return null;
  if(hold.length===6){const t=evaluate(hold);return eligible(t)?t:null;}
- const lookup=pool.map(p=>p.tank|p.deal<<1|p.healer<<2|p.area<<4|p.mit<<5|p.sp<<6|p.taunt<<7|p.phys<<8|(p.deal&&!p.phys)<<9|+(!!p.barrier)<<10);
+ const lookup=pool.map(p=>p.tank|p.deal<<1|p.healer<<2|p.area<<3);
  const royal=pins.has(royalId);
  // Upper bound for the remaining slots. Treat available resonance as flexible,
  // but respect the number of lively and pure members still on the bench.
@@ -173,78 +173,49 @@ function recommend(selected,locked){
   const shortfall=Math.max(0,needL-l)+Math.max(0,needP-p);
   return +(needL+needP<=wild+slots&&shortfall<=wild+r);
  }
- // Maximum count of each fit band in a sorted suffix, before formation constraints.
- const limits=[0,1,2,3].map(level=>rest.filter(id=>pool[id].fit<=level).length);
- const picked=[0,0,0,0,0];
- // Counts by rarity are independent of the fit-sorted search order.
- const stars=[0,0,0,0];
- const nonOneLeft=new Uint16Array(rest.length+1),threeLeft=new Uint16Array(rest.length+1);
- const bestHeal=new Uint8Array(rest.length+1),bestShield=new Uint8Array(rest.length+1);
+ // The remaining list is score-sorted. Its next k entries are an upper
+ // bound on any k picks, even before lane, role and trait restrictions.
+ const prefix=[0],tail=[],nonOneLeft=[];
+ const nextRole=[1,2,4].map(bit=>({bit,next:[]}));
+ tail[rest.length]=nonOneLeft[rest.length]=0;
+ for(const id of rest)prefix.push(prefix.at(-1)+pool[id].score);
  for(let i=rest.length-1;i>=0;i--){
-  const p=pool[rest[i]];
-  nonOneLeft[i]=nonOneLeft[i+1]+(p.stars>1);
-  threeLeft[i]=threeLeft[i+1]+(p.stars===3);
-  bestHeal[i]=Math.max(bestHeal[i+1],p.recovery?.score||0);
-  bestShield[i]=Math.max(bestShield[i+1],p.barrier?.score||0);
+  tail[i]=tail[i+1]|lookup[rest[i]];
+  nonOneLeft[i]=nonOneLeft[i+1]+(pool[rest[i]].stars>1);
+  for(const {bit,next} of nextRole)next[i]=(lookup[rest[i]]&bit)?i:next[i+1];
  }
- const topHeal=[0],topShield=[0];
- const tail=[0];tail[rest.length]=0;
- for(let i=rest.length-1;i>=0;i--)tail[i]=tail[i+1]|lookup[rest[i]];
- const same=traits.slice(0,5).map((_,c)=>{
-  const suffix=[];suffix[rest.length]=0;
-  for(let i=rest.length-1;i>=0;i--){
-   const id=rest[i];suffix[i]=suffix[i+1]|([c,5].includes(pool[id].c)?lookup[id]:0);
-  }
-  return suffix;
- });
  const counts=[0,0,0,0,0,0],fixed=[0,0,0],path=[];
- let best=null,flags=0,tanks=0,deals=0,heals=0;
+ let best=null,flags=0,tanks=0,deals=0,heals=0,oneStar=0,individual=0;
  function push(id){
   const p=pool[id];path.push(id);counts[p.c]++;if(p.l>=0)fixed[p.l]++;
-  topHeal[path.length]=Math.max(topHeal[path.length-1],p.recovery?.score||0);
-  topShield[path.length]=Math.max(topShield[path.length-1],p.barrier?.score||0);
-  stars[p.stars]++;picked[p.fit]++;tanks+=p.tank;deals+=p.deal;heals+=p.healer;flags|=lookup[id];
+  individual+=p.score;oneStar+=+(p.stars===1);
+  tanks+=p.tank;deals+=p.deal;heals+=p.healer;flags|=lookup[id];
  }
  function pop(old){
   const p=pool[path.pop()];counts[p.c]--;if(p.l>=0)fixed[p.l]--;
-  stars[p.stars]--;picked[p.fit]--;tanks-=p.tank;deals-=p.deal;heals-=p.healer;flags=old;
+  individual-=p.score;oneStar-=+(p.stars===1);
+  tanks-=p.tank;deals-=p.deal;heals-=p.healer;flags=old;
  }
  function possible(start,slots){
-  const mask=flags|tail[start],v=best.rank;
-  const nonOne=path.length-stars[1]+Math.min(slots,nonOneLeft[start]);
-  if(nonOne!==v[0])return nonOne>v[0];
-  const pref=picked[4]?0:formationBound(start,slots);
-  if(pref!==v[1])return pref>v[1];
-  const enough=+(deals+slots>=2);
-  if(enough!==v[2])return enough>v[2];
-  const area=+(!!(mask&16));if(area!==v[3])return area>v[3];
-  const balance=+(tanks<=1&&tanks+slots>=1&&deals<=3&&enough);
-  if(balance!==v[4])return balance>v[4];
-  // Duplicate healers cannot be removed from a prefix.
-  const single=+(heals<=1);
-  if(single!==v[5])return single>v[5];
-  // If a single healer ties the incumbent, adding a second healer cannot improve this branch.
-  const maxH=Math.max(topHeal[path.length],slots&&!(single&&heals)?bestHeal[start]:0);
-  const reliable=+(maxH>=7);
-  if(reliable!==v[6])return reliable>v[6];
-  const ready=picked[1]+picked[2]+Math.min(slots,Math.max(0,limits[2]-start));
-  if(ready!==v[7])return ready>v[7];
-  const core=picked[1]+Math.min(slots,Math.max(0,limits[1]-start));
-  if(core!==v[8])return core>v[8];
-  const usable=picked[1]+picked[2]+picked[3]+Math.min(slots,Math.max(0,limits[3]-start));
-  if(usable!==v[9])return usable>v[9];
-  const three=stars[3]+Math.min(slots,threeLeft[start]);
-  if(three!==v[10])return three>v[10];
-  counts[5]+=slots;const bound=harmony(counts).value;counts[5]-=slots;
-  if(bound!==v[11])return bound>v[11];
-  // Once the best possible trait bonus requires a single trait, other
-  // traits cannot supply an extra benefit without losing that bonus.
-  const first=counts.findIndex((n,i)=>i<5&&n>0);
-  const m=slots===0?flags:bound===100&&first!==-1?flags|same[first][start]:mask;
-  const extra=+(!!(m&32))+ +(!!(m&64))+ +(!!(m&128))+ +((m&768)===768)+ +(!!(m&1024));
-  if(extra!==v[12])return extra>v[12];
-  if(maxH!==v[13])return maxH>v[13];
-  return Math.max(topShield[path.length],slots?bestShield[start]:0)>v[14];
+  const end=start+slots;
+  let ceiling=individual+prefix[end]-prefix[start],forcedOnes=0;
+  // Each missing role takes a distinct slot. If its best candidate lies
+  // outside the top k, at least the kth score must be given up for it.
+  for(const {bit,next} of nextRole){
+   if(flags&bit)continue;
+   const index=next[start];
+   if(index===undefined)return false;
+   const p=pool[rest[index]];
+   forcedOnes+=+(p.stars===1);
+   if(index>=end)ceiling-=pool[rest[end-1]].score-p.score;
+  }
+  const minOnes=oneStar+Math.max(forcedOnes,slots-nonOneLeft[start]);
+  if(minOnes!==best.oneStar)return minOnes<best.oneStar;
+  const enough=deals+slots>=2;
+  const bonus=compositionBonus(enough,!!((flags|tail[start])&8),tanks<=1&&deals<=3&&enough,
+   heals<=1,true,100,formationBound(start,slots));
+  // Keep equal scores for the remaining tiebreakers.
+  return ceiling+bonus>=best.rank[1];
  }
  function visit(start){
   const slots=6-path.length;
@@ -292,8 +263,8 @@ function gapsFor(selected,locked){
  const owned=new Set(ids);
  const needHealer=missing.includes('힐러');
  const choices=pool.map(p=>p.id).filter(i=>!owned.has(i)).sort((a,b)=>{
-  if(!needHealer)return fitFirst(a,b);
-  return (pool[b].recovery?.score||0)-(pool[a].recovery?.score||0)||fitFirst(a,b);
+  if(!needHealer)return scoreFirst(a,b);
+  return (pool[b].recovery?.score||0)-(pool[a].recovery?.score||0)||scoreFirst(a,b);
  });
  for(const id of choices){
   const extended=ids.concat(id);

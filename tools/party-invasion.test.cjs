@@ -13,9 +13,12 @@ function ids(s){
  return r.found;
 }
 const hero=n=>pool[ids(n)[0]];
-test('사도 정보와 침략 우선순위, 회복·보호막 점수의 범위',()=>{
+test('사도 정보와 침략 점수, 회복·보호막 점수의 범위',()=>{
  for(const p of pool){
-  assert.ok(Number.isInteger(p.fit)&&p.fit>0&&p.fit<=4,p.name);
+  assert.equal(p.ratings.length,2,p.name);
+  assert.ok(p.ratings.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=[25,10][i]),p.name);
+  assert.ok(Number.isInteger(p.ticks)&&p.ticks>=0,p.name);
+  assert.ok(Number.isInteger(p.score)&&p.score>=0&&p.score<=100,p.name);
   assert.equal(hero(p.name).id,p.id);
   assert.ok(fs.existsSync(path.join(__dirname,'..','party','portraits',p.file+'.webp')),p.name);
   assert.ok([1,2,3].includes(p.stars)&&typeof p.eldyne==='boolean',p.name);
@@ -26,6 +29,35 @@ test('사도 정보와 침략 우선순위, 회복·보호막 점수의 범위',
    assert.ok(Number.isFinite(score.ticks));
   }
  }
+});
+test('일반 2성보다 3성을 우선하고, 예외 2성은 3성과 점수로 경쟁한다',()=>{
+ const scores=ps=>ps.map(p=>p.score);
+ const normal=pool.filter(p=>p.stars===2&&!p.standout);
+ const three=pool.filter(p=>p.stars===3);
+ assert.ok(Math.min(...scores(three))>Math.max(...scores(normal)));
+ assert.ok(new Set(scores(three)).size>10);
+ assert.deepEqual(new Set(pool.filter(p=>p.standout).map(p=>p.id)),new Set(ids('마에 빅우드 가비아')));
+ for(const p of pool.filter(p=>p.standout)){
+  assert.equal(p.stars,2);
+  assert.ok(three.some(q=>q.score>p.score)&&three.some(q=>q.score<p.score));
+ }
+});
+test('같은 자리를 놓고 경쟁하면 입력 순서보다 사도 점수가 우선이다',()=>{
+ function last(fixed,candidates){
+  const pins=new Set(ids(fixed)),team=recommend([...pins,...ids(candidates)],pins);
+  assert.ok(eligible(team));
+  return team.ids.find(i=>!pins.has(i));
+ }
+ const fixed='왕르핀 스패럿 벨라 슈로 모모';
+ assert.equal(last(fixed,'마리 버터'),hero('버터').id);
+ assert.equal(last(fixed,'루포 아르코 에슈르(마도)'),hero('에슈르(마도)').id);
+ assert.equal(last(fixed,'에슈르(마도) 아르코 루포'),hero('에슈르(마도)').id);
+ const front='왕르핀 스패럿 아일라 로네(시장) 리스티';
+ assert.equal(last(front,'로네 빅우드'),hero('빅우드').id);
+ assert.equal(last(front,'빅우드 비비'),hero('비비').id);
+ const pure='왕르핀 스패럿 비비 에르핀 란';
+ assert.equal(last(pure,'뮤트 가비아'),hero('가비아').id);
+ assert.equal(last(pure,'가비아 아일라'),hero('아일라').id);
 });
 test('일반 우이와 우이(기억)은 서로 다른 자리를 채운다',()=>{
  assert.equal(hero('우이').healer,1);
@@ -66,7 +98,10 @@ test('활발 4명을 억지로 채우기보다 우울 3성 두 명을 편성한�
   assert.equal(members.filter(p=>p.trait==='우울'&&p.stars===3).length,2);
   assert.ok(members.every(p=>p.stars>1));
  }
- const strong=recommend([...roster,hero('모모').id],new Set());
+ // 모모만 추가하면 나머지 활발 두 자리에 일반 2성이 필요하다.
+ const mixed=recommend([...roster,hero('모모').id],new Set());
+ assert.ok(mixed.ids.includes(hero('모모').id)&&mixed.threeStar===5);
+ const strong=recommend([...roster,...ids('모모 슈로 우이')],new Set());
  assert.ok(strong.royalFormation&&strong.ids.includes(hero('모모').id));
 });
 test('1성은 직접 고정했거나 편성에 필요한 경우에 남긴다',()=>{

@@ -74,13 +74,19 @@ frontOptions.onchange=()=>{
 };
 const toSet=names=>new Set(names.map(name=>byName.get(norm(name))).filter(i=>pool[i]));
 function cacheFail(){$('#storage').textContent='자동 저장이 꺼져 있어. 페이지를 닫기 전에 파티를 복사해 줘.'}
-try{
- const data=JSON.parse(localStorage.getItem(storeKey));
- if(data){
-  selected=toSet(data.selected);
-  for(const id of toSet(data.locked))if(selected.has(id)&&locked.size<6&&[...locked].filter(i=>pool[i].l===pool[id].l).length<3)locked.add(id);
- }
-}catch{cacheFail()}
+let rosterSnapshot;
+function readRoster(){
+ try{
+  const raw=localStorage.getItem(storeKey);
+  if(raw===rosterSnapshot)return false;
+  const data=JSON.parse(raw)??{selected:[],locked:[]};
+  const ids=toSet(data.selected),pins=new Set();
+  for(const id of toSet(data.locked))if(ids.has(id)&&pins.size<6&&[...pins].filter(i=>pool[i].l===pool[id].l).length<3)pins.add(id);
+  selected=ids;locked=pins;rosterSnapshot=raw;
+  return true;
+ }catch{cacheFail();return false}
+}
+readRoster();
 // Start conservatively for the two delayed or local heals. Restore saved overrides.
 let initialFront=['다야(퓨어샤인)','아멜리아(R41)'];
 try{
@@ -89,8 +95,21 @@ try{
 }catch{}
 applyFront(toSet(initialFront));
 function save(){
- try{localStorage.setItem(storeKey,JSON.stringify({selected:[...selected].map(i=>pool[i].name),locked:[...locked].map(i=>pool[i].name)}))}catch{cacheFail()}
+ try{
+  const raw=JSON.stringify({selected:[...selected].map(i=>pool[i].name),locked:[...locked].map(i=>pool[i].name)});
+  localStorage.setItem(storeKey,raw);rosterSnapshot=raw;
+ }catch{cacheFail()}
 }
+// Re-read the latest saved value, not a queued event's possibly stale value.
+// Never write it back when another tab changes the roster.
+function syncRoster(){
+ if(!readRoster())return;
+ $('#notice').hidden=true;
+ showChips();showList(false);render();
+ document.dispatchEvent(new Event('party:rosterchange'));
+}
+window.addEventListener('storage',e=>{if(e.key===storeKey||e.key===null)syncRoster()});
+window.addEventListener('pageshow',e=>{if(e.persisted)syncRoster()});
 function notify(msg,action){
  const box=$('#notice');clearTimeout(toastTimer);box.hidden=false;box.textContent=msg;
  if(action){const btn=document.createElement('button');btn.textContent='되돌리기';btn.onclick=()=>{box.hidden=true;action()};box.append(btn)}
@@ -262,6 +281,7 @@ function update(reset=false){
   document.body.style.minHeight=Math.ceil(heldY+document.documentElement.clientHeight)+'px';
  }
  save();showChips();showList(reset);render();
+ if(!selected.size)document.dispatchEvent(new Event('party:rosterchange'));
 }
 function toggle(id){
  $('#notice').hidden=true;const add=!selected.has(id);

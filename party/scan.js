@@ -317,7 +317,7 @@ const browse=$('#scOpen'),input=$('#scFiles'),dlg=$('#scDialog'),grid=$('#scGrid
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
 const byKor=(a,b)=>pool[a].name.localeCompare(pool[b].name,'ko');
 const ids=pool.map(p=>p.id).sort(byKor);
-let cache=[],work=[],sections=[],busy=false;
+let cache=[],work=[],sections=[];
 try{
  const a=JSON.parse(localStorage.getItem(memoryKey)||'[]');
  if(Array.isArray(a))cache=a.filter(r=>pool[r?.id]?.name===r?.name&&typeof r?.name==='string'&&typeof r.skin==='string'&&typeof r.fp==='string'&&/^[A-Za-z0-9+/]{440}$/.test(r.fp)).slice(-480);
@@ -388,7 +388,12 @@ function normalizeWhite(data){
 }
 // Cache only raw detections in this tab. File names can be identical for
 // different screenshots, and manual edits must never enter the next scan.
-const recentScans=new Map();
+// Each clear starts a new session. A late decode may only touch its old map.
+function newSession(){return {recent:new Map(),busy:false}}
+let session=newSession();
+function setBusy(value){
+ session.busy=browse.disabled=$('#scVisual').disabled=value;
+}
 async function scanKey(file,visualOnly){
  if(!globalThis.crypto?.subtle||file.size>16*1024*1024)return null;
  try{
@@ -396,13 +401,16 @@ async function scanKey(file,visualOnly){
   return (visualOnly?'visual:':'labels:')+btoa(String.fromCharCode(...new Uint8Array(hash)));
  }catch{return null}
 }
-async function findCards(file,index,visualOnly){
+async function findCards(file,index,visualOnly,run=session){
+ const recentScans=run.recent;
  const key=await scanKey(file,visualOnly);
+ if(run!==session)return null;
  const cached=key&&recentScans.get(key);
  const url=URL.createObjectURL(file);
  try{
   const photo=new Image();
   await new Promise((ok,err)=>{photo.onload=ok;photo.onerror=err;photo.src=url});
+  if(run!==session)return null;
   const sw=photo.naturalWidth,sh=photo.naturalHeight,ratio=sw/sh;
   if(ratio<1.35||ratio>3.5||sw<600)return null;
   const board=el('canvas'),ctx=board.getContext('2d',{willReadFrequently:true});
@@ -568,8 +576,26 @@ for(const [kind,[button]] of Object.entries(filters))button.onclick=()=>filterRe
 $('#scSave').onchange=refresh;
 $('#scNone').onclick=()=>{for(const c of work)if(!c.wrapper.hidden){c.checked=false;c.sync()}refresh()};
 $('#scClose').onclick=()=>dlg.close();
-dlg.onclose=()=>{if(!dlg.open&&!busy){grid.replaceChildren();work=[];sections=[];$('#scSave').checked=false}};
+function discardReview(){
+ grid.replaceChildren();work=[];sections=[];$('#scSave').checked=false;
+}
+dlg.onclose=()=>{if(!dlg.open&&!session.busy)discardReview()};
+document.addEventListener('party:rosterchange',()=>{
+ if(!session.busy)status.textContent='';
+ if(!selected.size){
+  session=newSession();setBusy(false);
+  input.value='';status.textContent='';$('#scVisual').checked=false;
+  if(!dlg.open){
+   discardReview();$('#scTotal').textContent='';
+   filterReview('all');
+  }
+ }
+ // A second tab may clear the roster during manual review. Keep the edits
+ // on screen and recalculate which cards are new against the current roster.
+ if(dlg.open)refresh();
+});
 $('#scApply').onclick=()=>{
+ syncRoster();
  const extra=new Set(),saveLooks=$('#scSave').checked;
  for(const c of work)if(c.checked&&Number.isInteger(c.id)){
   if(!selected.has(c.id)){selected.add(c.id);extra.add(c.id)}
@@ -588,23 +614,31 @@ $('#scApply').onclick=()=>{
  notify(msg,extra.size?()=>{for(const id of extra){selected.delete(id);locked.delete(id)}update(true);status.textContent='방금 추가한 사도를 뺐어.'}:null);
 };
 async function inspect(files){
- if(busy||dlg.open||!files.length)return;
+ if(dlg.open||!files.length)return;
+ syncRoster();
+ if(session.busy)return;
+ const run=session;
  if(guide.open)guide.close();
- busy=true;browse.disabled=true;$('#scVisual').disabled=true;$('#scSave').checked=false;
+ setBusy(true);$('#scSave').checked=false;
  const visual=$('#scVisual').checked;
  try{
   if(!scanner){
    status.textContent='사도 비교 자료를 불러오는 중…';
-   try{scanner=buildReader(await import('./scan-data.js?v=1'))}
-   catch{status.textContent='비교 자료를 못 불러왔어. 연결을 확인하고 새로고침해 줘.';return}
+   try{
+    const model=await import('./scan-data.js?v=1');
+    if(run!==session)return;
+    scanner=buildReader(model);
+   }catch{if(run===session)status.textContent='비교 자료를 못 불러왔어. 연결을 확인하고 새로고침해 줘.';return}
   }
   sections=[];work=[];let missed=0;
   grid.replaceChildren();
   for(let i=0;i<files.length;i++){
    status.textContent=(i+1)+' / '+files.length+'장 · '+(visual?'사도 그림 비교 중…':'이름표와 그림 확인 중…');
    await new Promise(r=>setTimeout(r,20));
+   if(run!==session)return;
    let sheet;
-   try{sheet=await findCards(files[i],i,visual)}catch{}
+   try{sheet=await findCards(files[i],i,visual,run)}catch{}
+   if(run!==session)return;
    if(!sheet){missed++;continue}
    sheet.no=i+1;sections.push(sheet);work.push(...sheet.cards);
   }
@@ -622,8 +656,8 @@ async function inspect(files){
   status.textContent=missed?missed+'장은 인식하지 못했어. 가로 화면 전체를 찍어 줘.':'';
   filterReview('all');
   dlg.showModal();$('#scScroll').scrollTop=0;
- }catch{status.textContent='이미지를 읽는 중 문제가 생겼어. 한 장씩 다시 선택해 줘.'}
- finally{busy=false;browse.disabled=false;$('#scVisual').disabled=false}
+ }catch{if(run===session)status.textContent='이미지를 읽는 중 문제가 생겼어. 한 장씩 다시 선택해 줘.'}
+ finally{if(run===session)setBusy(false)}
 }
 browse.onclick=()=>input.click();
 input.onchange=()=>{const files=Array.from(input.files);input.value='';inspect(files)};

@@ -42,6 +42,17 @@ function linkKey(raw){
   u.searchParams.sort();
   return u.origin+u.pathname.replace(/\/$/,'')+u.search+u.hash;
 }
+// Only links explicitly selected for the guide belong alongside gallery posts.
+const selectedLinks=new Map([
+  ['pick','https://mediate1082.github.io/trickcal-guide/'],
+  ['recommend','https://mediate1082.github.io/trickcal-guide/recommend.html'],
+  ['food-web','https://lsbim.github.io/foods/'],
+  ['story-map','https://ember5521.github.io/trickcal-story-guide-ember/'],
+  ['package','https://hn01182-hue.github.io/trickcal-calc/'],
+  ['pc-arca','https://arca.live/b/trickcal/190545385'],
+  ['invasion-party','https://stare3250-afk.github.io/rollthechess_Guide/party/']
+]);
+const galleryPost=g=>linkKey(g.url).startsWith('dc/rollthechess/');
 function validate(data){
   const {guides,official,indexGroups,sections,topics,chapters,letters,bosses,legacyBosses=[],held=[]}=data;
   requireThat(Array.isArray(held),'검토 대기 목록 형식 확인');
@@ -49,7 +60,9 @@ function validate(data){
   for(const g of held)requireThat(g.parent&&!g.section&&validText(g.reviewNote),'보류 글의 원글과 검토 기준 확인 '+g.id);
   for(const g of guides)requireThat(!('reviewNote' in g),'검토가 끝나지 않은 글 '+g.id);
   requireThat([chapters,letters,bosses].every(v=>Array.isArray(v)&&v.length),'성장 연재, 편지 또는 보스 공략 누락');
-  const ids=new Set(), links=new Map();
+  const retired=data.retired||[];
+  requireThat(Array.isArray(retired)&&retired.every(slug)&&new Set(retired).size===retired.length,'제외한 자료 ID 확인');
+  const ids=new Set(retired), links=new Map();
   const audiences=new Set(indexGroups.map(group=>group.id));
   requireThat(indexGroups.length===3&&['newbie','advanced','common'].every(k=>audiences.has(k)),'대상별 목차 ID 확인');
   const activity=data.contentCover;
@@ -66,6 +79,10 @@ function validate(data){
     const k=linkKey(row.url);
     requireThat(!links.has(k),'주소 중복 '+links.get(k)+' / '+row.title);
     links.set(k,row.title);
+  }
+  for(const g of guides){
+    requireThat(selectedLinks.has(g.id)?selectedLinks.get(g.id)===g.url:galleryPost(g),
+      '트릭컬 갤러리 글 또는 직접 지정한 링크만 등록 가능 '+g.id);
   }
   for(const g of entries){
     requireThat(slug(g.id)&&!ids.has(g.id),'ID 중복 또는 형식 오류 '+g.id);
@@ -128,11 +145,12 @@ function validate(data){
   }
   for(const size of ['phone','wide'])requireThat(fs.existsSync(path.join(root,'art','bosses','clasp-'+size+'.mp4')),'진입 컷신 누락 '+size);
   const modes={frontier:['프론티어'],clash:['차원 대충돌'],clash2:['차원 대충돌 2.0'],abyss:['심해 대격돌']};
+  const galleryIds=new Set([...guides,...chapters].filter(galleryPost).map(g=>g.id));
   for(const [id,entry] of Object.entries(data.studyUpdates||{})){
     const base=guides.find(g=>g.id===id),lead=guides.find(g=>g.id===entry.lead);
     requireThat(base?.no&&lead&&validText(entry.source)&&(!entry.label||validText(entry.label)),'입문 공략 교체 확인 '+id);
     const sources=[id,entry.lead,...entry.refs||[]];
-    requireThat(sources.every(key=>ids.has(key))&&new Set(sources).size===sources.length,'입문 참고 글 확인 '+id);
+    requireThat(sources.every(key=>galleryIds.has(key))&&new Set(sources).size===sources.length,'입문 참고 글 확인 '+id);
   }
   const activityIds=new Set(),activityKeys=new Set();
   requireThat(Array.isArray(data.contentMenus)&&data.contentMenus.length,'콘텐츠 목차 확인');
@@ -204,11 +222,16 @@ function validate(data){
   return order;
 }
 function compare(old,data){
+  const retired=new Set(data.retired||[]);
+  for(const id of old.retired||[])requireThat(retired.has(id),'제외한 자료 ID 누락 '+id);
   const rows=(source,key)=>key==='guides'?[...source.guides,...(source.held||[])]:key==='bosses'?[...(source.bosses||[]),...(source.legacyBosses||[])]:source[key]||[];
   for(const [list,key] of [['guides','id'],['official','icon'],['chapters','id'],['letters','id'],['bosses','id']]){
     const next=new Map(rows(data,list).map(g=>[g[key],g]));
     for(const g of rows(old,list)){
       const row=next.get(g[key]);
+      // Only an explicitly retired, unnumbered external link may disappear.
+      if(!row&&list==='guides'&&retired.has(g.id)&&!g.section&&!g.no&&
+        !selectedLinks.has(g.id)&&!galleryPost(g))continue;
       requireThat(row,'기존 항목 누락 '+g[key]);
       const moved=g.id==='pick'&&g.url==='https://mediate1082.github.io/Trickal-Revive-Skill-Guide-Beta-0.8/'&&
         row.url==='https://mediate1082.github.io/trickcal-guide/';

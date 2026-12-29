@@ -142,7 +142,7 @@ for(const k of linked(shortcuts))assert.ok(linked(run('home()')).includes(k));
 assert.ok(shortcuts.includes('href="https://m.dcinside.com/board/rollthechess/3202523"'));
 assert.ok(linked(run('results("트릭컬 도우미")')).includes('helper'));
 assert.match(shortcuts,/href="https:\/\/lsbim\.github\.io\/foods\/"/);
-for(const id of ['food-web','food'])assert.ok(linked(run('results("음식 취향")')).includes(id));
+assert.deepEqual(linked(run('results("음식 취향")')),['food-web']);
 assert.ok(linked(run('results("사도 선호 음식표")')).includes('food-web'));
 for(const search of ['PC클라','pc 클라이언트','피씨클라']){
   assert.deepEqual(linked(run('results("'+search+'")')).sort(),['pc-arca','pc-freeze','pc-shortcut']);
@@ -181,7 +181,13 @@ const boardIds=ids=>ids.filter(id=>id==='board'||id.startsWith('board-'));
 for(const view of ['beginner()','mobileStudy()']){
   const html=run(view);
   assert.equal((html.match(/class="number"/g)||[]).length,14);
-  assert.equal((html.match(/class="lesson-refs"/g)||[]).length,6);
+  assert.equal((html.match(/class="lesson-refs"/g)||[]).length,1);
+  for(const id of ['rank','currency','daily-shop','tips','spell']){
+    assert.equal(linked(html).filter(key=>key===id).length,1);
+    assert.ok(html.includes('data-guide="'+id+'" href="https://'+(id==='currency'?'m':'gall')+'.dcinside.com/'));
+  }
+  assert.deepEqual(linked(html).filter(id=>run('sourceKind(byId.get("'+id+'"))')),['recommend','pick','food-web']);
+  assert.doesNotMatch(html,/업데이트|공식 공지|GG게임|구글 시트/);
   assert.deepEqual(boardIds(linked(html)),['board-route','board-crit','board']);
   assert.deepEqual(boardIds(cardIds(html)),['board-route','board-crit','board']);
   for(const [key,{lead,refs=[]}] of Object.entries(run('catalog.studyUpdates'))){
@@ -192,7 +198,21 @@ for(const view of ['beginner()','mobileStudy()']){
     }
   }
 }
-for(const [query,first] of [['랭크작','rank-gear'],['스펠','spell-preset'],['재화','currency-basics'],['보드','board-route']]){
+const retired=Array.from(run('catalog.retired'));
+assert.deepEqual(linked(run('all("external")')).sort(),['food-web','package','pc-arca','pick','recommend','story-map']);
+assert.deepEqual(linked(run('all("external","newbie")')),['recommend','pick']);
+for(const id of retired)assert.equal(run('byId.has("'+id+'")'),false);
+for(const q of ['GG게임','초반 육성 실수 줄이기','카드 구매 프리셋 적용법','장비 랭크업 전 확인할 것','재화별 사용처','일일 상점 구매 순서','프론티어 스펠 프리셋','구글 시트']){
+  assert.deepEqual(linked(run('results('+JSON.stringify(q)+')')),[]);
+}
+db.set(run('key'),JSON.stringify(['tasks',...retired]));
+db.set(run('historyKey'),JSON.stringify(['tasks',...retired]));
+run('readSaved();readHistory()');
+assert.deepEqual(cardIds(run('bookmarkPage()')),['tasks']);
+assert.deepEqual(list(),['tasks']);
+assert.deepEqual(Array.from(run('heldSaved')),retired);
+db.clear();run('readSaved();readHistory()');
+for(const [query,first] of [['랭크작','rank'],['뉴비용 프론티어 스펠 가이드','spell'],['트릭컬 재화 공략','currency'],['보드','board-route']]){
   assert.equal(linked(run('results('+JSON.stringify(query)+')'))[0],first);
 }
 {
@@ -306,7 +326,7 @@ const orderedSubset=(view,ids)=>assert.deepEqual(cardIds(run(view)).filter(id=>i
 orderedSubset('all("","advanced")',['board-crit','frontier','abyss','artifact','lunch','rank']);
 orderedSubset('all("","common")',['treasure','letter-designs','xmas-packs-2026','elief']);
 orderedSubset('all("pc","common")',['pc-freeze','pc-shortcut','pc-arca']);
-orderedSubset('all("battle","newbie")',['spell-preset','card-import','card-level','spell']);
+orderedSubset('all("battle","newbie")',['card-level','spell']);
 assert.deepEqual(linked(pveResults('frontier','r41','',true)),r41Ids);
 for(const alias of ['R-41','흑뉴아','흑리뉴아'])assert.deepEqual(linked(run('results("'+alias+'")')).sort(),[...r41Ids].sort());
 assert.deepEqual(linked(pveResults('frontier','common','흑뉴아 공깎')),['pve-4043407']);

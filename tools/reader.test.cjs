@@ -61,7 +61,8 @@ for(const mods of [{ctrlKey:true},{shiftKey:true},{metaKey:true},{button:1}])ass
 assert.equal(dialog.open,false);
 assert.ok(click('tasks'));assert.ok(dialog.open);
 assert.equal(source.href,ctx.byId.get('tasks').url);
-assert.match(screen.innerHTML,/food/);
+assert.match(screen.innerHTML,/data-guide="food-web"/);
+assert.doesNotMatch(screen.innerHTML,/data-guide="food"/);
 assert.ok(screen.child.getAttribute('sandbox').includes('allow-scripts'));
 assert.ok(!screen.child.getAttribute('sandbox').includes('allow-top-navigation'));
 assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/2636403');
@@ -102,7 +103,7 @@ assert.doesNotMatch(screen.innerHTML,/크르브르스|360m/);
 button('close');assert.ok(click('rank'));assert.match(screen.innerHTML,/12랭크/);button('close');
 assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(screen.child.hidden);
 button('mode');assert.match(screen.child.src,/2859655$/);
-button('close');assert.ok(click('food'));assert.match(screen.child.src,/\/preview\?gid=1717213993/);
+assert.ok(!ctx.byId.has('food'));
 button('close');
 for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca','package','pick']){
   assert.equal(ctx.phoneFrame(ctx.byId.get(id)),'');

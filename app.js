@@ -82,7 +82,7 @@ const activityCover={...catalog.contentCover,name:'교단·생활',label:'생활
 const audiences=new Map([...indexGroups,activityCover,catalog.pveCover].map(group=>[group.id,group]));
 // External resources are a view of existing posts, not a second set of entries.
 const externalCover={id:'external',label:'외부',name:'외부 자료',picture:'resources',
-  cover:'guides/pick',caption:'도구 · 문서 · 외부 글'};
+  cover:'guides/pick',caption:'도구 · 외부 글'};
 const directorySections=[
   {title:'성장 단계별',ids:['newbie','advanced']},
   {title:catalog.contentCover.name,ids:['contents','pve']},
@@ -108,7 +108,7 @@ const key = 'rollthechess.bookmarks.1';
 const studyIds=study.flatMap(s=>s.ids);
 const saved = new Set();
 // Keep a temporarily hidden link in storage even when another bookmark changes.
-const heldIds = new Set([...suspended,...(catalog.held||[]).map(g=>g.id)]);
+const heldIds = new Set([...suspended,...(catalog.retired||[]),...(catalog.held||[]).map(g=>g.id)]);
 const heldSaved = new Set();
 function readSaved(){
   try {
@@ -181,15 +181,10 @@ const guideLink=(g,inPhone=false)=>{
 };
 // Show the publisher, including the account for independently run GitHub Pages.
 const publishers={
-  'epidgames.oqupie.com':['에피드 고객센터','globe'],
-  'game.naver.com':['네이버 게임 라운지','globe'],
-  'www.ggemguide.com':['GG게임','globe'],
-  'trickcal.kr':['TRICKCAL.KR','globe'],
   'mediate1082.github.io':['mediate1082','recommend.webp'],
   'lsbim.github.io':['트릭컬 연회장','food.webp'],
   'ember5521.github.io':['ember5521','story-map.png'],
   'hn01182-hue.github.io':['hn01182-hue','package.webp'],
-  'docs.google.com':['구글 시트','note'],
   'arca.live':['아카라이브','globe'],
   'www.youtube.com':['YouTube','youtube'],
   'youtube.com':['YouTube','youtube']
@@ -678,8 +673,8 @@ function contentShortcut(menu){
 function updatedLesson(g,compact){
   const entry=catalog.studyUpdates?.[g.id];
   const lead=entry&&byId.get(entry.lead);
-  if(!lead)return '';
-  const refs=(entry.refs||[]).map(id=>byId.get(id)).filter(Boolean);
+  if(!lead||sourceKind(lead))return '';
+  const refs=(entry.refs||[]).map(id=>byId.get(id)).filter(row=>row&&!sourceKind(row));
   const label=refs.length?(entry.label||refs[0].title)+' · 이전 글':'이전 글 보기';
   const related=guides.filter(child=>child.parent===g.id&&child!==lead);
   const refRow=row=>`<div class="lesson-ref">
@@ -707,10 +702,9 @@ function mobileStudy(){
     const related=guides.filter(child=>child.parent===id);
     const notes=guideNotes(g,related.filter(isGuideNote));
     const links=related.filter(child=>!isGuideNote(child)).map(child=>{
-      const title=({'food-web':'연회장',food:'구글 시트'})[child.id]||child.title;
       const source=sourceKind(child)?publisherInfo(child):null;
       const icon=source?`<span class="source-art" title="${esc(source.publisher)}">${source.art}</span>`:'';
-      return `<span><a ${guideLink(child)}>${icon}${esc(title)}${stamps(child,true,false)}${svg('out')}</a>${saveButton(child)}</span>`;
+      return `<span><a ${guideLink(child)}>${icon}${esc(child.title)}${stamps(child,true,false)}${svg('out')}</a>${saveButton(child)}</span>`;
     }).join('');
     return `<div class="study-tile${links||notes?' with-tools':''}">${item(g,g.no)}${notes}${links?'<div class="study-tools">'+links+'</div>':''}</div>`;
   };
@@ -1027,7 +1021,7 @@ function results(text){
   const featured=new Set();
   for(const [id,entry] of Object.entries(catalog.studyUpdates||{})){
     const lead=byId.get(entry.lead);
-    if(lead&&found.includes(lead)&&found.some(g=>g.id===id))featured.add(lead);
+    if(lead&&!sourceKind(lead)&&found.includes(lead)&&found.some(g=>g.id===id))featured.add(lead);
   }
   const score=g=>{
     if(featured.has(g))return -1;

@@ -1,7 +1,6 @@
 'use strict';
 // All placements of the same shortcut use the anchor's native new-tab action.
 const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),
-  ...catalog.guides.filter(g=>/^https:\/\/(?:game\.naver\.com|epidgames\.oqupie\.com|trickcal\.kr|www\.ggemguide\.com)\//.test(g.url)).map(g=>g.id),
   ...catalog.guides.filter(g=>g.inline).map(g=>g.parent),'pc-arca','package']);
 const phoneStamps=(g,small=false)=>window.guideStamps?.(g,small)||'';
 function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
@@ -17,7 +16,6 @@ function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.u
     return mobile?'https://m.dcinside.com/board/rollthechess/'+no
       :'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no='+no+'#container';
   }
-  if(g.id==='food')return g.url.replace('/edit?','/preview?');
   // Video links retain the author's timestamp and open only on explicit request.
   return '';
 }
@@ -241,7 +239,7 @@ function startPhone(){
     const desktop=url.startsWith('https://gall.dcinside.com/');
     if(!show&&!attempted){
       attempted=true;
-      fit(desktop||current.id==='food'||Boolean(current.edition));
+      fit(desktop||Boolean(current.edition));
       if(dc&&typeof quickBook!=='undefined'&&(desktop||url.startsWith('https://m.dcinside.com/'))){
         const active=frame;
         quick=quickBook.mount(current,screen,()=>{
@@ -259,7 +257,7 @@ function startPhone(){
     }
     frame.hidden=show||Boolean(quick&&!original);
     if(!frame.hidden&&!frame.hasAttribute('src')){
-      frame.className=desktop?'dc-article':current.id==='food'?'food-view':'';
+      frame.className=desktop?'dc-article':'';
       frame.src=url;
       if(!frame.parentElement)screen.append(frame);
     }

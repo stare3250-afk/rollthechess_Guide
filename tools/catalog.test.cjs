@@ -21,12 +21,14 @@ if(data.held?.length){
     assert.throws(()=>validate(copy));
   }
 }
-const fake={id:'example-test',audience:'advanced',title:'테스트',summary:'검수용 예시',topics:['battle','hero'],tags:'테스트',url:'https://example.org/test',section:'battle'};
+const fake={id:'example-test',audience:'advanced',title:'테스트',summary:'검수용 예시',topics:['battle','hero'],tags:'테스트',url:'https://gall.dcinside.com/rollthechess/999999999',section:'battle'};
 const next=parse(add(src,JSON.stringify(fake)));
 assert.equal(next.guides.length,data.guides.length+1);
 assert.equal(validate(next).length,before.length+1);
 assert.deepEqual(validate(next).slice(0,14),before.slice(0,14));
 for(const changes of [
+  {url:'https://example.org/news'},{url:'https://game.naver.com/lounge/Trickcal/board/detail/8444408'},
+  {url:'https://gall.dcinside.com/other/999999999'},{id:'starter-tips'},
   {audience:undefined},{audience:'expert'},{audience:['newbie','advanced']},
   {url:'https://m.dcinside.com/board/rollthechess/2569557?page=2'},
   {url:'https://gall.dcinside.com/rollthechess/2569557'},
@@ -36,6 +38,7 @@ for(const changes of [
   {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''},{imageX:50},{imageX:101}
 ])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
 for(const mutate of [
+  a=>a.retired.push(a.guides.pop().id),a=>a.retired.pop(),
   a=>a.guides.pop(), a=>a.official.pop(), a=>a.letters.pop(), a=>a.chapters.pop(), a=>a.bosses.pop(),a=>a.legacyBosses.pop(), a=>a.guides[0].url='https://example.org/',
   a=>a.guides[0].id='renamed',a=>a.guides[0].no=2,a=>delete a.guides[0].imageX
 ]){
@@ -44,7 +47,9 @@ for(const mutate of [
   assert.throws(()=>compare(data,a));
 }
 for(const mutate of [
-  a=>a.studyUpdates.rank.lead='missing',a=>a.studyUpdates.rank.refs.push('missing'),a=>a.studyUpdates.rank.refs.push('rank'),
+  a=>a.studyUpdates.board.lead='missing',a=>a.studyUpdates.board.refs=['missing'],a=>a.studyUpdates.board.refs=['board'],
+  a=>a.studyUpdates.board.lead='pick',a=>a.studyUpdates.board.refs=['food-web'],a=>a.studyUpdates.board.refs=['starter-tips'],
+  a=>a.guides.find(g=>g.id==='food-web').url='https://example.org/',a=>a.retired.push('board'),
   a=>a.indexGroups[0].rows[0][2]='#topic/none',a=>a.indexGroups[0].picture='missing',
   a=>delete a.contentCover,a=>a.contentCover.cover='pickups/missing.jpg',
   a=>a.contentMenus[0].ids.pop(),a=>a.contentMenus[1].ids.push('upgrade'),

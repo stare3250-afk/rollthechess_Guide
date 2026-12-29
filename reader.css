@@ -152,9 +152,6 @@ html.phone-open{overflow:hidden}
 @container (min-width:1410px){#phone-screen .dc-article{--ratio:1.2}}
 @container (max-width:990px){#phone-screen .dc-article{--ratio:.8}}
 @container (max-width:780px){#phone-screen .dc-article{--ratio:.72}}
-@container (max-width:610px){
-  #phone-screen .food-view{--ratio:.78}
-}
 @container (max-width:390px){
   #phone-screen .dc-article{--ratio:.6}
 }

@@ -11,6 +11,7 @@ function duty(p,cols,position){
   if(p.healer)return sustainLabel;
  }
  if(p.reviveBonus)return '탱·부활';
+ if(p.tank&&p.guardCredit)return '탱·전체 피감';
  if(p.damageCap)return 'SP·피감';
  if(p.tank&&p.healer)return '탱·회복';
  if(p.tank||p.deal)return p.role;
@@ -248,7 +249,9 @@ function pin(id){
 // Keep the board compact. Show the chosen effect and let the player compare
 // all three positions, including the reason a higher personal score can lose.
 function laneBreakdown({p,l},team){
- const scores=lanes.map((_,i)=>scoreAt(p,i,team.deal));
+ const scores=lanes.map((_,i)=>scoreAt(p,i,team.deal,team.tank));
+ const penalty=p.multiTankPenalty&&team.tank>=2
+  ?'<p>탱커가 2명 이상이면 분산 대상이 예상과 달라질 수 있어. 어느 열에 두든 '+p.multiTankPenalty+'점 감점했어.</p>':'';
  const otherArea=team.area-(p.laneEffects[l].area||0);
  const rows=p.laneEffects.map((e,i)=>{
   const selected=i===l;
@@ -261,7 +264,7 @@ function laneBreakdown({p,l},team){
  const active=p.laneEffects[l];
  const reason=active.area&&!otherArea?'파티에 부족한 광역 공격을 채워.':team.sustain===1&&team.cols[l]===2&&team.ids.some(id=>pool[id].barrier?.lane===lanes[l]&&!pool[id].healer)?'같은 열에 있어야 아군 보호막이 발동해.':'';
  return '<details class="lane-choice"><summary><strong>'+p.short+'</strong> · '+lanes[l]+' '+scores[l]+'점 <span>'+active.label+'</span></summary>'+
-  '<div class="lane-options">'+rows+(reason?'<p>'+reason+'</p>':'')+'</div></details>';
+  '<div class="lane-options">'+rows+penalty+(reason?'<p>'+reason+'</p>':'')+'</div></details>';
 }
 function spView(team){
  const fmt=a=>a.length?a.join(' · '):'미도달';
@@ -290,6 +293,7 @@ function laneView(team){
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
  info.filter(x=>x.p.reviveBonus).map(({p})=>'<p class="note"><strong>'+p.short+' · 자기 부활</strong>　첫 저학년을 쓴 뒤 웨이브당 한 번 부활해. 기본 SP로는 '+p.ticks+'틱이 걸려.</p>').join('')+
+ info.filter(x=>x.p.guardCredit).map(({p})=>'<p class="note"><strong>'+p.short+' · 전체 피감</strong>　저학년으로 아군 전체가 받는 피해를 줄여. 개인 '+p.score+'점에 피감 가점 '+p.guardCredit+'점이 포함돼서 파티에는 '+team.teamGuard+'점만 더했어.</p>').join('')+
  info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+spView(team)+
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
 }

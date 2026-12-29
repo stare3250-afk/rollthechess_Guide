@@ -28,7 +28,7 @@
 // enhance [기존 계수, 강화 계수, 환산 횟수]. 피격 조건은 보수적으로 0.5회만 인정한다.
 // laneEffects [후열, 중열, 전열]. 실제 배치된 열 하나만 적용한다. upgrade는 enhance와 같은 형식.
 // points는 역할 가점, twoDealers는 딜러 2명 이상일 때의 추가점. 전열 죠안은 광역 부재 시 파티 가점도 받는다.
-// 영티 전열은 평타 2회 계수 차이와 생존 2점. 후열은 고학년을 쓰지 않아 가점이 없다.
+// 영티 전열은 평타 2회 계수 차이와 생존 2점. 후열은 배치 안정성만 반영하며 고학년 효과는 제외한다.
 // heal·basicHeal은 최대 HP %, lostHeal은 잃은 HP %, regen은 [초당 최대 HP %, 초].
 // barrier·reduce·teamHP·help·decoy는 [%, 초, 범위]. allyHeal [공격력, 초당 계수 %, 초, 인원].
 // help는 대표 아군 강화나 적 약화. control·immune·weaken은 도발/기절, 디버프 면역, 소음 지속 초.
@@ -81,7 +81,8 @@ const rows=[
  ["엘레나","냉정","중열","딜러",["시장님"],"물리","elena",{"hit":[114,75,315],"reach":5,"steady":6,"extra":3},3,false,{"area":1,"opening":[350,0,25]}],
  ["우이(기억)","냉정","후열","서포터",["우기","우억","냉우이","기억우이","냉이"],"마법","ui-memory",{"effect":4,"reach":3,"steady":1,"extra":7},3,true,{"opening":[260,180,40],"damageCap":15,"sp":1,"feed":{"target":"leader","rate":0.33,"duration":3},"hitSP":0}],
  ["이드","냉정","전열","탱커",[],"마법","ed",{"stats":[2859,278,278],"barrier":[48,12]},3,true,{"conditional":true,"opening":[540,360,24]}],
- ["잉클","냉정","후열","딜러",["잉잉"],"마법","inkle",{"hit":[133,115,633],"reach":7,"steady":7,"extra":7},3,false,{"area":1,"opening":[360,180,30]}],
+ // 눈가림의 적용 범위를 보수적으로 평가하되 광역 딜러 역할은 유지한다.
+ ["잉클","냉정","후열","딜러",["잉잉"],"마법","inkle",{"hit":[133,115,633],"reach":5,"steady":7,"extra":7},3,false,{"area":1,"opening":[360,180,30]}],
  ["제이드","냉정","중열","딜러",[],"마법","jade",{"hit":[95,55,291],"reach":5,"steady":3,"extra":0},3,false,{"area":1,"opening":[450,0,23]}],
  ["칸타","냉정","중열","딜러",[],"물리","canta",{"hit":[100,85,400],"reach":5,"steady":6,"extra":1},2,false,{"area":1,"opening":[400,200,40],"hitSP":2}],
  ["코미(수영복)","냉정","중열","서포터",["수코미"],"마법","kommy-swim",{"recovery":[113,0,276],"reach":2,"steady":5,"extra":3},3,false,{"heal":{"every":1},"opening":[420,240,30]}],
@@ -112,7 +113,8 @@ const rows=[
  ["이프리트","광기","전열","딜러",[],"마법","ifrit",{"hit":[61,55,170],"reach":5,"steady":5,"extra":1},2,false,{"area":1,"opening":[350,0,20]}],
  ["크레페(맛들림)","광기","중열","서포터",["크레페","맛레페"],"물리","crepe-tasteful",{"effect":6,"reach":5,"steady":5,"extra":1,"enhance":[150,450,2]},3,false,{"aid":"기본","opening":[210,170,35],"guard":[8,12,"nearby","ranged"],"openOnly":true}],
  ["클로에","광기","전열","탱커",["클황","건치"],"마법","chloe",{"stats":[2915,265,256],"barrier":[48,8]},3,true,{"opening":[400,240,16]}],
- ["티그(영웅)","광기","전체열","딜러",["영티"],"물리","tig-hero",{"hit":[143,170,1280],"reach":6,"steady":6,"extra":4},3,true,{"area":1,"opening":[400,0,25],"laneEffects":[{"points":0,"label":"범위 딜러","note":"고학년 대기시간 5.5초 감소는 초반 평가에서 제외"},{"upgrade":[460,855,1],"points":0,"label":"광역 강화","note":"훈련 중 강화 공격이 단일 460%에서 광역 855%로 변경"},{"upgrade":[170,230,2],"points":2,"label":"자가 회복","note":"평타 230% · 최대 HP 55% 증가 · 매초 2.5%씩 4초 회복"}]}],
+ // 후열 안정성 +2. 중열은 훈련 중 강화 공격이 매번 발동하지 않는 점을 감안해 강화 가점에서 1점을 뺀다.
+ ["티그(영웅)","광기","전체열","딜러",["영티"],"물리","tig-hero",{"hit":[143,170,1280],"reach":6,"steady":6,"extra":4},3,true,{"area":1,"opening":[400,0,25],"laneEffects":[{"points":2,"label":"후열 광역","note":"후열에서 안정적으로 공격하는 점을 반영했어. 고학년 대기시간 감소는 제외했어."},{"upgrade":[460,855,1],"points":-1,"label":"광역 강화","note":"훈련 중 강화 공격이 단일 460%에서 광역 855%로 바뀌어. 네 번마다 발동해 짧은 전투에선 불리해."},{"upgrade":[170,230,2],"points":2,"label":"자가 회복","note":"평타 230% · 최대 HP 55% 증가 · 매초 2.5%씩 4초 회복"}]}],
  ["폴랑","광기","후열","서포터",[],"물리","polan",{"recovery":[108,0,805],"reach":7,"steady":6,"extra":7},3,false,{"heal":{"every":3},"opening":[420,0,35]}],
  ["피라","광기","후열","서포터",[],"물리","pira",{"effect":4,"reach":5,"steady":5,"extra":2},3,false,{"opening":[400,260,25]}],
  ["하이디","광기","후열","딜러",["개씨궁"],"물리","heidi",{"hit":[128,100,0],"reach":1,"steady":4,"extra":3},3,false,{"opening":[375,0,25],"pause":15}],
@@ -124,7 +126,8 @@ const rows=[
  ["루포","활발","중열","딜러",[],"물리","rufo",{"hit":[83,85,306],"reach":1,"steady":3,"extra":1},3,false,{"opening":[400,0,23]}],
  ["마리","활발","중열","딜러",["황금손"],"물리","marie",{"hit":[87,30,340],"reach":6,"steady":5,"extra":1},2,false,{"area":1,"opening":[400,0,17]}],
  ["마카샤","활발","중열","서포터",[],"마법","makasha",{"effect":3,"reach":1,"steady":1,"extra":1},3,false,{"opening":[400,200,20]}],
- ["모모","활발","후열","딜러",["모황"],"마법","momo",{"hit":[118,100,540],"reach":7,"steady":7,"extra":10},3,false,{"area":1,"opening":[450,225,26]}],
+ // 분신 3개가 공격과 피격을 나눠 맡는 점을 초반 안정성에 반영한다.
+ ["모모","활발","후열","딜러",["모황"],"마법","momo",{"hit":[118,100,540],"reach":7,"steady":8,"extra":10},3,false,{"area":1,"opening":[450,225,26]}],
  ["미로","활발","전열","탱커",[],"물리","miro",{"stats":[2511,238,238],"decoy":[60,14]},3,false,{"opening":[400,200,25]}],
  ["밍스","활발","전열","딜러",[],"물리","mynx",{"hit":[63,55,145],"reach":5,"steady":5,"extra":0},1,false,{"area":1,"opening":[350,0,18]}],
  ["바나","활발","후열","서포터",[],"물리","bana",{"effect":5,"reach":3,"steady":6,"extra":1},2,false,{"shield":[18,5,1,"후열"],"opening":[450,0,30]}],
@@ -133,7 +136,8 @@ const rows=[
  ["벨라","활발","전열","탱커",[],"마법","vela",{"stats":[2743,238,258],"teamHP":[30,7,3],"control":4},3,true,{"taunt":1,"waveRevive":true,"opening":[300,100,25]}],
  ["셀리네","활발","전열","탱커",[],"마법","selline",{"stats":[2395,158,258],"control":4.5},3,false,{"taunt":1,"opening":[480,260,30]}],
  ["셰이디(역전)","활발","후열","서포터",["활이디","역셰"],"물리","shady-twisted",{"effect":6,"reach":5,"steady":2,"extra":3},3,false,{"aid":"조건부","opening":[400,120,40],"guard":[50,5,"random"]}],
- ["슈로","활발","전열","서포터",[],"물리","suro",{"effect":8,"reach":6,"steady":6,"extra":5},3,false,{"aid":"조건부","opening":[375,250,25],"guard":[25,6,"wide"],"hpProc":{"pct":24,"hits":3,"front":true,"note":"직접 피해를 세 번 받으면 체력 비율이 가장 낮은 전열 아군에게 24%"}}],
+ // 영역 안의 역할별 강화 효과를 반영한다. 피격 회복과 피감은 별도 계산하며 고학년 넉백은 제외한다.
+ ["슈로","활발","전열","서포터",[],"물리","suro",{"effect":9,"reach":6,"steady":6,"extra":5},3,false,{"aid":"조건부","opening":[375,250,25],"guard":[25,6,"wide"],"hpProc":{"pct":24,"hits":3,"front":true,"note":"직접 피해를 세 번 받으면 체력 비율이 가장 낮은 전열 아군에게 24%"}}],
  ["슈팡","활발","후열","서포터",[],"마법","shoupan",{"recovery":[108,0,2228],"reach":5,"steady":6,"extra":3},3,false,{"heal":{"burst":4},"opening":[300,0,24],"hpProc":{"pct":25,"attacks":2,"note":"두 번째 공격마다 체력 비율이 가장 낮은 한 명에게 25%"}}],
  ["스피키(메이드)","활발","후열","딜러",["메피키"],"마법","speaki-maid",{"hit":[128,75,153],"reach":5,"steady":3,"extra":2},3,false,{"area":1,"opening":[400,200,25]}],
  ["아르코","활발","중열","딜러",[],"물리","arco",{"hit":[128,70,440],"reach":6,"steady":7,"extra":4},3,false,{"area":1,"opening":[400,200,40],"recharge":[3,40]}],
@@ -164,7 +168,8 @@ const rows=[
  ["오로라","우울","전열","탱커",["오로롱"],"마법","aurora",{"stats":[2743,248,258],"help":[16,10,3]},3,false,{"aid":"조건부","opening":[400,350,25],"guard":[32,10,"all"]}],
  ["오르","우울","후열","서포터",[],"마법","orr",{"effect":5,"reach":2,"steady":3,"extra":2},3,false,{"opening":[400,320,40]}],
  ["요미","우울","중열","딜러",[],"마법","yomi",{"hit":[143,60,990],"reach":5,"steady":5,"extra":9},3,true,{"invasionPick":true,"area":1,"opening":[400,250,25],"guard":[40,6,"enemyZone"]}],
- ["죠안","우울","전체열","서포터",["마이볼"],"물리","joanne",{"effect":8,"reach":5,"steady":7,"extra":6},3,true,{"conditional":true,"opening":[480,340,40],"guard":[11,10,"priority"],"laneEffects":[{"points":2,"twoDealers":2,"label":"피해 증가","note":"아군 전체 주는 피해 15% 증가"},{"points":3,"label":"SP 지원","note":"아군 전체 SP 12 회복","sp":1},{"points":2,"label":"범위 공격","note":"900% 범위 공격","area":1}],"feed":{"target":"all","lane":1,"every":3,"flat":12}}],
+ // 명함의 성장 가점은 1점까지. 탱커가 둘 이상이면 분산 대상의 불확실성으로 한 번만 감점한다.
+ ["죠안","우울","전체열","서포터",["마이볼"],"물리","joanne",{"effect":8,"reach":5,"steady":7,"extra":6},3,true,{"growthCap":1,"multiTankPenalty":1,"conditional":true,"opening":[480,340,40],"guard":[11,10,"priority"],"laneEffects":[{"points":2,"twoDealers":2,"label":"피해 증가","note":"아군 전체 주는 피해 15% 증가"},{"points":3,"label":"SP 지원","note":"아군 전체 SP 12 회복","sp":1},{"points":2,"label":"범위 공격","note":"900% 범위 공격","area":1}],"feed":{"target":"all","lane":1,"every":3,"flat":12}}],
  ["쵸피","우울","중열","딜러",[],"물리","chopi",{"hit":[53,55,400],"reach":5,"steady":5,"extra":0},1,false,{"area":1,"opening":[290,0,15]}],
  ["코미","우울","전열","탱커",[],"물리","kommy",{"stats":[2338,166,179],"regen":[12,4],"immune":4},3,false,{"opening":[510,0,18]}],
  ["키디언","우울","전열","딜러",["아가용"],"물리","kidian",{"hit":[63,80,580],"reach":1,"steady":5,"extra":1},3,false,{"opening":[350,306,28]}],
@@ -173,5 +178,6 @@ const rows=[
  ["포셔","우울","후열","서포터",[],"마법","posher",{"effect":4,"reach":2,"steady":1,"extra":2},3,false,{"aid":"조건부","opening":[370,0,53]}],
  ["힐데","우울","중열","서포터",[],"마법","hilde",{"recovery":[91,0,498],"reach":5,"steady":8,"extra":4},3,false,{"heal":{"duration":6,"conditional":true},"opening":[400,0,41],"hpProc":{"pct":20,"attacks":3,"note":"세 번째 공격마다 체력 비율이 가장 낮은 한 명에게 20%"}}],
  ["비비(신성)","공명","중열","딜러",["신비"],"마법","vivi-divine",{"hit":[143,100,1600],"reach":6,"steady":8,"extra":9},3,true,{"invasionPick":true,"area":1,"opening":[400,300,25]}],
- ["우로스","공명","후열","서포터",["우로롱"],"물리","uros",{"effect":9,"reach":5,"steady":7,"extra":4},3,true,{"opening":[400,200,25]}]
+ // 첫 영역이 좁은 점은 reach에 유지하고 영역 내 공격력 부여의 강도를 높게 평가한다.
+ ["우로스","공명","후열","서포터",["우로롱"],"물리","uros",{"effect":10,"reach":5,"steady":7,"extra":4},3,true,{"opening":[400,200,25]}]
 ];

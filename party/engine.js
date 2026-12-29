@@ -141,7 +141,7 @@ const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eld
  // Keep dealer growth for current invasion picks. Skill, lane and counter
  // scores stay independent, even if a dealer has no growth allowance.
  const canGrow=eldyne&&(role!=='딜러'||skills.invasionPick);
- const growth=canGrow?Math.max(0,Math.min(3,95-base)-investment):0;
+ const growth=canGrow?Math.max(0,Math.min(skills.growthCap??3,95-base)-investment):0;
  const atkScale=(profile.hit?.[0]??120)/120;
  const upgrade=([basic,enhanced,uses]=[0,0,0])=>Math.round((enhanced-basic)*uses*atkScale/100);
  const enhanceBonus=upgrade(profile.enhance);
@@ -151,14 +151,18 @@ const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eld
  // one recovery after the opening, never once per cast or as an ally heal.
  const reviveBonus=skills.waveRevive?4:0;
  // Best possible position is also an upper bound when pruning the search.
- const score=base+investment+growth+reviveBonus+enhanceBonus+laneBonus+(hpProc?.bonus||0);
+ // Show two thirds of full-party mitigation in the invasion list. Settle
+ // this credit against the strongest party effect once the six are known.
+ const guardCredit=Math.round(protection.team*2/3);
+ const score=base+investment+growth+reviveBonus+enhanceBonus+laneBonus+(hpProc?.bonus||0)+guardCredit;
  const barrier=shieldRating(shield,ticks);
  const tank=+(role==='탱커'),deal=+(role==='딜러');
  return {id,name,short:name==='시온 더 다크불릿'?'시온':name,trait,c:traits.indexOf(trait),lane,l:lanes.indexOf(lane),
   solo,selfBonus,feed:skills.feed,priority:name==='에르핀(왕도)'?1000:profile.hit?.[0]??120,
   damageCap:skills.damageCap||0,role,aliases,file,score,ratings,standout,ticks,stars,eldyne,grade:eldyne?'엘다인':stars+'성',area,protection,sp,taunt,aid,conditional,
   tank,deal,healer:+!!recovery,sustain:+!!(recovery||barrier),recovery,barrier,
-  investment,growth,reviveBonus,enhanceBonus,hpProc,laneEffects,laneBonus,phys:+(deal&&attack==='물리')};
+  investment,growth,reviveBonus,enhanceBonus,hpProc,laneEffects,laneBonus,guardCredit,
+  multiTankPenalty:skills.multiTankPenalty||0,phys:+(deal&&attack==='물리')};
 });
 // Compare SP availability, not animation timings. Use 1 basic hit / 2 ticks.
 // Feeds use the source's solo timetable so concurrent grants are independent
@@ -359,21 +363,23 @@ function compare(a,b){
  const i=difference(a,b);
  return i<0?0:b.rank[i]-a.rank[i];
 }
-function scoreAt(p,position,deals){
+function scoreAt(p,position,deals,tanks=0){
  const e=p.laneEffects?.[position];
- if(!e)return p.score;
- return p.score-p.laneBonus+e.points+(deals>=2?(e.twoDealers||0):0);
+ const score=p.score-(tanks>=2?p.multiTankPenalty:0);
+ if(!e)return score;
+ return score-p.laneBonus+e.points+(deals>=2?(e.twoDealers||0):0);
 }
 function evaluate(ids){
  // At most two flexible apostles today. Compare the actual legal layouts
  // so a lane shield, trained attack and SP support cannot be counted twice.
  const positions=ids.map(id=>pool[id].l),cols=[0,0,0],flex=[];
+ let deals=0,tanks=0;
  for(let k=0;k<ids.length;k++){
-  const l=positions[k];
+  const l=positions[k],p=pool[ids[k]];
+  deals+=p.deal;tanks+=p.tank;
   if(l<0)flex.push(k);else cols[l]++;
  }
- const deals=ids.reduce((n,id)=>n+pool[id].deal,0);
- if(!flex.length)return evaluateAt(ids,cols,positions,deals);
+ if(!flex.length)return evaluateAt(ids,cols,positions,deals,tanks);
  // Resolve equally good layouts consistently even when pins are reordered.
  flex.sort((a,b)=>ids[a]-ids[b]);
  // If a flexible ally is the only way to meet sustain, retain the
@@ -382,7 +388,7 @@ function evaluate(ids){
  let best=null;
  function assign(j){
   if(j===flex.length){
-   const t=evaluateAt(ids,cols.slice(),positions.slice(),deals);
+   const t=evaluateAt(ids,cols.slice(),positions.slice(),deals,tanks);
    if(!best||(needsShield&&t.shieldScore!==best.shieldScore
       ?t.shieldScore>best.shieldScore:compare(t,best)<0))best=t;
    return;
@@ -395,9 +401,10 @@ function evaluate(ids){
  assign(0);
  return best;
 }
-function evaluateAt(ids,cols,positions,deals){
- const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,sustainScore:0,sustain:0,individual:0,tank:0,deal:deals,healer:0,shield:0,phys:0,area:0,teamGuard:0,sp:0,taunt:0};
+function evaluateAt(ids,cols,positions,deals,tanks=ids.reduce((n,id)=>n+pool[id].tank,0)){
+ const t={ids,cols,positions,oneStar:0,threeStar:0,healScore:0,shieldScore:0,sustainScore:0,sustain:0,individual:0,tank:tanks,deal:deals,healer:0,shield:0,phys:0,area:0,teamGuard:0,sp:0,taunt:0};
  const counts=[0,0,0,0,0,0];
+ let guardCredit=0;
  for(let k=0;k<ids.length;k++){
   const p=pool[ids[k]];counts[p.c]++;
   t.healScore=Math.max(t.healScore,p.recovery?.score||0);
@@ -407,12 +414,14 @@ function evaluateAt(ids,cols,positions,deals){
   t.sustain+=+(p.healer||shield>0);
   t.oneStar+=+(p.stars===1);t.threeStar+=+(p.stars===3);
   const effect=p.laneEffects?.[positions[k]];
-  t.individual+=scoreAt(p,positions[k],deals);
-  t.tank+=p.tank;t.healer+=p.healer;t.shield+=+(shield>0);
+  t.individual+=scoreAt(p,positions[k],deals,tanks);
+  t.healer+=p.healer;t.shield+=+(shield>0);
   t.phys+=p.phys;t.area+=(p.area||effect?.area||0);
   t.teamGuard=Math.max(t.teamGuard,p.protection.team);
+  guardCredit+=p.guardCredit;
   t.sp+=(p.sp||effect?.sp||0);t.taunt+=p.taunt;
  }
+ t.teamGuard-=guardCredit;
  t.sustainScore=Math.max(t.healScore,t.shieldScore);
  const royal=ids.includes(royalId);
  t.royal=royal;
@@ -462,7 +471,8 @@ function recommend(selected,locked){
  for(const id of rest)prefix.push(prefix.at(-1)+pool[id].score);
  for(let i=rest.length-1;i>=0;i--){
   tail[i]=tail[i+1]|lookup[rest[i]];
-  bestGuard[i]=Math.max(bestGuard[i+1],pool[rest[i]].protection.team);
+  const p=pool[rest[i]];
+  bestGuard[i]=Math.max(bestGuard[i+1],p.protection.team-p.guardCredit);
   nonOneLeft[i]=nonOneLeft[i+1]+(pool[rest[i]].stars>1);
   for(const {bit,next} of nextRole)next[i]=(lookup[rest[i]]&bit)?i:next[i+1];
  }
@@ -470,7 +480,7 @@ function recommend(selected,locked){
  let best=null,flags=0,tanks=0,deals=0,oneStar=0,individual=0;
  function push(id){
   const p=pool[id];path.push(id);counts[p.c]++;if(p.l>=0)fixed[p.l]++;
-  pickedGuard[path.length]=Math.max(pickedGuard[path.length-1],p.protection.team);
+  pickedGuard[path.length]=Math.max(pickedGuard[path.length-1],p.protection.team-p.guardCredit);
   individual+=p.score;oneStar+=+(p.stars===1);
   tanks+=p.tank;deals+=p.deal;flags|=lookup[id];
  }

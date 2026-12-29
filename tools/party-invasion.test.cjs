@@ -97,14 +97,19 @@ test('범위 피감과 무작위 피감이 함께 있어도 전원 피감 가점
  const plain=evaluate([...fixed,hero('코미').id]);
  assert.ok(eligible(guarded)&&eligible(plain));
  assert.equal(plain.teamGuard,0);
- assert.equal(guarded.teamGuard,6);
- assert.equal((guarded.rank[1]-guarded.individual)-(plain.rank[1]-plain.individual),6);
+ const aurora=hero('오로라');
+ assert.deepEqual([aurora.score,aurora.guardCredit,guarded.teamGuard],[92,4,2]);
+ assert.equal(aurora.guardCredit+guarded.teamGuard,aurora.protection.team);
+ assert.equal(aurora.score+guarded.teamGuard,94);
+ assert.equal(guarded.rank[1]-plain.rank[1],94-hero('코미').score);
+ assert.ok(pool.every(p=>p===aurora||p.guardCredit===0));
+ assert.equal((guarded.rank[1]-guarded.individual)-(plain.rank[1]-plain.individual),2);
  const partial=evaluate(ids('왕르핀 캬롯 피코라 이드 슈로 셰이디(역전)'));
  assert.ok(eligible(partial));
  assert.equal(partial.teamGuard,0);
 });
-test('모모는 95점으로 별도 평가하고 나머지 일반 사도는 슈로 93점과 네티 94점을 기준으로 한다',()=>{
- for(const [trait,first,top] of [['활발','슈로',93],['광기','네티',94]]){
+test('모모는 96점으로 별도 평가하고 활발 슈로와 광기 네티는 각각 94점이다',()=>{
+ for(const [trait,first,top] of [['활발','슈로',94],['광기','네티',94]]){
   const head=hero(first);
   assert.equal(head.trait,trait);
   assert.ok(!head.eldyne);
@@ -113,8 +118,8 @@ test('모모는 95점으로 별도 평가하고 나머지 일반 사도는 슈�
   assert.ok(others.length>0);
   for(const p of others)assert.ok(p.score<top,p.name);
  }
- for(const [n,s] of [['모모',95],['에슈르(마도)',91],['다야(퓨어샤인)',92],['스키아',93],
-                     ['우이',97],['네르(빡침)',95],['벨라',99],['영티',93],['리뉴아',95],['실비아',98]]){
+ for(const [n,s] of [['모모',96],['잉클',93],['우로스',93],['에슈르(마도)',91],['다야(퓨어샤인)',92],['스키아',93],
+                     ['우이',97],['네르(빡침)',95],['벨라',99],['영티',92],['리뉴아',95],['실비아',98]]){
   assert.equal(hero(n).score,s,n);
  }
  assert.equal(hero('슈로').hpProc.bonus,1);
@@ -127,7 +132,8 @@ test('초반 웨이브 역할과 왕르핀 우선순위',()=>{
  assert.deepEqual([mute.role,mute.deal,mute.healer,mute.sp,mute.area,mute.ticks],['서포터',0,0,1,0,32]);
  assert.equal(hero('다야').area,1);
  for(const name of ['멜루나','맛레페'])assert.ok(hero(name).aid&&!hero(name).healer);
- assert.equal(hero('모모').score,hero('네르(빡침)').score);
+ assert.equal(hero('모모').score,hero('네르(빡침)').score+1);
+ assert.ok(hero('잉클').area&&hero('잉클').deal);
  const king=hero('왕르핀');
  assert.equal(king.score,100);
  assert.ok(pool.every(p=>p===king||p.score<king.score));
@@ -210,7 +216,7 @@ test('딜러가 충분하면 약한 지원보다 2탱을 쓰고 강한 딜러나
 });
 test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역할과 배치 효과는 보존된다',()=>{
  const active={'에르핀(왕도)':100,'비비(신성)':98,'네르(빡침)':95,'리뉴아':95,'요미':95};
- const ordinary={'시온 더 다크불릿':87,'아야':91,'란':85,'에피카':75,'디아나(왕년)':91,'티그(영웅)':93};
+ const ordinary={'시온 더 다크불릿':87,'아야':91,'란':85,'에피카':75,'디아나(왕년)':91,'티그(영웅)':92};
  for(const p of pool.filter(p=>p.eldyne&&p.deal)){
   const pick=Object.hasOwn(active,p.name);
   assert.equal(!!rows[p.id][10].invasionPick,pick,p.name);
@@ -218,15 +224,15 @@ test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역�
   if(!pick)assert.equal(p.growth,0,p.name);
  }
  assert.equal(hero('왕디').enhanceBonus,3);
- assert.equal(hero('영티').laneBonus,5);
+ assert.equal(hero('영티').laneBonus,4);
  assert.equal(hero('리뉴아').growth,3);
- assert.equal(hero('죠안').growth,3);
+ assert.equal(hero('죠안').growth,1);
  assert.equal(hero('비비').growth,3);
 });
 test('엘다인 가점 상한, 육성 중복 방지, 강화 공격과 운용 제약을 반영한다',()=>{
  for(const p of pool){
-  const base=p.score-p.investment-p.reviveBonus-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
-  const expect=p.eldyne&&(!p.deal||rows[p.id][10].invasionPick)?Math.max(0,Math.min(3,95-base)-p.investment):0;
+  const base=p.score-p.guardCredit-p.investment-p.reviveBonus-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
+  const expect=p.eldyne&&(!p.deal||rows[p.id][10].invasionPick)?Math.max(0,Math.min(p.name==='죠안'?1:3,95-base)-p.investment):0;
   assert.equal(p.growth,expect,p.name);
  }
  assert.equal(hero('실비아').growth,0);
@@ -343,7 +349,7 @@ test('35명 명단에서 키샤가 왕르핀과 요미의 충전을 앞당기면
  assert.equal(target.sustain,2);
  assert.ok(compare(target,old)<0);
  const preferred=evaluate(ids('왕르핀 스패럿 키샤 요미 마에 영티'));
- assert.equal(preferred.individual,target.individual);
+ assert.equal(preferred.individual,target.individual+1);
  assert.equal(preferred.spBonus,2);
  assert.ok(compare(preferred,target)<0);
  for(const members of [roster,roster.slice().reverse()]){
@@ -357,12 +363,12 @@ test('35명 명단에서 키샤가 왕르핀과 요미의 충전을 앞당기면
 });
 test('영티는 중열 강화, 전열 평타와 생존, 후열 고학년 제외를 구분한다',()=>{
  const tig=hero('영티');
- assert.deepEqual([0,1,2].map(l=>scoreAt(tig,l,2)),[88,93,91]);
+ assert.deepEqual([0,1,2].map(l=>scoreAt(tig,l,2)),[90,92,91]);
  for(const [roster,lane,loss] of [
   ['왕르핀 스패럿 아사나 요미 영티 폴랑',1,0],
-  ['왕르핀 스패럿 키샤 요미 마에 영티',2,2],
-  ['왕르핀 비비 영티 셰이디 슈로 바나',0,5],
-  ['왕르핀 비비 영티 셰이디 죠안 스노키',1,1]
+  ['왕르핀 스패럿 키샤 요미 마에 영티',2,1],
+  ['왕르핀 비비 영티 셰이디 슈로 바나',0,2],
+  ['왕르핀 비비 영티 셰이디 죠안 스노키',1,2]
  ]){
   const team=ids(roster);
   for(const order of [team,team.slice().reverse()]){
@@ -377,11 +383,11 @@ test('영티는 중열 강화, 전열 평타와 생존, 후열 고학년 제외�
 });
 test('죠안은 딜러 수와 광역 유무에 따라 배치하고 선택한 열의 효과만 준다',()=>{
  const jo=hero('죠안');
- assert.deepEqual([0,1,2].map(l=>scoreAt(jo,l,2)),[98,97,96]);
- assert.equal(scoreAt(jo,0,1),96);
+ assert.deepEqual([0,1,2].map(l=>scoreAt(jo,l,2)),[96,95,94]);
+ assert.equal(scoreAt(jo,0,1),94);
  for(const [roster,lane,sp,loss] of [
   ['죠안 코미 시온 키디언 힐데 포셔',2,0,2],
-  ['죠안 코미 요미 오로라 힐데 포셔',1,1,1],
+  ['죠안 코미 요미 오로라 힐데 포셔',1,1,2],
   ['죠안 코미 시온 요미 힐데 포셔',1,1,1],
   ['왕르핀 영티 죠안 스패럿 아사나 폴랑',0,0,0]
  ]){
@@ -393,6 +399,25 @@ test('죠안은 딜러 수와 광역 유무에 따라 배치하고 선택한 열
    assert.equal(t.individual,team.reduce((s,id)=>s+pool[id].score,0)-loss);
    assert.equal(t.sp,sp);
    assert.equal(t.area,team.reduce((s,id)=>s+pool[id].area,0)+ +(lane===2));
+  }
+ }
+});
+test('죠안의 분산 감점은 편성한 탱커가 둘 이상일 때 모든 열에서 한 번만 적용한다',()=>{
+ const jo=hero('죠안');
+ assert.equal(jo.score,96);
+ for(const count of [2,3])for(const deals of [1,2]){
+  for(const lane of [0,1,2])assert.equal(scoreAt(jo,lane,deals,count),scoreAt(jo,lane,deals,1)-1);
+ }
+ const fixed=ids('죠안 오로라 요미 샤샤 힐데'),bench=ids('포셔 코미'),roster=fixed.concat(bench);
+ // Both tanks are owned. Change the pinned sixth member without changing the dealer count.
+ for(const [k,id] of bench.entries()){
+  const pins=new Set([...fixed,id]);
+  for(const order of [roster,roster.slice().reverse()]){
+   const t=recommend(order,pins);
+   assert.ok(t&&eligible(t));
+   assert.deepEqual([t.tank,t.deal,t.positions[t.ids.indexOf(jo.id)]],[1+k,2,0]);
+   assert.equal(t.individual-t.ids.reduce((n,i)=>n+(i===jo.id?0:pool[i].score),0),96-k);
+   assert.equal(t.teamGuard,2);
   }
  }
 });

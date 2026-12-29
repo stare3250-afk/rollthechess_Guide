@@ -89,14 +89,16 @@
   <link rel="stylesheet" href="./theme.css?v=3">
   <link rel="stylesheet" href="./boss.css?v=8">
   <link rel="stylesheet" href="./guide-scenes.css?v=4">
+  <link rel="stylesheet" href="./party/intro.css?v=3">
   <link rel="stylesheet" href="./desktop-home.css?v=5" media="(min-width:701px)">
   <link rel="stylesheet" href="./directory.css?v=1">
   <script defer src="./catalog.js?v=42"></script>
   <script defer src="./pickup-races.js?v=1"></script>
   <script defer src="./apostles.js?v=1"></script>
   <script defer src="./agenda.js?v=13"></script>
-  <script defer src="./app.js?v=69"></script>
+  <script defer src="./app.js?v=70"></script>
   <script defer src="./guide-scenes.js?v=3"></script>
+  <script defer src="./party/intro.js?v=3"></script>
   <script defer src="./quick-book.js?v=5"></script>
   <script defer src="./reader.js?v=18"></script>
   <script defer src="./butter.js?v=5"></script>
@@ -221,6 +223,14 @@
       <button class="phone-handle" type="button" data-phone="close" aria-label="폰 접기"></button>
     </div>
     <button class="phone-resize" type="button" aria-label="폰 크기 조절" title="드래그 또는 방향키로 크기 조절 · 더블클릭 또는 Enter로 자동 크기 복원"></button>
+  </dialog>
+  <dialog class="party-rush" aria-label="첫 침략 진입 연출">
+   <button type="button" aria-label="연출 건너뛰기">
+    <span class="rush-stage" aria-hidden="true">
+     <span class="rush-panel"><img src="./art/invasion-party.webp" decoding="async" width="1536" height="768" alt=""></span>
+     <span class="rush-wind"></span>
+    </span>
+   </button>
   </dialog>
   <div class="sr" id="status" aria-live="polite"></div>
   <div class="toast" id="toast" role="status"></div>

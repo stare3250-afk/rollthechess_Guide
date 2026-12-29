@@ -1,5 +1,6 @@
 /* Reveal the original illustration with a moving slit. Never stretch its faces. */
 body:has(>.party-rush[open]){overflow:hidden}
+.party-rush.waiting .rush-stage,.party-rush.waiting .rush-stage *{animation-play-state:paused}
 dialog.party-rush:not([open]){display:none}
 dialog.party-rush[open]{
  --u:min(1vw,1.35vh,15px);
@@ -44,7 +45,8 @@ dialog.party-rush::backdrop{background:transparent}
  .rush-stage{height:51em}
  .rush-panel img{width:110em;height:55em;mask-image:none}
 }
-@keyframes rush-fade{0%,100%{opacity:0}13%,84%{opacity:1}}
+/* Keep the old page covered until the new document paints. */
+@keyframes rush-fade{0%{opacity:0}13%,100%{opacity:1}}
 @keyframes rush-open{
  0%{clip-path:inset(50% -65vw 50% -65vw)}
  23%,77%{clip-path:inset(-10% -65vw -10% -65vw)}

@@ -176,7 +176,7 @@ content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
 const guideLink=(g,inPhone=false)=>{
   // Local tools need the full page, including when launched from bookmarked rows.
-  if(g.id==='invasion-party')return 'data-guide="invasion-party" href="./party/?v=3" data-original';
+  if(g.id==='invasion-party')return 'data-guide="invasion-party" href="./party/?v=4" data-original';
   return `data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.edition||g.url)}`;
 };
 // Show the publisher, including the account for independently run GitHub Pages.
@@ -1360,7 +1360,7 @@ function applyMotion(choice){
   if(next===motionEnabled)return;
   clearTouch();
   stopTurn();
-  if(!next){stopClasp();window.guideScenes?.stop();}
+  if(!next){stopClasp();window.guideScenes?.stop();window.partyIntro?.finish();}
   motionEnabled=next;
   if(!next)clashFilm.reset();else if(content.querySelector(bossEntry))clashFilm.prepare();
   showMotionSetting();
@@ -1672,7 +1672,7 @@ window.addEventListener('pagehide',stopClasp);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopClasp()});
 document.addEventListener('keydown',e=>{if(bossFX&&['Escape','Tab','Enter',' '].includes(e.key)){if(e.key!=='Tab')e.preventDefault();stopClasp();}});
 reducedMotion?.addEventListener?.('change',()=>{
-  if(!bossMotion()){stopClasp();clashFilm.reset();window.guideScenes?.stop();}
+  if(!bossMotion()){stopClasp();clashFilm.reset();window.guideScenes?.stop();window.partyIntro?.finish();}
   else if(content.querySelector(bossEntry))clashFilm.prepare();
 });
 
@@ -2162,7 +2162,7 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   if(mode)animateView(mode,outgoing,nav[idx],origin);
 }
 document.addEventListener('click',e=>{
-  if(interceptBossTap(e)||window.guideScenes?.click(e))return;
+  if(interceptBossTap(e)||window.partyIntro?.click(e)||window.guideScenes?.click(e))return;
   respondToClick(e);
   const schedule=e.target.closest('[data-schedule]');
   if(schedule){

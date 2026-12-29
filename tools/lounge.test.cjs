@@ -134,3 +134,11 @@ test('시작 전 엘다인 픽업과 일반 출석 이벤트 구분',()=>{
   assert.equal(parse('엘다인 사도 출시 기념 출석 이벤트').pick,false);
   assert.equal(parse('엘다인 사도 출시 기념 출석 이벤트').title,'엘다인 사도 출시 기념 출석 이벤트');
 });
+test('게시일은 과거로 해석하고 내년 패치 적용일은 유지',()=>{
+  const note=(date,when=now)=>select([{...patch,date}],'note',when).post.date;
+  assert.equal(note('06.16'),'2026-06-16');
+  assert.equal(note('1.13'),'2026-01-13');
+  assert.equal(note('12.31',Date.parse('2027-01-02')),'2026-12-31');
+  assert.equal(note('12.24',Date.parse('2026-12-23T15:01:00Z')),'2026-12-24');
+  assert.equal(select([{...patch,title:'1월 1일 업데이트 내역 안내'}],'patch',now).post.date,'2027-01-01');
+});

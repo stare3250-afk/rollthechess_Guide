@@ -21,7 +21,13 @@ function calendar(m, d, near, y) {
 }
 function posted(text, now) {
   const date = text.match(/^(?:(\d{4})\.)?(\d{1,2})\.(\d{1,2})\.?$/);
-  if (date) return calendar(date[2],date[3],kst(now),date[1]);
+  if (date) {
+    // Publication dates cannot be in the future. Patch and event dates can.
+    const today=kst(now);
+    const md=date[2].padStart(2,'0')+'-'+date[3].padStart(2,'0');
+    const year=date[1]||Number(today.slice(0,4))-Number(md>today.slice(5));
+    return calendar(date[2],date[3],today,year);
+  }
   const ago = text.match(/^(\d+)\s*(초|분|시간|일)\s*전$/);
   if (ago) return kst(now - +ago[1]*({초:1000,분:60000,시간:3600000,일:day})[ago[2]]);
   if (/^(방금|오늘)/.test(text)) return kst(now);
@@ -157,8 +163,9 @@ function updatesFrom(lists,previous=[],now=Date.now()){
     }
   }
   const available=new Set([...posts.values()].map(r=>r.source));
+  const today=kst(now);
   for(const row of previous){
-    if(!available.has(row.source)&&!posts.has(row.id)&&!dedicated.has(row.id))posts.set(row.id,row);
+    if(row.date<=today&&!available.has(row.source)&&!posts.has(row.id)&&!dedicated.has(row.id))posts.set(row.id,row);
   }
   return [...posts.values()].sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id)).slice(0,100);
 }

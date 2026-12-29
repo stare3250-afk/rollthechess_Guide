@@ -630,12 +630,12 @@ test('범위 밖이면 저학년 회복과 주변 강평만 제외하고 SP·직
  const before=pool.map(p=>p.score);
  try{
   setFrontMisses(outside);
-  assert.deepEqual(scores(),[78,84,74,87,92,83]);
+  assert.deepEqual(scores(),[78,84,74,97,92,83]);
   assert.equal(hero('사멜리아').hpProc.bonus,2);
   assert.equal(hero('우이').sp,1);
   assert.deepEqual([...hero('사멜리아').recovery.casts],[4,14,24]);
   setFrontMisses(outside);
-  assert.deepEqual(scores(),[78,84,74,87,92,83]);
+  assert.deepEqual(scores(),[78,84,74,97,92,83]);
   setFrontMisses(ids('퓨다야'));
   assert.deepEqual(scores(),[78,90,80,97,92,83]);
  }finally{setFrontMisses([])}
@@ -717,4 +717,22 @@ test('편성 가점은 본인과 다른 배치, 다른 버전을 구분한다',(
  for(const [s,v] of [['로네(시장)',0],['로네(시장) 키디언',0],['로네(시장) 시온 엘레나',2],
   ['폴랑 머피',1],['폴랑 머피 시온',2],['엘레나 아멜리아',1],['엘레나 사멜리아',0],
   ['바나 퓨다야',-3],['바나 시온 퓨다야 힐데',0]])assert.equal(evaluate(ids(s)).partnerBonus,v,s);
+});
+
+test('일반 우이는 이전 범위 설정과 무관하게 97점, 전열 회복과 SP 기여도 유지',()=>{
+ const ui=hero('우이'), team=ids('왕르핀 스패럿 벨라 슈로 모모 우이');
+ const original=evaluate(team);
+ assert.deepEqual(Array.from(frontProfiles,p=>pool[p.id].name).sort(),['오팔','다야(퓨어샤인)','아멜리아(R41)'].sort());
+ try{
+  for(let mask=0;mask<8;mask++){
+   const misses=frontProfiles.filter((_,i)=>mask&(1<<i)).map(p=>p.id);
+   setFrontMisses([...misses,ui.id]);
+   assert.equal(ui.score,97);
+   assert.equal(hero('기억우이').score,83);
+   const result=evaluate(team);
+   assert.equal(result.healScore,ui.recovery.score);
+   assert.equal(result.spBonus,original.spBonus);
+   assert.deepEqual(result.rank,original.rank);
+  }
+ }finally{setFrontMisses([])}
 });

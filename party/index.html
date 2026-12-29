@@ -42,7 +42,7 @@
 <title>첫 침략 파티 짜기 · 트릭컬 갤러리 공략 모음</title>
 <meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
 <link rel="stylesheet" href="style.css?v=28">
-<script defer src="apostles.js?v=37"></script><script defer src="engine.js?v=37"></script><script defer src="ui.js?v=37"></script>
+<script defer src="apostles.js?v=38"></script><script defer src="engine.js?v=37"></script><script defer src="ui.js?v=37"></script>
 </head>
 <body>
 <!-- 사도 명단·초상화 출처 https://github.com/mediate1082/trickcal-guide · 게임 이미지 © 에피드게임즈 -->
@@ -79,7 +79,7 @@
   <summary>전열 힐 범위 <span id="front-count"></span></summary>
   <p>탱커에게 범위 힐이 안 닿는 사도만 체크해. 처음에는 퓨어샤인과 사멜리아를 범위 밖으로 가정해. 힐이 닿으면 체크를 풀어 줘.</p>
   <div id="front-options"></div>
-  <p>전투 중 거리는 직접 확인해야 해. 힐러순은 아군 전체에 대한 회복력 기준이야.</p>
+  <p>일반 우이는 97점, 키샤는 92점으로 고정해. 힐러순은 아군 전체에 대한 회복력 기준이야.</p>
  </details>
  <div class="line under"><h3>사도 목록 <small id="matches" aria-live="polite"></small></h3><label><input type="checkbox" id="owned" aria-label="선택한 사도만"> 선택만</label></div>
  <nav id="filters" aria-label="성격별 필터"></nav>
@@ -107,7 +107,7 @@
  <details id="heal-help" hidden>
   <summary>힐러순 기준 · 첫 시전과 재사용 간격</summary>
   <p>첫 시전에만 시작 SP를 써. 이후에는 최대 SP를 틱당 회복량으로 나눠 올림해. 평타로 얻는 SP, 추가 충전, 시전 동작에 따라 실제 간격은 달라져.</p>
-  <p>딜러·탱커에게 장비를 먼저 주는 조건이야. 최대 HP 비례 회복은 높게, 공격력 의존형은 낮게 봤어. 두 방식을 함께 쓰면 혼합으로 보고 일반 우이의 회전력은 힐러순에만 반영했어. 범위 밖으로 체크하면 침략 점수에서 전열 회복 가점을 빼.</p>
+  <p>딜러·탱커에게 장비를 먼저 주는 조건이야. 최대 HP 비례 회복은 높게, 공격력 의존형은 낮게 봤어. 두 방식을 함께 쓰면 혼합으로 보고 일반 우이의 회전력은 힐러순에만 반영했어. 일반 우이는 전열에 힐이 닿는지와 관계없이 침략 97점으로 고정해.</p>
   <p>강평 HP는 아군의 최대 HP에 비례하거나 체력을 전부 채우는 강화 공격의 침략 가점이야. 스킬을 기다리는 동안에도 아군을 살릴 수 있어. 장비 가점은 저학년 회복 기준이야. 강평 회복은 별도 가점으로 한 번만 더해. 자힐과 어사이드 전용 효과는 뺐어. 셰이디(역전)는 HP 75% 미만 아군 한 명의 전부 회복에 2점, 5초간 피해 감소 30%에 1점을 더했어. 단독 출전 영상에서 회복과 피감이 함께 뜬 시각은 남은 시간 1분 16초와 52초야. 첫 발동까지 약 14초, 다음까지 약 24초가 걸렸어. 한 구간만 관측해 반복 횟수 가점은 뺐어.</p>
  </details>
  <div id="list" aria-label="사도 목록"></div>

@@ -151,7 +151,7 @@ const rows=[
  ["아르코","활발","중열","딜러",[],"물리","arco",{"hit":[128,70,440],"reach":6,"steady":7,"extra":4},3,false,{"area":1,"opening":[400,200,40],"recharge":[3,40]}],
  ["에슈르(마도)","활발","중열","딜러",["대슈르","마슈르"],"마법","ashur-magi",{"hit":[128,125,880],"reach":5,"steady":6,"extra":5},3,false,{"area":1,"opening":[400,300,25]}],
  ["에피카","활발","중열","딜러",[],"물리","epica",{"hit":[138,100,0],"reach":1,"steady":5,"extra":5},3,true,{"opening":[450,100,20],"hitSP":0,"invasionDelta":2,"invasionReason":"주변 공속 강화와 자기 강화 공격 전환","areaPoints":2}],
- ["우이","활발","중열","서포터",[],"마법","ui",{"recovery":[113,0,840],"reach":6,"steady":7,"extra":10},3,true,{"sp":1,"conditional":true,"heal":{"frontMiss":"cast","duration":8,"gearExempt":true},"opening":[420,180,36],"feed":{"target":"near","fraction":0.02,"duration":8}}],
+ ["우이","활발","중열","서포터",[],"마법","ui",{"recovery":[113,0,840],"reach":6,"steady":7,"extra":10},3,true,{"sp":1,"conditional":true,"heal":{"duration":8,"gearExempt":true},"opening":[420,180,36],"feed":{"target":"near","fraction":0.02,"duration":8}}],
  ["쥬비","활발","중열","딜러",[],"물리","jubee",{"hit":[74,80,80],"reach":1,"steady":4,"extra":1},2,false,{"opening":[290,0,20]}],
  ["카렌","활발","후열","서포터",[],"마법","carren",{"recovery":[55,0,480],"reach":2,"steady":6,"extra":0},1,false,{"heal":{},"opening":[350,0,28]}],
  ["칸나","활발","후열","딜러",[],"물리","canna",{"hit":[82,55,487],"reach":5,"steady":6,"extra":0},3,false,{"area":1,"opening":[510,0,20],"hitSP":2}],

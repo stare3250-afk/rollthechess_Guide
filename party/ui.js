@@ -24,7 +24,6 @@ function duty(p,cols,position){
  if(p.sp)return 'SP 지원';
  return p.aid?'보조 회복':'지원';
 }
-const sample=new Set(parseNames('왕르핀 실비아 벨라 모모 우이 비비(신성) 슈로 우로스 힐데').found);
 let ordered=pool.map(p=>p.id).sort(scoreFirst).map(i=>pool[i]);
 const roleViews={
  heal:{key:'recovery',other:'aid',name:'힐러',minor:'보조 회복 · 필수 역할 제외'},
@@ -206,7 +205,7 @@ function showChips(){
  const deferred=[...locked].filter(id=>!pins.has(id));
  const n=selected.size;
  $('#num').textContent=n+'명';
- $('#reset').textContent=n?'비우기':'예시 불러오기';
+ $('#reset').hidden=!n;
  overview.disabled=!n;
  overview.setAttribute('aria-label',n?'선택한 사도 '+n+'명 전체 보기 및 고정·빼기':'선택한 사도가 없어.');
  faces.innerHTML=[...selected].map(i=>{
@@ -398,11 +397,16 @@ function partial({need,missing,release,blocked}){
   '<p class="basis">보유 성격　'+traitsInRoster.join(' · ')+'</p>'+board;
 }
 function render(){
- const demo=!selected.size;
- const ids=demo?sample:selected;
- const team=recommend(ids,locked);
  const answer=$('#answer');
  const jumpButton=$('#jump');
+ if(!selected.size){
+  chosenTeam=null;
+  answer.innerHTML='<div class="line"><h2>'+icon('star')+'추천 파티</h2></div>'+
+   '<p class="help">아래 역할을 포함해 사도를 6명 이상 고르면 파티를 추천해 줄게.</p>'+
+   vacancyPanel(0,missingRoles([]));
+  return jump();
+ }
+ const team=recommend(selected,locked);
  if(!team){
   chosenTeam=null;
   const gaps=gapsFor(selected,locked);
@@ -416,9 +420,8 @@ function render(){
  jumpButton.classList.remove('incomplete');
  jumpButton.textContent='추천 파티 보기';
  chosenTeam=team;
- const tag=demo?'<b class="demo">예시</b>':'';
- answer.innerHTML='<div class="line"><h2>'+icon('star')+'추천 파티 '+tag+'</h2>'+
-  (demo?'<button class="light" id="example">직접 해보기</button>':'<button class="light" id="copy">'+icon('copy-icon')+'파티 복사</button>')+
+ answer.innerHTML='<div class="line"><h2>'+icon('star')+'추천 파티</h2>'+
+  '<button class="light" id="copy">'+icon('copy-icon')+'파티 복사</button>'+
   '</div>'+requirementLine(team)+laneView(team);
  jump();
 }
@@ -432,7 +435,6 @@ function copyParty(){
  function fallback(){const d=$('#copyBox');d.querySelector('textarea').value=text;d.showModal();d.querySelector('textarea').select()}
  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>notify('파티를 복사했어.')).catch(fallback);else fallback();
 }
-function example(){$('#notice').hidden=true;selected=new Set(sample);locked.clear();resetFilters();update(true)}
 $('#form').onsubmit=e=>{
  e.preventDefault();
  const {found,unknown}=parseNames($('#q').value);
@@ -459,7 +461,7 @@ function clearRoster(){
  notify('명단을 비웠어.',()=>{if(!selected.size){selected=new Set(oldSel);locked=new Set(oldLock);resetFilters();update(true)}});
 }
 $('#clearRoster').onclick=clearRoster;
-$('#reset').onclick=()=>selected.size?clearRoster():example();
+$('#reset').onclick=clearRoster;
 $('#picker').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
@@ -477,7 +479,6 @@ $('#picker').addEventListener('click',e=>{
 $('#answer').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='front-edit'){frontPanel.open=true;frontPanel.querySelector('summary').focus();frontPanel.scrollIntoView({block:'center'})}
- if(b.id==='example')example();
  if(b.id==='copy')copyParty();
 };
 $('#jump').onclick=()=>{$('#answer').scrollIntoView({block:'start'});$('#answer').focus({preventScroll:true})};

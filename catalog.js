@@ -161,13 +161,15 @@ const catalog = {
     {"id":"lab-gold","audience":"contents","title":"생산 랩에서 남는 돌로 골드 상자 얻기","topics":["base","money"],"summary":"돌이 남을 때 톱니바퀴 20개로 반복 제작 업적 달성 · 목재 가공 판매는 손해","tags":"교단 본부 생산랩 제작 골드 수급 무한 업적 톱니 바퀴 잉여 재료 판매 골드상자 쌀먹","url":"https://gall.dcinside.com/rollthechess/4041193","checked":"2026-12-26","date":"2026.12.25"},
     {"id":"xmas-packs-2026","audience":"common","title":"크리스마스 패키지 효율 비교","topics":["money"],"summary":"2026.12.31 10:59 판매 종료 · 왕사탕·보따리·깜짝상자 등 작성자 기준 비교","tags":"크리스마스 가성비 캐시 상점 패키지효율 과금 크레페 2주차 선물 로비","url":"https://gall.dcinside.com/rollthechess/4041748","checked":"2026-12-26","date":"2026.12.25"},
     {"id":"letter-designs","parent":"treasure","audience":"common","title":"사도 편지지와 펜으로 보는 거주지·종족","topics":["story","hero"],"summary":"친밀도 30에 받는 편지의 배경과 펜 8종 비교 · 미스틱 편지지는 AI 보정본","tags":"애장품 사도별 편지 호감도 30레벨 만렙 교주 정보 거주지 활동지 종족 깃털펜 잉크 미스틱 아일라 모나티엄 시스트 히르니르","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4043162","checked":"2026-12-26","date":"2026.12.26"},
-    {"id":"dec-close-2026","audience":"common","title":"12월 말 주간·월간 보상 체크리스트","topics":["daily"],"summary":"2026.12.31 10:59까지 프론티어 12월 정규 시즌 참여와 예술의 쩐당 업적 확인 · 월간패스 보상과 1월 1일 초기화 전 상점 점검","tags":"연말 마감 월말 주간퀘 월간 패스 숙제 상점 초기화 엘리베이터 줘팸터 크레페 드림랜드 테극패스 오케스트라 쿠폰 프티 에피카 인형극장","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4049299","checked":"2026-12-28","date":"2026.12.28"}
+    {"id":"dec-close-2026","audience":"common","title":"12월 말 주간·월간 보상 체크리스트","topics":["daily"],"summary":"2026.12.31 10:59까지 프론티어 12월 정규 시즌 참여와 예술의 쩐당 업적 확인 · 월간패스 보상과 1월 1일 초기화 전 상점 점검","tags":"연말 마감 월말 주간퀘 월간 패스 숙제 상점 초기화 엘리베이터 줘팸터 크레페 드림랜드 테극패스 오케스트라 쿠폰 프티 에피카 인형극장","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4049299","checked":"2026-12-28","date":"2026.12.28"},
+    {"id":"crepe-theme-4055467","audience":"common","title":"크레페(맛들림) 테마극장 기록","topics":["story"],"summary":"2026.12.17~12.31 테마극장 로비, 대청소에 맛들림 미니게임, 드림랜드와 업적 영상","tags":"크레페 맛들림 맛레페 테마 극장 테극 기록소 스토리 이벤트 청소도구함 상점 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4055467","date":"2026.12.29","checked":"2026-12-29"},
+    {"id":"adventure-4054929","audience":"contents","title":"크레페(맛들림) 모험회 스토리","topics":["base","story"],"summary":"크레페(맛들림)의 모험회 이야기를 영상으로 다시 보기","tags":"크레페 맛들림 맛레페 모험회 스토리 파견 기록소 영상 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4054929","date":"2026.12.29","checked":"2026-12-29"}
   ],
 
   "contentCover": {"id":"contents","label":"콘텐츠","name":"콘텐츠별 공략","picture":"field","cover":"pickups/fairy.jpg","caption":"정원 · 모험회 · 농장 · 본부"},
   "contentMenus": [
     {"id":"garden","name":"캬롯의 정원","ids":["garden","upgrade"]},
-    {"id":"adventure","name":"모험회","ids":["adventure","adventure-materials"]},
+    {"id":"adventure","name":"모험회","ids":["adventure","adventure-materials","adventure-4054929"]},
     {"id":"farm","name":"평일농장","ids":["farm"]},
     {"id":"headquarters","name":"교단 본부","ids":["headquarters","lab-gold"]}
   ],
@@ -277,6 +279,7 @@ const catalog = {
   ],
 
   "letters": [
+    {"id":"letter-140","title":"크레페(맛들림)","summary":"크레페(맛들림)의 편지와 애장품 영상 · 디시 원문","tags":"사도별 편지 애장품 크레페 맛들림 맛레페 기록소 영상 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4054942","date":"2026.12.29","checked":"2026-12-29"},
     {"id":"letter-001","title":"네르","url":"https://www.youtube.com/watch?v=ttbfX7RK1TQ"},
     {"id":"letter-002","title":"네르*","url":"https://www.youtube.com/watch?v=pNIuW0DcvjI"},
     {"id":"letter-003","title":"리코타","url":"https://www.youtube.com/watch?v=pLLdbh5kZRA"},

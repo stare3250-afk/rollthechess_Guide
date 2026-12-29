@@ -244,6 +244,11 @@ for(const view of ['all("","advanced")','results("치명 배분")']){
 assert.match(run('all("story","common")'),/data-collection="treasure"/);
 assert.match(run('all("growth","newbie")'),/data-collection="level"/);
 assert.doesNotMatch(run('all("hero","advanced")'),/data-guide="treasure"/);
+const crepeRecords=['crepe-theme-4055467','letter-140','adventure-4054929'];
+assert.deepEqual(linked(run('results("크레페(맛들림)")')).filter(id=>crepeRecords.includes(id)),crepeRecords);
+assert.ok(linked(run('all("story","common")')).includes(crepeRecords[0]));
+assert.ok(linked(run('results("크레페 편지")')).includes('letter-140'));
+assert.ok(linked(run('results("크레페 모험회")')).includes('adventure-4054929'));
 const letters=run('catalog.letters');
 const panel={dataset:{collection:'treasure'},input:{value:''},list:{},out:{},querySelector(k){return k==='input'?this.input:k==='output'?this.out:this.list}};
 const panelUI=run('filterReading');
@@ -283,7 +288,7 @@ const byPublication=ids=>{
 const activities=run('all("","contents")');
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['adventure-materials','adventure','lab-gold','headquarters','garden','upgrade','farm']);
+assert.deepEqual(linked(activities),['adventure-4054929','adventure-materials','adventure','lab-gold','headquarters','garden','upgrade','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
@@ -393,6 +398,7 @@ run('saved.add("pve-4041280")');
 assert.deepEqual(linked(run('bookmarkPage()')),['pve-4041280']);
 run('saved.clear()');
 panelUI(panel);assert.equal(linked(panel.list.innerHTML).length,letters.length);
+panel.input.value='크레페(맛들림)';panelUI(panel);assert.deepEqual(linked(panel.list.innerHTML),['letter-140']);
 panel.input.value='에르핀';panelUI(panel);assert.equal(linked(panel.list.innerHTML).length,2);
 panel.input.value='없는이름';panelUI(panel);assert.equal(linked(panel.list.innerHTML).length,0);
 const partId=letters[0].id;

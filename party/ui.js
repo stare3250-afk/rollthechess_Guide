@@ -25,7 +25,7 @@ function duty(p,cols,position){
  return p.aid?'보조 회복':'지원';
 }
 const sample=new Set(parseNames('왕르핀 실비아 벨라 모모 우이 비비(신성) 슈로 우로스 힐데').found);
-const ordered=pool.map(p=>p.id).sort(scoreFirst).map(i=>pool[i]);
+let ordered=pool.map(p=>p.id).sort(scoreFirst).map(i=>pool[i]);
 const roleViews={
  heal:{key:'recovery',other:'aid',name:'힐러',minor:'보조 회복 · 필수 역할 제외'},
  shield:{key:'barrier',other:'conditional',name:'아군 보호막',minor:'조건부 · 고학년 보호막'}
@@ -47,6 +47,31 @@ function matchesRole(p){
 const storeKey='trickcal.beginner.inv.1';
 let selected=new Set(),locked=new Set(),filter=-1,chosenTeam=null,toastTimer;
 const label=i=>pool[i].short;
+const frontKey='trickcal.beginner.frontMiss.1';
+const frontPanel=$('#front-check'),frontOptions=$('#front-options');
+function refreshFront(){
+ const visible=frontProfiles.filter(p=>selected.has(p.id));
+ frontPanel.hidden=!visible.length;
+ const count=visible.filter(p=>frontMisses.has(p.id)).length;
+ $('#front-count').textContent=count?'범위 밖 '+count+'명':'모두 범위 안';
+ for(const row of frontOptions.children){
+  const input=row.querySelector('input'),id=+input.value;
+  row.hidden=!selected.has(id);
+  input.checked=frontMisses.has(id);
+  row.querySelector('b').textContent=pool[id].score+'점';
+ }
+}
+function applyFront(ids){
+ setFrontMisses(ids);
+ ordered=pool.map(p=>p.id).sort(scoreFirst).map(i=>pool[i]);
+ refreshFront();
+}
+frontOptions.innerHTML=frontProfiles.map(({id})=>'<label><input type="checkbox" value="'+id+'">'+label(id)+'<b></b></label>').join('');
+frontOptions.onchange=()=>{
+ applyFront([...frontOptions.querySelectorAll('input:checked')].map(el=>+el.value));
+ try{localStorage.setItem(frontKey,JSON.stringify([...frontMisses].map(label)))}catch{}
+ showList();render();
+};
 const toSet=names=>new Set(names.map(name=>byName.get(norm(name))).filter(i=>pool[i]));
 function cacheFail(){$('#storage').textContent='자동 저장이 꺼져 있어. 페이지를 닫기 전에 파티를 복사해 줘.'}
 try{
@@ -56,6 +81,13 @@ try{
   for(const id of toSet(data.locked))if(selected.has(id)&&locked.size<6&&[...locked].filter(i=>pool[i].l===pool[id].l).length<3)locked.add(id);
  }
 }catch{cacheFail()}
+// Start conservatively for the two delayed or local heals. Restore saved overrides.
+let initialFront=['다야(퓨어샤인)','아멜리아(R41)'];
+try{
+ const remembered=JSON.parse(localStorage.getItem(frontKey));
+ if(Array.isArray(remembered))initialFront=remembered;
+}catch{}
+applyFront(toSet(initialFront));
 function save(){
  try{localStorage.setItem(storeKey,JSON.stringify({selected:[...selected].map(i=>pool[i].name),locked:[...locked].map(i=>pool[i].name)}))}catch{cacheFail()}
 }
@@ -74,8 +106,9 @@ function rowButton(p,view){
  const rank=r?(r.tie?'공동 ':'')+r.rank+'위 · '+r.score+'점':'';
  const cadence=r&&view.key==='recovery'?('첫 '+r.ticks+' · 이후 '+r.cycle+'틱'):'';
  const meta=[p.trait,p.lane==='전체열'?'자유':p.lane,duty(p)].join(' ');
- const proc=view?.key==='recovery'&&p.hpProc?'강평 HP +'+p.hpProc.bonus:'';
- const description=[p.name,meta,p.grade,rank,cadence,cadence&&r.type,proc,proc&&p.hpProc.note].filter(Boolean).join(' · ');
+ const proc=view?.key==='recovery'&&p.hpProc?'강평 HP +'+(frontMisses.has(p.id)&&rows[p.id][10].heal?.frontMiss==='all'?0:p.hpProc.bonus):'';
+ const reason=!view&&rows[p.id][10].invasionReason;
+ const description=[p.name,meta,p.grade,rank,reason,cadence,cadence&&r.type,proc,proc&&p.hpProc.note].filter(Boolean).join(' · ');
  return '<button data-pick="'+p.id+'" aria-pressed="'+selected.has(p.id)+'" aria-label="'+description+'" title="'+description+'" '+tint(p.c)+'>'+
   '<span class="orb">'+portrait(p)+gradeMark(p)+'</span><span class="name">'+p.short+'</span>'+
   (rank?'<span class="rank">'+rank+'</span>':'')+
@@ -149,6 +182,7 @@ function fitFaces(){
 }
 new ResizeObserver(fitFaces).observe(faces);
 function showChips(){
+ refreshFront();
  const pins=requiredPicks(selected,locked);
  const deferred=[...locked].filter(id=>!pins.has(id));
  const n=selected.size;
@@ -252,17 +286,17 @@ function laneBreakdown({p,l},team){
  const scores=lanes.map((_,i)=>scoreAt(p,i,team.deal,team.tank));
  const penalty=p.multiTankPenalty&&team.tank>=2
   ?'<p>탱커가 2명 이상이면 분산 대상이 예상과 달라질 수 있어. 어느 열에 두든 '+p.multiTankPenalty+'점 감점했어.</p>':'';
- const otherArea=team.area-(p.laneEffects[l].area||0);
+ const otherArea=Math.max(0,...team.ids.map((id,k)=>id===p.id?0:areaAt(pool[id],team.positions[k])));
  const rows=p.laneEffects.map((e,i)=>{
   const selected=i===l;
   let note=e.note;
   if(e.twoDealers)note+=team.deal>=2?' · 딜러 2명 이상으로 2점 추가':' · 딜러 1명';
-  if(e.area&&!otherArea)note+=' · 유일한 광역 공격으로 파티에 5점 추가';
+  if(e.area&&otherArea<5)note+=' · 광역 가점 '+otherArea+' → 5점';
   if(!selected&&team.cols[i]===3)note+=' · 현재 만석';
   return '<div class="lane-option'+(selected?' active':'')+'"><strong>'+lanes[i]+' '+scores[i]+'점</strong><span>'+note+'</span></div>';
  }).join('');
  const active=p.laneEffects[l];
- const reason=active.area&&!otherArea?'파티에 부족한 광역 공격을 채워.':team.sustain===1&&team.cols[l]===2&&team.ids.some(id=>pool[id].barrier?.lane===lanes[l]&&!pool[id].healer)?'같은 열에 있어야 아군 보호막이 발동해.':'';
+ const reason=active.area&&otherArea<5?'전열에서 파티 광역 가점이 '+(5-otherArea)+'점 올라가.':team.sustain===1&&team.cols[l]===2&&team.ids.some(id=>pool[id].barrier?.lane===lanes[l]&&!pool[id].healer)?'같은 열에 있어야 아군 보호막이 발동해.':'';
  return '<details class="lane-choice"><summary><strong>'+p.short+'</strong> · '+lanes[l]+' '+scores[l]+'점 <span>'+active.label+'</span></summary>'+
   '<div class="lane-options">'+rows+penalty+(reason?'<p>'+reason+'</p>':'')+'</div></details>';
 }
@@ -275,6 +309,36 @@ function spView(team){
  return '<details class="lane-choice sp-clock"><summary>저학년 SP 예상 <span>편성 +'+team.spBonus+'점</span></summary><div class="lane-options"><p>30틱 안에 SP가 차는 시점 · 단독 → 지원 적용</p>'+lines+
  '<p>2틱에 평타 1타, 적 1명 기준이야. 주변 효과는 같은 열, 공격력 1위는 왕르핀이나 기본 공격력이 높은 딜러로 가정했어. 확률 효과와 시전 동작은 제외했어.</p>'+
  '<p>첫 두 번 중 더 크게 앞당겨진 쪽을 1인당 최대 2틱까지 합산해. 2틱마다 편성에 1점씩, 최대 2점을 더해.</p></div></details>';
+}
+function rangeNote(team){
+ const gaps=frontProfiles.filter(x=>team.ids.includes(x.id)&&frontMisses.has(x.id));
+ if(!gaps.length)return '';
+ const line=gaps.map(({id,inside,outside})=>label(id)+' '+inside+' → '+outside+'점').join(' · ');
+ const caution=team.sustainScore>=7?'': ' 이 조합은 유지력 가점 3점을 받지 않아.';
+ return '<p class="note front-note"><strong>전열 힐 범위 밖</strong>　'+line+'<br>전열에 닿지 않는 범위 힐을 제외했어.'+caution+' <button type="button" id="front-edit">범위 설정</button></p>';
+}
+function conditionView(team,info){
+ const notes=[];
+ const areas=info.filter(({p,l})=>areaAt(p,l)===team.areaPoints).map(({p})=>p.short);
+ const kind={5:'주력',3:'제한',2:'보조'}[team.areaPoints];
+ if(team.areaPoints)notes.push([kind+' 광역 +'+team.areaPoints+'점',areas.join(' · ')+(areas.length>1?' 중 한 명만 반영해.':'의 광역 공격을 반영해.')]);
+ for(const {p,l} of info){
+  const value=partnerPoints(p,l,team);
+  let why='';
+  switch(p.formation){
+   case 'physical':why=value?'드론 도착 후 버프를 받을 다른 중·후열 물리 딜러가 있어.':'버프를 받을 다른 중·후열 물리 딜러가 없어.';break;
+   case 'roaming':why=value?'전열 동료에게도 보호막을 줄 수 있어.':'전열에 혼자 있어 동료 보호막 가점이 없어.';break;
+   case 'backDealer':why=value?'후열의 다른 딜러도 지원할 수 있어.':'지원할 다른 후열 딜러가 없어.';break;
+   case 'row':if(value)why=lanes[l]+'에 혼자 있어 동료 보호막을 줄 수 없어.';break;
+   case 'amelia':if(value)why='일반 아멜리아와 함께라 감전이 길어져.';break;
+  }
+  if(p.name==='림(혼돈)')why='진입 후 복귀까지 버티기 어려워 왕복 피해의 절반만 평가했어.';
+  if(why)notes.push([p.short+' '+p.score+'점'+(value?' → '+(p.score+value)+'점':''),why]);
+ }
+ return (team.soloRoaming?'<p class="note"><strong>스노키 단독 탱커</strong>　세 번째 평타에 적을 따라가면 전열이 빌 수 있어. 균형 가점은 제외했고, 동점이면 다른 구성을 우선해.</p>':'')+
+  '<details class="lane-choice conditions"><summary>광역과 편성 점수 <span>광역 +'+team.areaPoints+' · 편성 '+(team.partnerBonus>0?'+':'')+team.partnerBonus+'</span></summary>'+
+  '<div class="lane-options">'+notes.map(([title,note])=>'<div class="lane-option"><strong>'+title+'</strong><span>'+note+'</span></div>').join('')+
+  '<p>광역은 대상을 여럿 맞히기 쉬운 주력 5점, 대상 수나 범위가 제한된 공격 3점, 조건부 공격 2점 중 하나만 적용해. 편성 점수는 실제 배치와 동료에 따라 달라져.</p></div></details>';
 }
 function laneView(team){
  let index=0;
@@ -292,9 +356,11 @@ function laneView(team){
  const bonus=n=>team.synergy.pattern==='4+2'?' (+'+points[n]+'%)':'';
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
+ (selected.size?rangeNote(team):'')+
+ info.filter(x=>x.p.hpProc?.full).map(({p})=>'<p class="note"><strong>'+p.short+' · 보조 회복 '+p.score+'점</strong>　'+p.hpProc.note+'. 주력 힐러 자리는 별도로 채워야 해.</p>').join('')+
  info.filter(x=>x.p.reviveBonus).map(({p})=>'<p class="note"><strong>'+p.short+' · 자기 부활</strong>　첫 저학년을 쓴 뒤 웨이브당 한 번 부활해. 기본 SP로는 '+p.ticks+'틱이 걸려.</p>').join('')+
  info.filter(x=>x.p.guardCredit).map(({p})=>'<p class="note"><strong>'+p.short+' · 전체 피감</strong>　저학년으로 아군 전체가 받는 피해를 줄여. 개인 '+p.score+'점에 피감 가점 '+p.guardCredit+'점이 포함돼서 파티에는 '+team.teamGuard+'점만 더했어.</p>').join('')+
- info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+spView(team)+
+ info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+conditionView(team,info)+spView(team)+
  (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
 }
 const fmt=names=>names.join('·');
@@ -422,6 +488,7 @@ $('#picker').addEventListener('click',e=>{
 });
 $('#answer').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='front-edit'){frontPanel.open=true;frontPanel.querySelector('summary').focus();frontPanel.scrollIntoView({block:'center'})}
  if(b.id==='example')example();
  if(b.id==='copy')copyParty();
 };

@@ -329,3 +329,12 @@ textarea{width:100%;height:170px;margin:16px 0;border:1px solid var(--line);bord
 
 #list .hp-proc{font-weight:750;font-size:.71rem;letter-spacing:-.04em;color:var(--green);line-height:1.35}
 #list [data-pick]:has(.cadence) .name{margin:1px 0}
+
+#front-check{margin:12px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;font-size:.87rem}
+#front-check summary{cursor:pointer;font-weight:800;color:var(--ink)}
+#front-count{float:right;color:var(--green)}
+#front-check p{font-size:.82rem;color:var(--muted);margin-top:9px;line-height:1.5}
+#front-options label{display:flex;align-items:center;gap:7px;cursor:pointer;padding:10px 0;border-bottom:1px solid var(--line);font-weight:700}
+#front-options input{accent-color:var(--green);width:18px;height:18px}
+#front-options b{margin-left:auto;color:var(--green)}
+#front-edit{color:var(--green);text-decoration:underline;text-underline-offset:3px}

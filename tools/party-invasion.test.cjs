@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const scripts=['apostles','engine'].map(file=>fs.readFileSync(path.join(__dirname,'..','party',file+'.js'),'utf8'));
-const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks,scoreAt,evaluateAt,healingRating,spImpact,spSchedule,compositionBonus,balanced}=
- vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks,scoreAt,evaluateAt,healingRating,spImpact,spSchedule,compositionBonus,balanced})');
+const {rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks,scoreAt,evaluateAt,healingRating,spImpact,spSchedule,compositionBonus,balanced,setFrontMisses,frontProfiles}=
+ vm.runInNewContext(scripts.join('\n')+'\n({rows,tankRating,guardValue,pool,parseNames,recommend,shieldValue,missingRoles,gapsFor,evaluate,compare,ranking,eligible,requiredPicks,scoreAt,evaluateAt,healingRating,spImpact,spSchedule,compositionBonus,balanced,setFrontMisses,frontProfiles})');
 function ids(s){
  const r=parseNames(s);
  assert.equal(r.unknown.length,0,s);
@@ -118,7 +118,7 @@ test('모모는 96점으로 별도 평가하고 활발 슈로와 광기 네티�
   assert.ok(others.length>0);
   for(const p of others)assert.ok(p.score<top,p.name);
  }
- for(const [n,s] of [['모모',96],['잉클',93],['우로스',93],['에슈르(마도)',91],['다야(퓨어샤인)',92],['스키아',93],
+ for(const [n,s] of [['모모',96],['잉클',93],['우로스',93],['에슈르(마도)',91],['다야(퓨어샤인)',90],['스키아',93],
                      ['우이',97],['네르(빡침)',95],['벨라',99],['영티',92],['리뉴아',95],['실비아',98]]){
   assert.equal(hero(n).score,s,n);
  }
@@ -216,7 +216,7 @@ test('딜러가 충분하면 약한 지원보다 2탱을 쓰고 강한 딜러나
 });
 test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역할과 배치 효과는 보존된다',()=>{
  const active={'에르핀(왕도)':100,'비비(신성)':98,'네르(빡침)':95,'리뉴아':95,'요미':95};
- const ordinary={'시온 더 다크불릿':87,'아야':91,'란':85,'에피카':75,'디아나(왕년)':91,'티그(영웅)':92};
+ const ordinary={'시온 더 다크불릿':87,'아야':91,'란':86,'에피카':77,'디아나(왕년)':89,'티그(영웅)':92};
  for(const p of pool.filter(p=>p.eldyne&&p.deal)){
   const pick=Object.hasOwn(active,p.name);
   assert.equal(!!rows[p.id][10].invasionPick,pick,p.name);
@@ -231,7 +231,7 @@ test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역�
 });
 test('엘다인 가점 상한, 육성 중복 방지, 강화 공격과 운용 제약을 반영한다',()=>{
  for(const p of pool){
-  const base=p.score-p.guardCredit-p.investment-p.reviveBonus-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
+  const base=p.score-(rows[p.id][10].invasionDelta||0)-p.guardCredit-p.investment-p.reviveBonus-p.laneBonus-p.growth-p.enhanceBonus-(p.hpProc?.bonus||0);
   const expect=p.eldyne&&(!p.deal||rows[p.id][10].invasionPick)?Math.max(0,Math.min(p.name==='죠안'?1:3,95-base)-p.investment):0;
   assert.equal(p.growth,expect,p.name);
  }
@@ -241,8 +241,8 @@ test('엘다인 가점 상한, 육성 중복 방지, 강화 공격과 운용 제
  assert.equal(hero('크레페').enhanceBonus,6);
  assert.ok(hero('크레페').aid&&!hero('크레페').sustain);
  assert.equal(hero('비비').score,92);
- assert.equal(hero('왕디').score,91);
- assert.equal(hero('광림').score,81);
+ assert.equal(hero('왕디').score,89);
+ assert.equal(hero('광림').score,77);
  assert.equal(hero('수코미').score,78);
 });
 test('보조 회복과 조건부 보호막으로 필수 역할을 잘못 채우지 않는다',()=>{
@@ -306,10 +306,14 @@ test('열 보호막은 같은 열의 아군이 필요하고 자유 배치로도 
 });
 test('힐·보호막 인원수로 순위를 매기지 않고 직접 고정을 지킨다',()=>{
  const fixed=ids('왕르핀 비비 란 캬롯 마요(멋짐)');
- for(const pair of ['아일라 스패럿','아일라 가비아','오팔 스패럿']){
+ for(const [pair,expected] of [['아일라 스패럿',2],['아일라 가비아',1],['오팔 스패럿',1]]){
   const duo=ids(pair),roster=fixed.concat(duo);
   const t=recommend(roster,new Set());
-  assert.equal(t.sustain,pair==='아일라 가비아'?1:2,pair);
+  assert.equal(t.sustain,expected,pair);
+  if(pair==='오팔 스패럿'){
+   assert.ok(t.ids.includes(hero('스패럿').id)&&t.ids.includes(hero('캬롯').id));
+   assert.ok(!t.ids.includes(hero('오팔').id));
+  }
   // Keep the effects and team score fixed, varying only the number of providers.
   assert.deepEqual(ranking({...t,sustain:1}),ranking({...t,sustain:3}));
   const pinned=recommend(roster,new Set(duo));
@@ -386,7 +390,8 @@ test('죠안은 딜러 수와 광역 유무에 따라 배치하고 선택한 열
  assert.deepEqual([0,1,2].map(l=>scoreAt(jo,l,2)),[96,95,94]);
  assert.equal(scoreAt(jo,0,1),94);
  for(const [roster,lane,sp,loss] of [
-  ['죠안 코미 시온 키디언 힐데 포셔',2,0,2],
+  ['죠안 코미 시온 키디언 힐데 포셔',1,1,1],
+  ['죠안 코미 레비 키디언 힐데 포셔',2,0,2],
   ['죠안 코미 요미 오로라 힐데 포셔',1,1,2],
   ['죠안 코미 시온 요미 힐데 포셔',1,1,1],
   ['왕르핀 영티 죠안 스패럿 아사나 폴랑',0,0,0]
@@ -550,9 +555,9 @@ test('장비를 몰아줄 때 최대 HP·혼합·공격력 회복을 구분하�
  assert.ok(a.score>b.score&&a.core>b.core);
 });
 
-test('아군 최대 HP 비례 강화 공격 9종은 SP와 별개이며 자기 회복과 어사이드는 제외한다',()=>{
- const examples={'아일라':2,'시저':1,'아라그니아':3,'다야(퓨어샤인)':4,'아네트':2,'슈로':1,'슈팡':4,'아멜리아(R41)':2,'힐데':2};
- assert.equal(pool.filter(p=>p.hpProc).length,9);
+test('아군 최대 HP 비례 및 완전 회복 강화 공격 10종은 SP와 별개이며 자기 회복과 어사이드는 제외한다',()=>{
+ const examples={'셰이디(역전)':3,'아일라':2,'시저':1,'아라그니아':3,'다야(퓨어샤인)':4,'아네트':2,'슈로':1,'슈팡':4,'아멜리아(R41)':2,'힐데':2};
+ assert.equal(pool.filter(p=>p.hpProc).length,10);
  for(const [name,bonus] of Object.entries(examples)){
   const p=hero(name),r=rows[p.id];
   assert.equal(p.hpProc.bonus,bonus,name);
@@ -577,7 +582,7 @@ test('리코타는 전열 탱커와 회복을 맡되 한 명으로 센다',()=>{
 test('왕르핀 단독 딜도 균형에 포함하고 두 번째 딜러와 4+2 보너스는 분리한다',()=>{
  assert.equal(balanced(1,1,true),true);
  assert.equal(balanced(1,1,false),false);
- const score=(two,royal,formation=0)=>compositionBonus(two,1,true,true,100,formation,royal);
+ const score=(two,royal,formation=0)=>compositionBonus(two,5,true,true,100,formation,royal);
  assert.equal(score(true,true)-score(false,true),3);
  assert.equal(score(true,false)-score(false,false),6);
  assert.equal(score(true,true,1)-score(true,true),4);
@@ -586,11 +591,130 @@ test('스스로 충전하는 경우와 아군 지원을 구별하고 SP 회전 �
  const t=evaluate(ids('죠안 코미 시온 요미 힐데 포셔'));
  assert.equal(t.spBonus,2);
  assert.ok(spImpact(t,true).some(x=>x.advance>0));
- assert.equal(evaluate(ids('죠안 코미 시온 키디언 힐데 포셔')).spBonus,0);
+ assert.equal(evaluate(ids('죠안 코미 시온 키디언 힐데 포셔')).spBonus,2);
+ assert.equal(evaluate(ids('죠안 코미 레비 키디언 힐데 포셔')).spBonus,0);
  assert.deepEqual([...hero('실비아').solo],[12]);
  assert.deepEqual([...hero('아야').solo],[2,10,18,26]);
  assert.deepEqual([...hero('티그').solo],[18]);
  assert.ok(hero('아야').selfBonus&&hero('티그').selfBonus);
  const pearls=rows[hero('아라그니아').id][10];
  assert.ok(spSchedule(pearls,null,true)[2]<spSchedule(pearls)[2]);
+});
+test('오팔 80점과 나이아의 집중 회복 우선순위, 고정 선택 유지',()=>{
+ const opal=hero('오팔'),naia=hero('나이아');
+ assert.equal(opal.score,80);
+ assert.ok(opal.healer && opal.recovery.score<naia.recovery.score && !opal.barrier);
+ assert.deepEqual([opal.ticks,opal.recovery.cycle],[9,12]);
+ const fixed=ids('비비 란 에르핀 시온 요미');
+ const roster=[...fixed,opal.id,naia.id];
+ const team=recommend(roster,new Set(fixed));
+ assert.ok(eligible(team)&&team.ids.includes(naia.id)&&!team.ids.includes(opal.id));
+ assert.ok(eligible(recommend([...fixed,opal.id],new Set())));
+ assert.ok(recommend(roster,new Set([...fixed,opal.id])).ids.includes(opal.id));
+});
+
+test('퓨어샤인과 사멜리아는 침략 90점, 키샤·오팔과 SP 충전 주기는 유지',()=>{
+ const d=hero('퓨어샤인'),a=hero('사멜리아'),k=hero('키샤');
+ assert.deepEqual([d.score,a.score,k.score,hero('오팔').score],[90,90,92,80]);
+ assert.equal(d.barrier.lane,'중열');
+ assert.deepEqual([...d.recovery.casts],[12,24]);
+ assert.deepEqual([...a.recovery.casts],[4,14,24]);
+ assert.equal(a.recovery.score,7.1);
+ assert.deepEqual([...k.recovery.casts],[2,13,24]);
+ assert.equal(k.recovery.score,7.4);
+});
+test('범위 밖이면 저학년 회복과 주변 강평만 제외하고 SP·직접 회복은 유지한다',()=>{
+ const keys=['퓨다야','사멜리아','오팔','우이','키샤','기억우이'];
+ const scores=()=>keys.map(n=>hero(n).score);
+ const outside=ids(keys.join(' '));
+ const before=pool.map(p=>p.score);
+ try{
+  setFrontMisses(outside);
+  assert.deepEqual(scores(),[78,84,74,87,92,83]);
+  assert.equal(hero('사멜리아').hpProc.bonus,2);
+  assert.equal(hero('우이').sp,1);
+  assert.deepEqual([...hero('사멜리아').recovery.casts],[4,14,24]);
+  setFrontMisses(outside);
+  assert.deepEqual(scores(),[78,84,74,87,92,83]);
+  setFrontMisses(ids('퓨다야'));
+  assert.deepEqual(scores(),[78,90,80,97,92,83]);
+ }finally{setFrontMisses([])}
+ assert.deepEqual(pool.map(p=>p.score),before);
+});
+test('범위에서 벗어난 드론은 파티 유지력 3점까지 빠지며 동료의 전원 보호막은 보존된다',()=>{
+ const one=ids('비비 란 델리아 마요(멋짐) 사멜리아 시온');
+ const both=ids('비비 란 델리아 아일라 사멜리아 시온');
+ const a=evaluate(one),b=evaluate(both);
+ assert.ok(eligible(a)&&eligible(b));
+ try{
+  setFrontMisses(ids('사멜리아'));
+  const c=evaluate(one),d=evaluate(both);
+  assert.ok(eligible(c)&&eligible(d));
+  assert.equal(a.rank[1]-c.rank[1],9);
+  assert.equal(c.sustainScore,0);
+  assert.equal(b.rank[1]-d.rank[1],6);
+  assert.equal(d.sustainScore,10);
+  assert.ok(eligible(recommend(one,new Set(one))));
+ }finally{setFrontMisses([])}
+});
+
+test('역셰는 강평 회복과 피감만 더하고 영상에서 관측한 한 구간은 고정 쿨타임으로 쓰지 않는다',()=>{
+ const p=hero('셰이디(역전)'), h=p.hpProc;
+ assert.equal(ids('역전셰이디')[0],p.id);
+ assert.equal(p.score,83);
+ assert.equal(p.score-h.bonus,80);
+ assert.deepEqual([h.full,h.below,h.targets,h.interval,h.seconds,h.attacks],[true,75,1,true,undefined,undefined]);
+ assert.deepEqual([...h.mitigation],[30,5]);
+ assert.equal(h.observed.solo,true);
+ assert.deepEqual([...h.observed.clip],[15.58,33.78]);
+ assert.deepEqual([...h.observed.remaining],[76,52]);
+ assert.equal(90-h.observed.remaining[0],14);
+ assert.equal(h.observed.remaining[0]-h.observed.remaining[1],24);
+ assert.match(h.note,/약 24초/);
+ assert.deepEqual([p.healer,p.sustain,p.guardCredit,p.protection.team],[0,0,0,0]);
+ assert.equal(p.ticks,7);
+ assert.equal(p.recovery,null);
+});
+
+test('진입 위험, 발동 조건, 도달 범위를 반영한 침략 개인 점수',()=>{
+ const scores={'란':86,'이드(재활)':83,'디아나(왕년)':89,'이드':93,'네르':86,'림(혼돈)':77,
+  '벨리타':80,'아네트':84,'앨리스':82,'하이디':75,'셀리네':84,'슈팡':85,'스피키(메이드)':78,
+  '에피카':77,'티그':78,'로네(시장)':83,'리스티':82,'스노키':81};
+ for(const [name,n] of Object.entries(scores))assert.equal(hero(name).score,n,name);
+ assert.deepEqual([...hero('스노키').ratings],[16,0]);
+ assert.deepEqual([...hero('광림').ratings],[13,0]);
+ assert.deepEqual([...hero('로네(시장)').ratings],[17,1]);
+ assert.equal(hero('로네(시장)').ticks,5);
+});
+test('주력·제한·보조 광역은 가장 높은 한 건만 적용한다',()=>{
+ assert.equal(pool.filter(p=>p.areaPoints===2).length,12);
+ assert.equal(pool.filter(p=>p.areaPoints===3).length,6);
+ for(const [s,n] of [['스노키 로네 힐데',0],['림(혼돈) 시온',2],['다야 샤샤 시온',3],['요미 다야 시온',5]]){
+  assert.equal(evaluate(ids(s)).areaPoints,n,s);
+ }
+ const t=evaluate(ids('죠안 코미 시온 키디언 힐데 포셔'));
+ assert.equal(t.areaPoints,2);
+ const before=t.positions.slice(),i=t.ids.indexOf(hero('죠안').id);
+ before[i]=2;
+ const atFront=evaluateAt(t.ids,[2,1,3],before,2);
+ assert.equal(atFront.areaPoints,5);
+ assert.equal(t.rank[1],atFront.rank[1]);
+ assert.ok(compare(t,atFront)<0);
+});
+test('스노키는 전열 동료만 보호하고 혼자 탱킹하면 균형 가점과 동점 우선권을 잃는다',()=>{
+ const a=evaluate(ids('스노키 시온 로네(시장) 리스티 힐데 포셔'));
+ const b=evaluate(ids('스노키 키디언 시온 힐데 포셔 레비'));
+ assert.equal(a.partnerBonus,2); // 로네와 시온
+ assert.equal(b.partnerBonus,2); // 스노키와 키디언
+ assert.ok(a.soloRoaming&&b.soloRoaming);
+ const other={...b,soloRoaming:false};
+ assert.equal(ranking(other)[1]-b.rank[1],6);
+ const equal={...other,individual:b.individual-6};
+ assert.ok(compare({rank:ranking(equal)},b)<0);
+ assert.equal(evaluate(ids('스노키 코미 시온 힐데 포셔 레비')).soloRoaming,false);
+});
+test('편성 가점은 본인과 다른 배치, 다른 버전을 구분한다',()=>{
+ for(const [s,v] of [['로네(시장)',0],['로네(시장) 키디언',0],['로네(시장) 시온 엘레나',2],
+  ['폴랑 머피',1],['폴랑 머피 시온',2],['엘레나 아멜리아',1],['엘레나 사멜리아',0],
+  ['바나 퓨다야',-3],['바나 시온 퓨다야 힐데',0]])assert.equal(evaluate(ids(s)).partnerBonus,v,s);
 });

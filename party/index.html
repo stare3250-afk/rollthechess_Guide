@@ -43,6 +43,8 @@
 <meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
 <link rel="stylesheet" href="style.css?v=28">
 <script defer src="apostles.js?v=38"></script><script defer src="engine.js?v=37"></script><script defer src="ui.js?v=37"></script>
+<link rel="stylesheet" href="scan.css?v=1">
+<script defer src="scan.js?v=1"></script>
 </head>
 <body>
 <!-- 사도 명단·초상화 출처 https://github.com/mediate1082/trickcal-guide · 게임 이미지 © 에피드게임즈 -->
@@ -68,8 +70,18 @@
 <main>
 <section class="paper pick" id="picker">
  <div class="line"><h2><svg><use href="#group"/></svg>내 사도 <b id="num">0명</b></h2><button class="light" id="reset">예시 불러오기</button></div>
- <p class="help">뽑은 사도의 이름을 한꺼번에 넣거나 사진으로 골라 봐.</p>
+ <p class="help">사도 이름을 적거나 게임 스샷을 올려 봐.</p>
  <form id="form"><div class="field"><svg><use href="#search"/></svg><input autocomplete="off" id="q" aria-label="사도 이름 또는 별명" placeholder="예) 벨라 우이 시온 왕르핀" enterkeyhint="done" maxlength="3500"><button hidden id="wipe" type="button" aria-label="검색어 지우기"><svg><use href="#close"/></svg></button></div><button class="primary">추가</button></form>
+<section id="scArea" aria-label="스크린샷으로 사도 찾기">
+ <input type="file" id="scFiles" accept="image/*" multiple hidden>
+ <button type="button" id="scOpen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>스샷으로 사도 찾기<span>여러 장 선택</span></button>
+ <div id="scGuideLine"><div id="scHint"><b>가나다순 권장</b> · 전투력순도 가능해.</div>
+  <button id="scHow" type="button" aria-haspopup="dialog" aria-controls="scGuide"><span aria-hidden="true">?</span>촬영 도움말</button></div>
+ <div id="scSmall"><label><input type="checkbox" id="scVisual">그림만 비교</label><span>사진은 이 기기에서만 처리해.</span></div>
+ <div id="scStatus" role="status"></div>
+ <button id="scForget" type="button" hidden></button>
+</section>
+
  <div id="feedback" role="status"></div>
  <button type="button" id="chosen" aria-haspopup="dialog" aria-controls="roster" disabled>
   <span id="pickedFaces" aria-hidden="true"></span>
@@ -124,5 +136,33 @@
  <button type="button" class="light" id="clearRoster"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7"/></svg>일괄 비우기</button>
 </dialog>
 <dialog id="copyBox"><h2>추천 파티 복사</h2><textarea aria-label="추천 파티 내용" readonly></textarea><button class="primary">닫기</button></dialog>
+<dialog id="scGuide" aria-labelledby="scGuideTitle">
+ <div class="line scGuideBar"><h2 id="scGuideTitle">사도 스샷 찍는 법</h2><button type="button" id="scGuideClose" aria-label="도움말 닫기" autofocus><svg><use href="#close"/></svg></button></div>
+ <div class="scGuideBody">
+  <h3><i>1</i>사도 목록에서 정렬 버튼 누르기</h3>
+  <p>오른쪽 위 <b>필터 OFF</b> 옆에서 <b>전투력</b>이나 <b>가나다순</b>이라고 적힌 버튼을 눌러 줘.</p>
+  <div class="scShot scTool"><img width="640" height="76" src="art/scan-sort.webp" alt="필터 OFF와 위아래 화살표 사이에 있는 정렬 버튼"><span aria-hidden="true"></span></div>
+  <h3><i>2</i>가나다순 선택 후 확인 누르기</h3>
+  <p>정렬 창 둘째 줄의 <b>가나다순</b>을 선택하고 아래 <b>확인</b>을 눌러 줘.</p>
+  <div class="scShot scSort"><img width="888" height="540" src="art/scan-name.webp" alt="정렬 창의 둘째 줄 왼쪽에서 두 번째 가나다순과 하단 노란색 확인 버튼"><span aria-hidden="true"></span><span aria-hidden="true"></span></div>
+  <h3><i>3</i>이름이 보이게 가로 화면 캡처하기</h3>
+  <p>위쪽 정렬 버튼과 카드 아래 이름이 보이게 전체 화면을 찍어 줘. 여러 장은 한 줄씩 겹쳐 찍어도 돼. 중복은 알아서 뺄게.</p>
+ </div>
+ <div class="scGuideAction"><button type="button" id="scGuideChoose" class="primary">스샷 선택하기</button></div>
+</dialog>
+<dialog id="scDialog" aria-labelledby="scTitle">
+ <div class="scHead"><div class="line"><h2 id="scTitle">찾은 사도 확인</h2><button type="button" id="scClose" aria-label="닫기"><svg><use href="#close"/></svg></button></div>
+ <div id="scTotal"></div>
+ <div id="scTabs"><button type="button" id="scAll" aria-pressed="true">전체</button><button type="button" id="scReview" aria-pressed="false">확인 필요</button><button type="button" id="scNone">선택 해제</button></div></div>
+ <div id="scScroll" tabindex="0">
+ <p class="scHelp">큰 그림은 스샷, 작은 그림은 기본 외형이야. 이름을 눌러 고치고 잘린 카드와 애매한 후보는 직접 체크해 줘. 헷갈리면 가나다순으로 다시 찍어 봐.</p>
+ <div id="scGrid"></div>
+ <div id="scEmpty" hidden>확인할 카드가 없어.</div>
+ </div>
+ <div class="scFoot">
+ <label><input type="checkbox" id="scSave">선택한 외형과 입력한 스킨명 기억하기</label>
+ <div class="line"><div id="scCount" aria-live="polite"></div><button type="button" class="primary" id="scApply">명단에 추가</button></div>
+ </div>
+</dialog>
 </body>
 </html>

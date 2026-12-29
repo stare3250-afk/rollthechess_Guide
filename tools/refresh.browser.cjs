@@ -6,7 +6,8 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','apostles.js','agenda.js','agenda.css','styles.css','catalog.js','quick-book.js','reader.js','reader.css','boss.css','guide-scenes.js','guide-scenes.css',
-  'butter.js','effects.js','mobile.css','desktop-home.css','directory.css','theme.css','record/card.js','record/card.css','update-worker.js'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
+  'butter.js','effects.js','mobile.css','desktop-home.css','directory.css','theme.css','record/card.js','record/card.css','update-worker.js',
+  'party/index.html','party/intro.js','party/intro.css','party/style.css','party/scan.css'].map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
@@ -15,9 +16,13 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
-    const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
-    if(name==='party/'){
-      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end('<h1>첫 침략 파티 짜기</h1>');return;
+    const requestPath=url.pathname.replace(/^\/guide\//,'');
+    const name=requestPath==='party/'?'party/index.html':requestPath||'index.html';
+    if(name.startsWith('party/')&&!files.has(name)&&/^party\/(?:art\/[\w-]+\.webp|[\w-]+\.js)$/.test(name)){
+      const file=path.join(root,name);
+      if(fs.existsSync(file)){
+        res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':'image/webp'}).end(fs.readFileSync(file));return;
+      }
     }
     if(art.has(name)){
       const type={'.wav':'audio/wav','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.mp4':'video/mp4'}[path.extname(name)];
@@ -48,34 +53,39 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     const mobile=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     t.after(()=>mobile.close());
     mobile.setDefaultTimeout(6000);
-    const tab=await mobile.newPage(),partyURL=new URL('party/',home).href;
-    await tab.goto(home);
+    const tab=await mobile.newPage(),partyURL=new URL('party/?v=2',home).href;
     const link=tab.locator('.party-shortcut'),scene=tab.locator('dialog.party-rush[open]');
+    await tab.goto(home);
     await link.tap();
-    await scene.waitFor();
-    assert.equal(await scene.locator('.rush-stars i').count(),6);
     await tab.waitForURL(partyURL);
+    await scene.waitFor();
+    assert.equal((await scene.innerText()).trim(),'');
+    assert.equal(await scene.locator('img').count(),1);
+    assert.equal(await scene.locator('.rush-stars,.rush-shine,.rush-type').count(),0);
+    await scene.waitFor({state:'hidden'});
+    await tab.locator('#party-replay').tap();
+    await scene.locator('button').tap();
+    await scene.waitFor({state:'hidden'});
     await tab.goBack();
     await link.waitFor();
     assert.equal(tab.url(),home);
     assert.equal(await scene.count(),0);
     await tab.setViewportSize({width:1200,height:760});
-    await link.click();
+    // A browser that follows the party URL without dispatching a home click
+    // still shows the art. Reload and reduced motion leave the form usable.
+    await tab.goto(new URL('party/',home).href);
     await scene.waitFor();
     await tab.keyboard.press('Escape');
-    await tab.waitForURL(partyURL);
-    await tab.goBack();
+    await scene.waitFor({state:'hidden'});
+    await tab.reload();
+    assert.equal(await scene.count(),0);
     await tab.emulateMedia({reducedMotion:'reduce'});
-    // Inspect the same event before the browser follows the native link.
-    assert.equal(await link.evaluate(a=>{
-      const click=new MouseEvent('click',{bubbles:true,cancelable:true});
-      let intercepted;
-      window.addEventListener('click',e=>{intercepted=e.defaultPrevented;e.preventDefault();},{once:true});
-      a.dispatchEvent(click);
-      return intercepted||!!document.querySelector('.party-rush');
-    }),false);
-    await link.click();
-    await tab.waitForURL(partyURL);
+    await tab.goto(partyURL);
+    assert.equal(await scene.count(),0);
+    await tab.locator('#party-replay').click();
+    await scene.waitFor();
+    await tab.keyboard.press('Escape');
+    await scene.waitFor({state:'hidden'});
   });
   const context=await browser.newContext();
   context.setDefaultTimeout(6000);

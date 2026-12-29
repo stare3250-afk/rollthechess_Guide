@@ -176,7 +176,7 @@ content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
 const guideLink=(g,inPhone=false)=>{
   // Local tools need the full page, including when launched from bookmarked rows.
-  if(g.id==='invasion-party')return 'data-guide="invasion-party" href="./party/" data-original';
+  if(g.id==='invasion-party')return 'data-guide="invasion-party" href="./party/?v=2" data-original';
   return `data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.edition||g.url)}`;
 };
 // Show the publisher, including the account for independently run GitHub Pages.

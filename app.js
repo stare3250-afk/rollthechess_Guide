@@ -650,8 +650,10 @@ function filterReading(panel){
   const list=panel.querySelector('.reading-list');
   list.innerHTML=rows.map(g=>`<div class="reading-row">
     <a ${guideLink(g)}>
-      <strong>${esc(g.short)}</strong>
-      <span class="reading-meta">${stamps(g,true)}${g.parent==='treasure'?`<small>${esc(g.summary)}</small>`:''}</span>${svg('out')}</a>
+      <span class="reading-info">
+        <strong>${esc(g.short)}</strong>
+        <span class="reading-meta">${stamps(g,true)}${g.parent==='treasure'?`<small>${esc(letterSource(g.url))}</small>`:''}</span>
+      </span>${svg('out')}</a>
     ${saveButton(g)}</div>`).join('')||'<p>일치하는 항목이 없어요. 검색어를 줄여 보세요.</p>';
   list.scrollTop=0;
 }

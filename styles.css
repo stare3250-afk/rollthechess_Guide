@@ -1029,11 +1029,13 @@ html[data-theme=dark] .guide-notes{--thread:#4d827f;--accent:var(--mint);--sheet
 .reading-list p{grid-column:1/-1;padding:12px 0}
 .reading-row{display:flex;align-items:center;border-bottom:1px dashed #cfd4db;gap:2px}
 .reading-row a{min-height:46px;gap:8px;padding:8px 3px}
-.reading-row strong{font-size:1.04rem;line-height:1.4;letter-spacing:-.01em}
-.reading-meta{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px 6px;margin-left:auto}
-.reading-row .reading-meta :is(.guide-stamps,time){margin:0;flex:none}
-.reading-row small{margin:0;font-size:.83rem;text-align:right;flex:none}
-.reading-row a .reading-meta+.icon{margin-left:0}
+.reading-info{display:flex;flex:1;min-width:0;align-items:center;gap:3px 6px}
+.reading[data-collection="treasure"] .reading-info{flex-wrap:wrap}
+.reading-row strong{min-width:0;margin-right:auto;font-size:1.04rem;line-height:1.4;letter-spacing:-.01em}
+.reading-meta{display:flex;flex:none;align-items:center;flex-wrap:wrap;gap:3px 6px;max-width:100%}
+.reading-row .reading-meta :is(.guide-stamps,time){margin:0;max-width:100%}
+.reading-row small{margin:0;font-size:.83rem;min-width:0}
+.reading-row a>.icon{margin-left:0}
 .reading-row .save{margin:0;width:40px;flex:none}
 .reading-row .save .icon{width:20px;height:20px}
 .phone-row .boss-date{display:block;text-align:left;font:600 .82rem/1.4 var(--body);color:var(--pencil);margin:4px 0 0}

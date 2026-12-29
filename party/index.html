@@ -43,8 +43,9 @@
 <meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
 <link rel="stylesheet" href="style.css?v=30">
 <script defer src="apostles.js?v=39"></script><script defer src="engine.js?v=37"></script><script defer src="ui.js?v=40"></script>
-<link rel="stylesheet" href="scan.css?v=3">
-<script defer src="scan.js?v=6"></script>
+<link rel="stylesheet" href="scan.css?v=4">
+<script defer src="learn.js?v=1"></script>
+<script defer src="scan.js?v=7"></script>
 </head>
 <body>
 <!-- 사도 명단·초상화 출처 https://github.com/mediate1082/trickcal-guide · 게임 이미지 © 에피드게임즈 -->
@@ -147,6 +148,8 @@
   <div class="scShot scSort"><img width="888" height="540" src="art/scan-name.webp" alt="정렬 창의 둘째 줄 왼쪽에서 두 번째 가나다순과 하단 노란색 확인 버튼"><span aria-hidden="true"></span><span aria-hidden="true"></span></div>
   <h3><i>3</i>이름이 보이게 가로 화면 캡처하기</h3>
   <p>위쪽 정렬 버튼과 카드 아래 이름이 보이게 전체 화면을 찍어 줘. 한 줄씩 겹쳐 찍어도 돼. 같은 사도는 가장 잘 읽힌 카드 한 장만 남길게.</p>
+  <h3><i>4</i>잘못 읽힌 이름 바로잡기</h3>
+  <p>이름을 직접 고치고 체크하면 공동학습에 제보할 수 있어. 외형과 속성이 충분히 보이는 카드만 대상이야. 제보는 선택 사항이고, 명단에 추가해도 자동으로 보내지 않아.</p>
  </div>
  <div class="scGuideAction"><button type="button" id="scGuideChoose" class="primary">스샷 선택하기</button></div>
 </dialog>
@@ -165,9 +168,17 @@
  <div id="scEmpty" hidden>확인할 카드가 없어.</div>
  </div>
  <div class="scFoot">
+ <button type="button" id="scShare" aria-haspopup="dialog" hidden></button>
  <label><input type="checkbox" id="scSave">선택한 외형과 입력한 스킨명 기억하기</label>
  <div class="line"><div id="scCount" aria-live="polite"></div><button type="button" class="primary" id="scApply">명단에 추가</button></div>
  </div>
+</dialog>
+<dialog id="scConsent" aria-labelledby="scConsentTitle">
+ <div class="line"><h2 id="scConsentTitle">공동학습 제보</h2><button id="scCancel" type="button" class="light" autofocus>닫기</button></div>
+ <p>직접 고친 사도 이름과 성격·직업·배치 정보, 초상화의 색과 밝기를 비교한 코드만 공유해. 원본 사진, 파일명, 스킨명은 보내지 않아.</p>
+ <p><b>아래 버튼을 누르면 GitHub로 제보 내용이 전달돼.</b> 로그인 후 이슈를 제출하면 계정명과 제보가 공개돼. 제보하지 않아도 명단에 추가할 수 있어.</p>
+ <div id="scDrafts"></div>
+ <p class="scTerms">서로 다른 계정 3개 이상이 참여하고 90% 이상 일치하면 반영해. 올린 이슈를 닫으면 다음 집계에서 제외돼.</p>
 </dialog>
 </body>
 </html>

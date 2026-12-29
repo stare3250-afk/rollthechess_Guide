@@ -10,6 +10,20 @@ guide.addEventListener('click',e=>{
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)guide.close();
 });
 let scanner;
+// Freeze one validated index per page, even if a request fails. No screenshot
+// or correction data is sent to retrieve it.
+let sharedIndex;
+async function loadSharedIndex(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2400);
+ try{
+  const response=await fetch('https://raw.githubusercontent.com/stare3250-afk/rollthechess_Guide/party-learning/learned.json',{
+   credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,redirect:'error'
+  });
+  if(!response.ok)return null;
+  const raw=await response.text();
+  return raw.length<160000?JSON.parse(raw):null;
+ }catch{return null}finally{clearTimeout(timer)}
+}
 function buildReader(model){
  const map=new Map(pool.map(p=>[p.name,p.id]));
  const join=rows=>rows.filter(([name])=>map.has(name)).map(([name,...args])=>[map.get(name),...args]);
@@ -550,6 +564,7 @@ async function findCards(file,index,visualOnly,run=session){
  }finally{URL.revokeObjectURL(url)}
 }
 function renderCard(c){
+ c.initialId=c.id;
  const wrapper=el('div','scItem'),pic=el('label','scPic'),check=el('input'),avatar=el('img','scAvatar');
  check.type='checkbox';avatar.alt='';pic.append(c.image,avatar,check);
  const sel=el('select'),info=el('div','scInfo'),attr=el('div','scAttr',Object.values(c.attr).filter(Boolean).join(' · '));
@@ -589,6 +604,7 @@ function renderCard(c){
  check.onchange=()=>{c.checked=check.checked;sync();refresh()};
  sel.onchange=()=>{
   delete c.previous;
+  c.edited=true;
   c.id=sel.value===''?null:Number(sel.value);
   c.sure=false;c.reason=c.id==null?'직접 선택':'직접 수정';c.checked=c.id!=null;
   c.skin=skin.value=c.id===hint?.id?hint.skin:'';c.skinEdited=true;sync();refresh();
@@ -600,6 +616,20 @@ const filters={all:[$('#scAll'),'전체'],missing:[$('#scMissing'),'미인식'],
 const kindOf=c=>scanner.reviewKind(c,selected);
 const labels={missing:'미인식',review:'확인 필요',picked:'선택 완료',excluded:'선택 해제',owned:'보유 중'};
 let currentFilter='all';
+const share=$('#scShare'),consent=$('#scConsent'),drafts=$('#scDrafts');
+$('#scCancel').onclick=()=>consent.close();
+consent.onclose=()=>drafts.replaceChildren();
+share.onclick=()=>{
+ drafts.replaceChildren();
+ for(const batch of PartyLearning.drafts(work,pool)){
+  const block=el('div','',batch.names.join(' · '));
+  const open=el('button','primary','동의하고 GitHub 열기 ↗');
+  open.type='button';
+  open.onclick=()=>window.open(batch.url,'_blank','noopener,noreferrer');
+  block.append(open);drafts.append(block);
+ }
+ if(drafts.childElementCount)consent.showModal();
+};
 function refresh(){
  const seen=new Set(),picked=new Set(),owned=new Set();
  const counts={all:work.length,missing:0,review:0,picked:0,excluded:0,owned:0};
@@ -637,6 +667,9 @@ function refresh(){
  }
  const help=$('#scHelp');
  const allOwned=work.length>0&&counts.owned===work.length;
+ const reports=typeof PartyLearning==='undefined'?0:PartyLearning.drafts(work,pool).reduce((n,b)=>n+b.names.length,0);
+ share.hidden=!reports;
+ share.textContent='직접 수정 '+reports+'개 · 공동학습에 제보하기';
  help.textContent=currentFilter==='picked'?'체크한 카드만 명단에 추가해. 중복은 한 번만 반영해.':
   currentFilter!=='all'&&!counts[currentFilter]&&visible?'확인 완료! 전체에서 다시 볼 수 있어.':
   currentFilter==='missing'?'카드 아래에서 사도 이름을 골라 줘.':
@@ -670,6 +703,8 @@ $('#scSave').onchange=refresh;
 $('#scNone').onclick=()=>{for(const c of work)if(!c.wrapper.hidden){c.checked=false;c.sync()}refresh()};
 $('#scClose').onclick=()=>dlg.close();
 function discardReview(){
+ if(consent.open)consent.close();
+ share.hidden=true;
  grid.replaceChildren();work=[];sections=[];$('#scSave').checked=false;
 }
 dlg.onclose=()=>{if(!dlg.open&&!session.busy)discardReview()};
@@ -686,6 +721,7 @@ document.addEventListener('party:rosterchange',()=>{
  // A second tab may clear the roster during manual review. Keep the edits
  // on screen and recalculate which cards are new against the current roster.
  if(dlg.open){
+  if(consent.open)consent.close();
   for(const c of work)if(c.previous&&!selected.has(c.id)){
    Object.assign(c,c.previous);delete c.previous;
    c.checked=false;c.sync();
@@ -724,6 +760,7 @@ async function inspect(files){
  setBusy(true);$('#scSave').checked=false;
  const visual=$('#scVisual').checked;
  try{
+  sharedIndex??=loadSharedIndex();
   if(!scanner){
    status.textContent='사도 비교 자료를 불러오는 중…';
    try{
@@ -750,6 +787,9 @@ async function inspect(files){
   const detected=work.length;
   if(sections.length>1)work=scanner.mergeDuplicates(work);
   const merged=detected-work.length;
+  const learned=await sharedIndex;
+  if(run!==session)return;
+  if(typeof PartyLearning!=='undefined')PartyLearning.apply(work,learned,pool);
   scanner.useAppearances(work,cache);
   scanner.matchRoster(work,session.confirmed,selected);
   work.forEach(renderCard);

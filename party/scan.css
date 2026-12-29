@@ -1,5 +1,5 @@
-#scArea,#scDialog{--scPale:#e7f4ed;--scInk:#17604d;--scTint:#f1f5fb;--scWarn:#935019;--scBorder:#9ecbbf}
-[data-theme=dark] :is(#scArea,#scDialog){--scPale:#1d423f;--scInk:#a3edd6;--scTint:#2b3a55;--scWarn:#ffcb8d;--scBorder:#417c74}
+#scArea,#scDialog,#scConsent{--scPale:#e7f4ed;--scInk:#17604d;--scTint:#f1f5fb;--scWarn:#935019;--scBorder:#9ecbbf}
+[data-theme=dark] :is(#scArea,#scDialog,#scConsent){--scPale:#1d423f;--scInk:#a3edd6;--scTint:#2b3a55;--scWarn:#ffcb8d;--scBorder:#417c74}
 #scArea{margin-top:11px;font-size:.82rem;color:var(--muted)}
 #scArea input[type=checkbox],#scDialog input[type=checkbox]{margin:0}
 #scOpen{display:flex;width:100%;border:1.5px dashed var(--scBorder);align-items:center;justify-content:flex-start;padding:10px 12px;gap:8px;background:var(--scPale);color:var(--scInk);font-size:.97rem;border-radius:12px;min-height:46px}
@@ -76,6 +76,14 @@
 .scFoot{border-top:1px solid var(--line);background:var(--paper);padding-bottom:max(15px,env(safe-area-inset-bottom))}
 .scFoot label{font-size:.84rem;margin-bottom:7px}
 .scFoot button:disabled{opacity:.6;cursor:default}
+#scShare{display:block;width:100%;min-height:34px;padding:7px 10px;margin-bottom:5px;border-radius:10px;background:var(--scPale);color:var(--scInk);font-size:.86rem;font-weight:800}
+#scConsent{width:min(93vw,455px);padding:18px;max-height:89dvh;overflow:auto}
+#scConsent p{font-size:.92rem;word-break:keep-all}
+#scConsent .scTerms{font-size:.82rem;color:var(--muted);margin-bottom:0}
+#scDrafts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#scDrafts div{padding:12px;border-radius:12px;background:var(--scTint);font-size:.9rem;line-height:1.6;font-weight:700}
+#scDrafts button{display:block;width:100%;margin-top:9px;padding:10px 6px;white-space:normal;font-size:.93rem}
+@media(max-height:450px) and (min-width:600px){#scShare{max-width:145px;margin-bottom:0}}
 body:has(#scDialog[open]){overflow:hidden}
 @media(max-width:740px){#scGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:525px){#scGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.scHead,.scFoot{padding:10px 12px 13px}#scScroll{padding:10px;scrollbar-gutter:auto}.scItem{padding:6px}.scItem select{font-size:.81rem}#scCount,#scTotal,#scTabs button,.scFoot label{font-size:.78rem}#scTabs button{padding:6px 8px}#scApply{padding:10px 12px;font-size:.91rem}#scOpen{padding:9px 8px;font-size:.9rem}#scOpen span{font-size:.7rem}}

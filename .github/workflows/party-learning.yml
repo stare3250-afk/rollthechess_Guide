@@ -1,0 +1,58 @@
+name: 사도 인식 공동학습
+
+on:
+  issues:
+    types: [opened, edited, reopened, closed, deleted, transferred]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/party-learning.yml'
+      - 'party/learn.js'
+      - 'tools/party-learn*.cjs'
+      - 'party/apostles.js'
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: read
+  contents: write
+concurrency:
+  group: party-learning
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main' && github.repository == 'stare3250-afk/rollthechess_Guide' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: 제보 검증과 인식 검사
+        run: node --test tools/party-learn.test.cjs tools/party-scan.test.cjs
+      - name: 전체 공개 제보에서 검증된 외형만 집계
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/party-learn.cjs "$RUNNER_TEMP/learned.json"
+      - name: 집계 결과만 별도 브랜치에 게시
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref=refs/heads/party-learning
+          previous=$(git ls-remote --heads origin "$ref")
+          parents=()
+          if [[ -n "$previous" ]]; then
+            git fetch -q --no-tags --depth=1 origin "$ref"
+            parents=(-p FETCH_HEAD)
+            git show FETCH_HEAD:learned.json > "$RUNNER_TEMP/old.json"
+            if cmp -s "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/learned.json"; then exit 0; fi
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w "$RUNNER_TEMP/learned.json")
+          tree=$(printf '100644 blob %s\tlearned.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m '사도 인식 공동학습 데이터 갱신')
+          git -c credential.helper='!gh auth git-credential' push origin "$commit:$ref"

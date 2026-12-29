@@ -85,62 +85,12 @@
       "lastOk": null
     },
     {
-      "url": "https://game.naver.com/lounge/Trickcal/board/detail/7227052",
-      "state": "manual",
-      "at": "2026-12-28T22:00:00.690Z",
-      "failures": 0,
-      "lastOk": null
-    },
-    {
-      "url": "https://epidgames.oqupie.com/portal/2399/article/51363",
-      "state": "manual",
-      "at": "2026-12-28T22:00:00.690Z",
-      "failures": 0,
-      "lastOk": null
-    },
-    {
       "url": "https://lsbim.github.io/foods/",
       "state": "ok",
       "code": 200,
       "at": "2026-12-28T22:00:00.690Z",
       "failures": 0,
       "lastOk": "2026-12-28T22:00:00.690Z"
-    },
-    {
-      "url": "https://docs.google.com/spreadsheets/d/1OF0Qh0SsgUacdMjDND6B3Cxm-oXiwwI83RlluGcj4DY/edit?gid=1717213993",
-      "state": "ok",
-      "code": 200,
-      "at": "2026-12-28T22:00:00.690Z",
-      "failures": 0,
-      "lastOk": "2026-12-28T22:00:00.690Z"
-    },
-    {
-      "url": "https://trickcal.kr/tools/daily",
-      "state": "manual",
-      "at": "2026-12-28T22:00:00.690Z",
-      "failures": 0,
-      "lastOk": null
-    },
-    {
-      "url": "https://www.ggemguide.com/guides/mobile/614/",
-      "state": "manual",
-      "at": "2026-12-28T22:00:00.690Z",
-      "failures": 0,
-      "lastOk": null
-    },
-    {
-      "url": "https://game.naver.com/lounge/Trickcal/board/detail/8479219",
-      "state": "manual",
-      "at": "2026-12-28T22:00:00.690Z",
-      "failures": 0,
-      "lastOk": null
-    },
-    {
-      "url": "https://game.naver.com/lounge/Trickcal/board/detail/8444408",
-      "state": "manual",
-      "at": "2026-12-28T22:00:00.690Z",
-      "failures": 0,
-      "lastOk": null
     },
     {
       "url": "https://ember5521.github.io/trickcal-story-guide-ember/",

@@ -16,6 +16,9 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const name=url.pathname.replace(/^\/guide\//,'')||'index.html';
+    if(name==='party/'){
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end('<h1>첫 침략 파티 짜기</h1>');return;
+    }
     if(art.has(name)){
       const type={'.wav':'audio/wav','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.mp4':'video/mp4'}[path.extname(name)];
       res.writeHead(200,{'Content-Type':type}).end(art.get(name));return;
@@ -41,6 +44,39 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   const browser=await chromium.launch({channel:'chrome',headless:true,
     args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--no-proxy-server']});
   t.after(()=>browser.close());
+  await t.test('첫 침략 6인팟 진입, 건너뛰기, 뒤로가기, 동작 줄이기',async t=>{
+    const mobile=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+    t.after(()=>mobile.close());
+    mobile.setDefaultTimeout(6000);
+    const tab=await mobile.newPage(),partyURL=new URL('party/',home).href;
+    await tab.goto(home);
+    const link=tab.locator('.party-shortcut'),scene=tab.locator('dialog.party-rush[open]');
+    await link.tap();
+    await scene.waitFor();
+    assert.equal(await scene.locator('.rush-stars i').count(),6);
+    await tab.waitForURL(partyURL);
+    await tab.goBack();
+    await link.waitFor();
+    assert.equal(tab.url(),home);
+    assert.equal(await scene.count(),0);
+    await tab.setViewportSize({width:1200,height:760});
+    await link.click();
+    await scene.waitFor();
+    await tab.keyboard.press('Escape');
+    await tab.waitForURL(partyURL);
+    await tab.goBack();
+    await tab.emulateMedia({reducedMotion:'reduce'});
+    // Inspect the same event before the browser follows the native link.
+    assert.equal(await link.evaluate(a=>{
+      const click=new MouseEvent('click',{bubbles:true,cancelable:true});
+      let intercepted;
+      window.addEventListener('click',e=>{intercepted=e.defaultPrevented;e.preventDefault();},{once:true});
+      a.dispatchEvent(click);
+      return intercepted||!!document.querySelector('.party-rush');
+    }),false);
+    await link.click();
+    await tab.waitForURL(partyURL);
+  });
   const context=await browser.newContext();
   context.setDefaultTimeout(6000);
   const first=await context.newPage();

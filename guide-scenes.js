@@ -1,5 +1,5 @@
 'use strict';
-// Category illustrations and timed transitions. Navigation stays in app.js.
+// Category illustrations, timed transitions and the party builder cut-in.
 window.guideScenes=(()=>{
  const clipLength=46/30;
  const clamp=(v)=>Math.max(0,Math.min(1,v));
@@ -291,7 +291,77 @@ function motionStage(id){
    run.raf=requestAnimationFrame(step);
 
  }
+ // The builder is a separate document. Do not add a hash or an extra history
+ // entry. Keep the cut-in up until the outgoing page actually disappears.
+ let rush=null;
+ function clearRush(){
+   if(!rush)return;
+   const {layer,timer}=rush;
+   rush=null;
+   clearTimeout(timer);
+   layer.close();
+   layer.remove();
+ }
+ function launchParty(e,link){
+   if(!unmodified(e)||e.button>0||link.target||link.hasAttribute('download')||
+      !motionEnabled||reducedMotion?.matches||document.hidden||bossFX||active)return false;
+   if(rush){e.preventDefault();return true;}
+   const layer=document.createElement('dialog');
+   if(!layer.showModal)return false;
+   layer.className='study-curtain party-rush';
+   layer.setAttribute('aria-label','첫 침략 6인팟 출격');
+   layer.innerHTML=`<button type="button" aria-label="연출 건너뛰고 파티 짜기">
+     <span class="rush-stage" aria-hidden="true">
+       <span class="rush-panel"><img src="./art/invasion-party.webp" width="1536" height="768" alt=""></span>
+       <span class="rush-wind"></span>
+       <span class="rush-stars">${'<i></i>'.repeat(6)}</span>
+       <span class="rush-type"><b>6인팟</b> 출격!</span>
+       <span class="rush-shine"><i></i><i></i><i></i></span>
+     </span>
+   </button>`;
+   const img=layer.querySelector('img');
+   if(img.complete&&!img.naturalWidth)return false;
+   layer.style.setProperty('--launch-y',Math.round(link.getBoundingClientRect().top+link.offsetHeight/2-innerHeight/2)+'px');
+   document.body.append(layer);
+   try{layer.showModal();}
+   catch{layer.remove();return false;}
+   if(getComputedStyle(layer).animationName!=='party-curtain'){
+     layer.close();layer.remove();return false;
+   }
+   e.preventDefault();
+   clearTouch();stopTurn();coverPress=null;
+   const run=rush={layer,from:location.href,to:link.href};
+   function go(){
+     if(rush!==run||run.leaving)return;
+     if(location.href!==run.from){clearRush();return;}
+     run.leaving=true;
+     clearTimeout(run.timer);
+     run.timer=setTimeout(clearRush,2200);
+     location.assign(run.to);
+   }
+   run.go=go;
+   layer.addEventListener('click',event=>{event.stopPropagation();go();});
+   layer.addEventListener('keydown',event=>{
+     if(event.key==='Escape'){event.stopPropagation();event.preventDefault();go();}
+   });
+   layer.addEventListener('cancel',event=>{event.preventDefault();go();});
+   layer.addEventListener('animationend',event=>{if(event.target===layer)go();});
+   img.addEventListener('error',go);
+   // A browser can suspend CSS animation events or block the illustration.
+   run.timer=setTimeout(go,1050);
+   if(!navigator.connection?.saveData&&!document.querySelector('link[data-party-prefetch]')){
+     const hint=document.createElement('link');
+     hint.rel='prefetch';hint.href=run.to;hint.dataset.partyPrefetch='';
+     document.head.append(hint);
+   }
+   return true;
+ }
+ window.addEventListener('pagehide',clearRush);
+ window.addEventListener('popstate',clearRush);
+ reducedMotion?.addEventListener?.('change',()=>{if(reducedMotion.matches)rush?.go();});
  function click(e){
+   const party=e.target.closest('a[data-guide="invasion-party"]');
+   if(party)return launchParty(e,party);
    const el=e.target.closest(selector),id=identify(el);
    if(!id||!content.contains(el)||!unmodified(e)||e.button>0||bossFX)return false;
    const replay=el.matches('button');
@@ -310,18 +380,21 @@ function motionStage(id){
    return true;
  }
  function onHash(){
+   clearRush();
    if(!active)return false;
    if(location.hash===active.hash)return true;
    finish(active,true);return false;
  }
- function stop(){finish(active);reset();}
+ function stop(){rush?.go();finish(active);reset();}
  document.addEventListener('keydown',e=>{
    if(active&&['Escape','Enter',' ','Tab'].includes(e.key)){
      if(e.key!=='Tab')e.preventDefault();
      finish(active);
    }
  },true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else prepare();});
+ document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){clearRush();stop();}else prepare();
+ });
  window.addEventListener('pagehide',stop);
  prepare();
  return {click,onHash,stop,prepare};

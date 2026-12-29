@@ -112,3 +112,25 @@ test('외부 링크 일별 점검, 오류 누적·회복, 동영상 중복·숨�
   assert.equal((await probe(ok[0].url,jump)).state,'manual');
   assert.equal(count,4);
 });
+
+test('업데이트는 일반 공지와 공통 고정 소식을 게시일·글 번호 역순으로 한 번만 표시',()=>{
+  const {updatesFrom}=require('./lounge.cjs');
+  const fixed={id:'123',title:'[쿠폰] 새해맞이',date:'12.22',pinned:true};
+  const notice={id:'128',title:'[점검] 12월 24일 정기점검 안내',date:'12.23'};
+  const event={id:'130',title:'시작 전[이벤트] 특별 출석',date:'방금 전'};
+  const lists={patch:[patch,fixed],note:[{...fixed,id:'10',pinned:false},fixed],
+    notice:[notice,fixed,{...patch,pinned:true},{...fixed,id:'10'},{...fixed,id:'11',date:'미정'},
+      {...fixed,id:'../123'},{...event,pinned:true}],event:[event]};
+  const items=updatesFrom(lists,[],now);
+  assert.deepEqual(items.map(r=>[r.id,r.kind,r.date]),[
+    ['130','이벤트','2026-12-23'],['128','점검','2026-12-23'],['123','쿠폰','2026-12-22']]);
+  assert.equal(items[0].title,'[이벤트] 특별 출석');
+  assert.deepEqual(updatesFrom({notice:[fixed]},items,now),items);
+  assert.deepEqual(updatesFrom({notice:[{...notice,id:'150'}]},items,now).map(r=>r.id),['150','130','123']);
+});
+test('시작 전 엘다인 픽업과 일반 출석 이벤트 구분',()=>{
+  const parse=title=>parseEvent(schedule,{board:'진행 이벤트',title:'시작 전[이벤트] '+title,text:'이벤트 기간\n12/17 11:00 ~ 12/31 10:59'},calendar);
+  assert.equal(parse('신규 픽업 엘다인 사도 모집 안내').pick,true);
+  assert.equal(parse('엘다인 사도 출시 기념 출석 이벤트').pick,false);
+  assert.equal(parse('엘다인 사도 출시 기념 출석 이벤트').title,'엘다인 사도 출시 기념 출석 이벤트');
+});

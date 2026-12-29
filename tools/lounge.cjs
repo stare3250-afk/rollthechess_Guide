@@ -108,7 +108,7 @@ async function boardRows(page,number){
   await page.goto(root+number+'?order=new',{waitUntil:'domcontentloaded'});
   const rows=page.locator('tr[class*="board_detail"]');
   await rows.first().waitFor({state:'visible'});
-  return rows.evaluateAll(items=>items.map(row=>{
+  return page.locator('tr[class*="board_detail"],tr[class*="board_fix"]').evaluateAll(items=>items.map(row=>{
     const a=row.querySelector('a[href*="/board/detail/"]');
     return {pinned:row.className.includes('board_fix'),id:a?.pathname.split('/').pop(),
       title:a?.innerText,date:row.cells[2]?.innerText};
@@ -126,10 +126,41 @@ async function readArticle(page,post){
       bold:paragraphs.filter(p=>p.querySelector('b,strong')).map(p=>p.innerText)};
   });
 }
-async function collect(page,kind){
-  const {post,related}=select(await boardRows(page,boards[kind][0]),kind);
+async function collect(page,kind,lists={}){
+  lists[kind]=await boardRows(page,boards[kind][0]);
+  const {post,related}=select(lists[kind],kind);
   const article=await readArticle(page,post);
   return {...summarize(kind,post,article),related};
+}
+// A pinned notice can appear on every board. Prefer the row on its own board.
+function updatesFrom(lists,previous=[],now=Date.now()){
+  const dedicated=new Set([...(lists.patch||[]),...(lists.note||[])]
+    .filter(r=>!r.pinned).map(r=>r.id));
+  const posts=new Map();
+  const sources=['notice','event','winner','pv'];
+  for(const source of [...sources,'pinned']){
+    const rows=source==='pinned'?Object.values(lists).flat().filter(r=>r.pinned):
+      (lists[source]||[]).filter(r=>!r.pinned);
+    for(const row of rows){
+      const {id}=row;
+      if(!/^\d{1,12}$/.test(id)||dedicated.has(id)||posts.has(id)||!row.title||!row.date)continue;
+      const title=tidy(row.title).replace(/^(?:진행\s*중|진행\s*예정|시작\s*전|종료)\s*(?=\[)/,'');
+      if(!title||title.length>300||/^\[개발자\s*노트\]|^\[업데이트\].*월\s*\d+일.*업데이트.*(?:내역|내용|안내)/.test(title))continue;
+      let date;
+      try{date=posted(tidy(row.date),now);}catch{continue;}
+      const kind=/^\[(?:점검|긴급\s*점검)\]/.test(title)?'점검':
+        /^\[쿠폰\]/.test(title)?'쿠폰':
+        source==='notice'||/^\[(?:공지(?:사항)?|안내)\]/.test(title)?'공지':
+        source==='event'||/^\[이벤트\]/.test(title)?'이벤트':
+        source==='winner'||/당첨자/.test(title)?'당첨':'기타';
+      posts.set(id,{id,title,date,kind,source});
+    }
+  }
+  const available=new Set([...posts.values()].map(r=>r.source));
+  for(const row of previous){
+    if(!available.has(row.source)&&!posts.has(row.id)&&!dedicated.has(row.id))posts.set(row.id,row);
+  }
+  return [...posts.values()].sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id)).slice(0,100);
 }
 async function main(file){
   if (!file) throw Error('출력 파일을 지정하세요');
@@ -139,10 +170,10 @@ async function main(file){
     const page=await browser.newPage({locale:'ko-KR',timezoneId:'Asia/Seoul',viewport:{width:1280,height:960}});
     page.setDefaultTimeout(22000);
     await page.route('**/*',route=>['image','font','media'].includes(route.request().resourceType())?route.abort():route.continue());
-    const data={};
+    const data={},lists={};
     for (const kind of Object.keys(boards)) {
       for(let attempt=1;attempt<=3;attempt++){
-        try{data[kind]=await collect(page,kind);break;}
+        try{data[kind]=await collect(page,kind,lists);break;}
         catch(e){
           console.warn(kind,attempt,page.url(),e.message);
           if(attempt===3) throw e;
@@ -155,7 +186,15 @@ async function main(file){
     const {collectEvents}=require('./lounge-events.cjs');
     page.setDefaultTimeout(8500);
     const prior={};
-    data.events=await collectEvents(page,{boardRows,readArticle,posted,calendar,tidy},Date.now(),prior);
+    const eventsBoard=async(p,n)=>lists.event=await boardRows(p,n);
+    data.events=await collectEvents(page,{boardRows:eventsBoard,readArticle,posted,calendar,tidy},Date.now(),prior);
+    for(const [key,number] of Object.entries({notice:3,winner:14,pv:22})){
+      try{lists[key]=await boardRows(page,number);}
+      catch(e){console.warn('소식 목록 조회 실패',key,e.message);}
+    }
+    data.updates=updatesFrom(lists,prior.updates);
+    if(!data.updates.some(post=>post.source==='notice'))throw Error('공식 공지사항을 확인할 수 없습니다');
+    console.log('공식 소식',data.updates.length+'개',data.updates[0].date,data.updates[0].id);
     try{
       const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../catalog.js'),'utf8');
       data.links=await require('./lounge-links.cjs').audit(require('./catalog.cjs').parse(source),prior.links);
@@ -169,4 +208,4 @@ async function main(file){
   }finally{await browser.close();}
 }
 if (require.main===module) main(process.argv[2]).catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={select,summarize,highlights,collect,calendar};
+module.exports={updatesFrom,select,summarize,highlights,collect,calendar};

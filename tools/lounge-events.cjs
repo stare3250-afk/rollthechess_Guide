@@ -8,12 +8,12 @@ const day=86400000;
 // Only use names attached to a pickup heading or roster, never mentions in the rules.
 function pickupNames(subject,lines){
   const names=new Set();
-  const linked=/(?:더블|특별|선택|복각)\s*픽업|픽업\s*사도|사도.*픽업/;
+  const linked=/(?:더블|특별|선택|복각)\s*픽업|픽업\s*(?:엘다인\s*)?사도|사도.*픽업/;
   for(const line of [subject,...lines]){
     if(!linked.test(line)&&!/^(?:[^\w가-힣]*)(?:대상|모집|선택 가능)\s*사도\s*[:：]/.test(line))continue;
     if(/제외|확률|보상|중복|예시|주의|티켓|교환/.test(line))continue;
     const quoted=Array.from(line.matchAll(/["“‘'「『]([^"”’'」』\n]{1,100})["”’'」』]/g),m=>m[1]);
-    const list=line.match(/(?:픽업\s*(?:대상\s*)?|대상\s*|모집\s*|선택 가능\s*)사도\s*[:：]\s*(.+)$/);
+    const list=line.match(/(?:픽업\s*(?:(?:대상|엘다인)\s*)?|대상\s*|모집\s*|선택 가능\s*)사도\s*[:：]\s*(.+)$/);
     const parts=quoted.length?quoted:list?[list[1]]:[];
     for(const text of parts){
       for(const raw of text.split(/\s*(?:[,·ㆍ/&+、]|(?:와|과)\s+|\s및\s)\s*/)){
@@ -39,11 +39,11 @@ function parseEvent(post,article,calendar){
   const start=sh?first+asTime(sh,si):new Date(Date.parse(first)+day).toISOString().slice(0,10)+'T00:00';
   const end=calendar(em,ed,first,ey)+asTime(eh,ei);
   if(start>end||Date.parse(end.slice(0,10))-Date.parse(first)>100*day)return;
-  const subject=article.title.trim().replace(/^(?:진행\s*중|진행\s*예정|종료)\s*(?=\[)/,'')
+  const subject=article.title.trim().replace(/^(?:진행\s*중|진행\s*예정|시작\s*전|종료)\s*(?=\[)/,'')
     .replace(/^\[(?:이벤트|업데이트|커뮤니티|공지(?:사항)?)\]\s*/,'')
     .replace(/\s*\([^()]*~[^)]*\).*$/,'')
     .replace(/\s*\(수정\)\s*$/,'').replace(/\s*(?:진행\s*)?(?:예정\s*)?안내\s*$/,'').trim();
-  const pick=/픽업\s*사도|사도\s*(?:(?:모집|더블|선택|특별)\s*)?픽업|(?:더블|선택)\s*픽업/.test(subject);
+  const pick=/픽업\s*(?:엘다인\s*)?사도|사도\s*(?:(?:모집|더블|선택|특별)\s*)?픽업|(?:더블|선택)\s*픽업/.test(subject);
   const members=pick?pickupNames(subject,lines):[];
   const title=members.length?members.join(' · '):pick&&/특별/.test(subject)?'특별 픽업':subject;
   if(!title||title.length>90)return;
@@ -57,6 +57,7 @@ async function collectEvents(page,{boardRows,readArticle,posted,calendar,tidy},m
     const result=await page.request.get(previous,{timeout:6500});
     if(result.ok()){
       const saved=await result.json();
+      if(Array.isArray(saved.updates))prior.updates=saved.updates;
       if(Array.isArray(saved.links))prior.links=saved.links;
       for(const row of saved.events||[]){
         if(/^\d{1,12}$/.test(row?.id)&&row.end>=now)entries.set(row.id,row);

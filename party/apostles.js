@@ -30,7 +30,7 @@
 // enhance [기존 계수, 강화 계수, 환산 횟수]. 피격 조건은 보수적으로 0.5회만 인정한다.
 // laneEffects [후열, 중열, 전열]. 실제 배치된 열 하나만 적용한다. upgrade는 enhance와 같은 형식.
 // points는 역할 가점, twoDealers는 딜러 2명 이상일 때의 추가점. 전열 죠안은 광역 부재 시 파티 가점도 받는다.
-// 영티 전열은 평타 2회 계수 차이와 생존 2점. 후열은 배치 안정성만 반영하며 고학년 효과는 제외한다.
+// 영티 전열은 평타 2회 계수 차이와 생존 2점. 후열은 안정적인 광역 공격을 5점으로 평가하고 고학년 효과는 제외한다.
 // heal·basicHeal은 최대 HP %, lostHeal은 잃은 HP %, regen은 [초당 최대 HP %, 초].
 // barrier·reduce·teamHP·help·decoy는 [%, 초, 범위]. allyHeal [공격력, 초당 계수 %, 초, 인원].
 // help는 대표 아군 강화나 적 약화. control·immune·weaken은 도발/기절, 디버프 면역, 소음 지속 초.
@@ -122,7 +122,7 @@ const rows=[
  ["크레페(맛들림)","광기","중열","서포터",["크레페","맛레페"],"물리","crepe-tasteful",{"effect":6,"reach":5,"steady":5,"extra":1,"enhance":[150,450,2]},3,false,{"aid":"기본","opening":[210,170,35],"guard":[8,12,"nearby","ranged"],"openOnly":true}],
  ["클로에","광기","전열","탱커",["클황","건치"],"마법","chloe",{"stats":[2915,265,256],"barrier":[48,8]},3,true,{"opening":[400,240,16],"areaPoints":2}],
  // 후열 안정성 +2. 중열은 훈련 중 강화 공격이 매번 발동하지 않는 점을 감안해 강화 가점에서 1점을 뺀다.
- ["티그(영웅)","광기","전체열","딜러",["영티"],"물리","tig-hero",{"hit":[143,170,1280],"reach":6,"steady":6,"extra":4},3,true,{"area":1,"opening":[400,0,25],"laneEffects":[{"points":2,"label":"후열 광역","note":"후열에서 안정적으로 공격하는 점을 반영했어. 고학년 대기시간 감소는 제외했어."},{"upgrade":[460,855,1],"points":-1,"label":"광역 강화","note":"훈련 중 강화 공격이 단일 460%에서 광역 855%로 바뀌어. 네 번마다 발동해 짧은 전투에선 불리해."},{"upgrade":[170,230,2],"points":2,"label":"자가 회복","note":"평타 230% · 최대 HP 55% 증가 · 매초 2.5%씩 4초 회복"}]}],
+ ["티그(영웅)","광기","전체열","딜러",["영티"],"물리","tig-hero",{"hit":[143,170,1280],"reach":6,"steady":6,"extra":4},3,true,{"area":1,"opening":[400,0,25],"laneEffects":[{"points":5,"label":"후열 광역","note":"후열에서 안정적으로 광역 공격을 이어갈 수 있어 세 배치 중 가장 높게 평가했어. 고학년 효과는 제외했어."},{"upgrade":[460,855,1],"points":-1,"label":"광역 강화","note":"훈련 중 강화 공격이 단일 460%에서 광역 855%로 바뀌어. 네 번마다 발동해 짧은 전투에선 불리해."},{"upgrade":[170,230,2],"points":2,"label":"자가 회복","note":"평타 230% · 최대 HP 55% 증가 · 매초 2.5%씩 4초 회복"}]}],
  ["폴랑","광기","후열","서포터",[],"물리","polan",{"recovery":[108,0,805],"reach":7,"steady":6,"extra":7},3,false,{"heal":{"every":3},"opening":[420,0,35],"areaPoints":2,"formation":"backDealer"}],
  ["피라","광기","후열","서포터",[],"물리","pira",{"effect":4,"reach":5,"steady":5,"extra":2},3,false,{"opening":[400,260,25]}],
  ["하이디","광기","후열","딜러",["개씨궁"],"물리","heidi",{"hit":[128,100,0],"reach":1,"steady":4,"extra":3},3,false,{"opening":[375,0,25],"pause":15,"invasionDelta":2,"invasionReason":"본인 강화, 주변 아군 수에 따라 눈속임 연장"}],

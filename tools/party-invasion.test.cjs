@@ -119,7 +119,7 @@ test('모모는 96점으로 별도 평가하고 활발 슈로와 광기 네티�
   for(const p of others)assert.ok(p.score<top,p.name);
  }
  for(const [n,s] of [['모모',96],['잉클',93],['우로스',93],['에슈르(마도)',91],['다야(퓨어샤인)',90],['스키아',93],
-                     ['우이',97],['네르(빡침)',95],['벨라',99],['영티',92],['리뉴아',95],['실비아',98]]){
+                     ['우이',97],['네르(빡침)',95],['벨라',99],['영티',93],['리뉴아',95],['실비아',98]]){
   assert.equal(hero(n).score,s,n);
  }
  assert.equal(hero('슈로').hpProc.bonus,1);
@@ -216,7 +216,7 @@ test('딜러가 충분하면 약한 지원보다 2탱을 쓰고 강한 딜러나
 });
 test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역할과 배치 효과는 보존된다',()=>{
  const active={'에르핀(왕도)':100,'비비(신성)':98,'네르(빡침)':95,'리뉴아':95,'요미':95};
- const ordinary={'시온 더 다크불릿':87,'아야':91,'란':86,'에피카':77,'디아나(왕년)':89,'티그(영웅)':92};
+ const ordinary={'시온 더 다크불릿':87,'아야':91,'란':86,'에피카':77,'디아나(왕년)':89,'티그(영웅)':93};
  for(const p of pool.filter(p=>p.eldyne&&p.deal)){
   const pick=Object.hasOwn(active,p.name);
   assert.equal(!!rows[p.id][10].invasionPick,pick,p.name);
@@ -224,7 +224,7 @@ test('침략·리세 추천 엘다인 딜러만 성장 가점을 받고 주 역�
   if(!pick)assert.equal(p.growth,0,p.name);
  }
  assert.equal(hero('왕디').enhanceBonus,3);
- assert.equal(hero('영티').laneBonus,4);
+ assert.equal(hero('영티').laneBonus,5);
  assert.equal(hero('리뉴아').growth,3);
  assert.equal(hero('죠안').growth,1);
  assert.equal(hero('비비').growth,3);
@@ -341,7 +341,7 @@ test('활발 4명을 억지로 채우기보다 우울 3성 두 명을 편성한�
  const strong=recommend([...roster,...ids('모모 슈로 우이 란')],new Set());
  assert.ok(strong.royalFormation&&strong.ids.includes(hero('모모').id));
 });
-test('35명 명단에서 키샤가 왕르핀과 요미의 충전을 앞당기면 전열 영티 조합을 고른다',()=>{
+test('35명 명단에서 키샤가 왕르핀과 요미의 충전을 앞당기면 후열 영티 조합을 고른다',()=>{
  const roster=ids('왕르핀 스패럿 로네 마고 사리 스피키 알레트 큐이 레이지 멜루나 아야 에스피 칸타 파트라 영티 폴랑 셰이디 마요 마에스트로 2호 메죵 유미미 이프리트 마카샤 레비(졸업) 밍스 카렌 타이다 요미 아사나 레비 베루 실피르 쵸피 키샤 페스타');
  assert.equal(roster.length,35);
  const core=ids('왕르핀 스패럿 아사나 요미');
@@ -353,26 +353,32 @@ test('35명 명단에서 키샤가 왕르핀과 요미의 충전을 앞당기면
  assert.equal(target.sustain,2);
  assert.ok(compare(target,old)<0);
  const preferred=evaluate(ids('왕르핀 스패럿 키샤 요미 마에 영티'));
- assert.equal(preferred.individual,target.individual+1);
+ assert.equal(preferred.individual,target.individual+2);
  assert.equal(preferred.spBonus,2);
  assert.ok(compare(preferred,target)<0);
  for(const members of [roster,roster.slice().reverse()]){
   const t=recommend(members,new Set());
   assert.deepEqual(new Set(t.ids),new Set(preferred.ids));
   assert.equal(t.synergy.pattern,'2+2+2');
-  assert.equal(t.positions[t.ids.indexOf(hero('영티').id)],2);
+  assert.equal(t.positions[t.ids.indexOf(hero('영티').id)],0);
   assert.equal(t.positions[t.ids.indexOf(hero('키샤').id)],1);
  }
  assert.ok(hero('멜루나').score<75&&!hero('멜루나').sustain);
 });
-test('영티는 중열 강화, 전열 평타와 생존, 후열 고학년 제외를 구분한다',()=>{
+test('영티는 후열이 가장 높고, 후열 만석이면 중열 강화와 전열 보호막 조건을 비교한다',()=>{
  const tig=hero('영티');
- assert.deepEqual([0,1,2].map(l=>scoreAt(tig,l,2)),[90,92,91]);
+ assert.equal(tig.score,93);
+ for(const dealers of [1,2,3])for(const tanks of [1,2]){
+  assert.deepEqual([0,1,2].map(l=>scoreAt(tig,l,dealers,tanks)),[93,92,91]);
+ }
+ assert.equal(hero('티그').score,78);
  for(const [roster,lane,loss] of [
-  ['왕르핀 스패럿 아사나 요미 영티 폴랑',1,0],
-  ['왕르핀 스패럿 키샤 요미 마에 영티',2,1],
-  ['왕르핀 비비 영티 셰이디 슈로 바나',0,2],
-  ['왕르핀 비비 영티 셰이디 죠안 스노키',1,2]
+  ['왕르핀 스패럿 아사나 요미 영티 폴랑',0,0],
+  ['왕르핀 스패럿 키샤 요미 마에 영티',0,0],
+  ['왕르핀 비비 영티 셰이디 슈로 바나',0,0],
+  ['왕르핀 비비 영티 셰이디 죠안 스노키',0,2],
+  ['왕르핀 영티 아사나 스패럿 폴랑 시온',1,1],
+  ['영티 스노키 모모 시온 피라 마카샤',2,2]
  ]){
   const team=ids(roster);
   for(const order of [team,team.slice().reverse()]){
@@ -394,7 +400,7 @@ test('죠안은 딜러 수와 광역 유무에 따라 배치하고 선택한 열
   ['죠안 코미 레비 키디언 힐데 포셔',2,0,2],
   ['죠안 코미 요미 오로라 힐데 포셔',1,1,2],
   ['죠안 코미 시온 요미 힐데 포셔',1,1,1],
-  ['왕르핀 영티 죠안 스패럿 아사나 폴랑',0,0,0]
+  ['왕르핀 영티 죠안 스패럿 아사나 폴랑',1,1,1]
  ]){
   const team=ids(roster);
   for(const order of [team,team.slice().reverse()]){

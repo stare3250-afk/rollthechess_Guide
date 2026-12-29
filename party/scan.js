@@ -67,13 +67,15 @@ function cardReader(rgba,W,H,mid,visualOnly=false){
   if(kind===1)return red?'딜러':blue?'탱커':h>=3&&h<=5?'서포터':'';
   return red?'전열':blue?'후열':green?'중열':'';
  }
- function signature(x,y){
-  if(y<327)return '';
+ function signature(x,y,overlap=false){
+  if(!overlap&&y<327)return '';
   const v=[];
   for(let dy=-158;dy<=-58;dy+=10)for(let dx=-45;dx<=45;dx+=10){
+   // Only compare the visible part of a portrait clipped by the toolbar.
+   if(y+dy-4<161)continue;
    let r=0,g=0,b=0;
    for(let j=-4;j<5;j+=2)for(let i=-4;i<5;i+=2){
-    let z=offset(x+dx+i,y+dy+j);r+=rgba[z];g+=rgba[z+1];b+=rgba[z+2];
+    let z=offset(x+dx+i,Math.min(H-1,y+dy+j));r+=rgba[z];g+=rgba[z+1];b+=rgba[z+2];
    }
    v.push(Math.round(r/25),Math.round(g/25),Math.round(b/25));
   }
@@ -168,7 +170,12 @@ function cardReader(rgba,W,H,mid,visualOnly=false){
    }
   }
  }
- for(const c of cards)judgePicture(c,rgba,W,H);
+ for(const c of cards){
+  if(!c.fp)c.overlap=signature(c.x,c.y,true);
+  // A missing label means the last row's centre was estimated from the row above.
+  if(c.partial)c.shifts=[-4,4].map(dy=>signature(c.x,c.y+dy,true));
+  judgePicture(c,rgba,W,H);
+ }
  cards.sort((a,b)=>Math.abs(a.y-b.y)<10?a.col-b.col:a.y-b.y);
  return {mode,cards};
 }
@@ -236,6 +243,58 @@ function useAppearances(cards,refs){
    c.suggestion={id:hit.id,skin:hit.skin||'',label:saved?'저장한 외형과 비슷함':'함께 올린 사진과 비슷함'};
   }
  }
+}
+
+// Keep the best reading, including its original photo and card numbers.
+// Never merge on a tentative name alone, or collapse two slots in one photo.
+function mergeDuplicates(cards){
+ const level=c=>c.sure?(c.named!=null?4:3):c.named!=null?2:c.id!=null?1:0;
+ const clarity=c=>(c.sim||0)+.25*(c.gap||0);
+ const ranked=cards.map((c,index)=>({c,index,pixels:atob(c.fp||c.overlap||''),shifts:(c.shifts||[]).map(s=>atob(s))}));
+ ranked.sort((a,b)=>level(b.c)-level(a.c)||Number(!!a.c.partial)-Number(!!b.c.partial)||
+  clarity(b.c)-clarity(a.c)||b.pixels.length-a.pixels.length||a.index-b.index);
+ const groups=[];
+ for(const item of ranked){
+  const c=item.c;
+  let match=null,best=Infinity,next=Infinity;
+  for(const group of groups){
+   if(group.sheets.has(c.sheet))continue;
+   const ref=group.winner.c;
+   const sameSlot=c.source&&c.source===ref.source&&c.position===ref.position;
+   if(sameSlot||(c.sure&&ref.sure&&c.id===ref.id)){
+    match=group;best=0;next=Infinity;break;
+   }
+   if(c.sure&&ref.sure||c.named!=null&&ref.named!=null&&c.named!==ref.named)continue;
+   if(Object.keys(c.attr).some(k=>c.attr[k]&&ref.attr[k]&&c.attr[k]!==ref.attr[k]))continue;
+   let d=portraitDifference(item.pixels,group.winner.pixels);
+   for(const p of item.shifts)d=Math.min(d,portraitDifference(p,group.winner.pixels));
+   for(const p of group.winner.shifts)d=Math.min(d,portraitDifference(item.pixels,p));
+   if(d<best){next=best;best=d;match=group}
+   else if(d<next)next=d;
+  }
+  const sameFace=c.photoId!=null&&c.photoId===match?.winner.c.id;
+  if(match&&best<(sameFace?20:14)&&next-best>4){
+   match.sheets.add(c.sheet);
+   match.first=Math.min(match.first,item.index);
+  }else groups.push({winner:item,first:item.index,sheets:new Set([c.sheet])});
+ }
+ return groups.sort((a,b)=>a.first-b.first).map(g=>g.winner.c);
+}
+function portraitDifference(a,b){
+ // Samples end at the same height relative to the label. Require at least
+ // five rows of shared detail and reject flat, featureless backgrounds.
+ const n=Math.min(a.length,b.length);
+ if(n<150)return Infinity;
+ let sum=0,lo=765,hi=0;
+ for(let i=1;i<=n;i+=3){
+  let light=0;
+  for(let j=i;j<i+3;j++){
+   const x=a.charCodeAt(a.length-j),y=b.charCodeAt(b.length-j);
+   light+=x;sum+=Math.abs(x-y);
+  }
+  lo=Math.min(lo,light);hi=Math.max(hi,light);
+ }
+ return hi-lo>=120?sum/n:Infinity;
 }
 
 // Sparse visual landmarks from the Aside catalogue. Search the small floating
@@ -311,7 +370,7 @@ function faceCandidates(rgba,W,H,x,y,hints){
  return out.sort((a,b)=>a.d-b.d);
 }
 
- return {cardReader,useAppearances,distance};
+ return {cardReader,useAppearances,distance,mergeDuplicates};
 }
 const browse=$('#scOpen'),input=$('#scFiles'),dlg=$('#scDialog'),grid=$('#scGrid'),status=$('#scStatus'),memoryKey='trickcal.party.appearance.v1';
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
@@ -455,7 +514,7 @@ async function findCards(file,index,visualOnly,run=session){
    c.image=el('canvas');c.image.width=184;c.image.height=196;
    const a=c.image.getContext('2d'),y1=Math.max(161,c.y-173),y2=Math.min(H,c.y+23);
    a.drawImage(board,c.x-92,y1,184,y2-y1,0,(196-y2+y1)/2,184,y2-y1);
-   c.sheet=index+1;c.position=i+1;
+   c.sheet=index+1;c.position=i+1;c.source=key;
   }
   board.width=board.height=1;
   return obj;
@@ -546,7 +605,7 @@ function refresh(){
  }
  const help=$('#scHelp');
  help.textContent=currentFilter==='picked'?'체크한 카드만 명단에 추가해. 중복은 한 번만 반영해.':
-  currentFilter!=='all'&&!counts[currentFilter]&&visible?'확인을 마쳤어. 전체를 누르면 다시 모아서 볼 수 있어.':
+  currentFilter!=='all'&&!counts[currentFilter]&&visible?'확인 완료! 전체에서 다시 볼 수 있어.':
   currentFilter==='missing'?'카드 아래에서 사도 이름을 골라 줘.':
   currentFilter==='review'?'후보가 맞으면 체크하고, 다르면 이름을 바꿔 줘.':
   counts.missing||counts.review?'미인식은 이름을 고르고, 확인 필요는 후보가 맞으면 체크해 줘.':'큰 그림은 스샷, 작은 그림은 기본 외형이야.';
@@ -640,18 +699,21 @@ async function inspect(files){
    try{sheet=await findCards(files[i],i,visual,run)}catch{}
    if(run!==session)return;
    if(!sheet){missed++;continue}
-   sheet.no=i+1;sections.push(sheet);work.push(...sheet.cards);
+   sections.push({mode:sheet.mode});work.push(...sheet.cards);
   }
   if(!work.length){
    status.textContent='카드를 찾지 못했어. 위쪽 정렬 버튼과 한 줄 6명이 보이게 가로 화면 전체를 찍어 줘.';return;
   }
+  const detected=work.length;
+  if(sections.length>1)work=scanner.mergeDuplicates(work);
+  const merged=detected-work.length;
   scanner.useAppearances(work,cache);
   work.forEach(renderCard);
   const sorts={name:'가나다순',power:'전투력순',unknown:'정렬 미확인'};
   const sort=[...new Set(sections.map(g=>sorts[g.mode]))].join('·');
   const source=visual?'그림만 비교':'이름표 '+work.filter(c=>c.named!=null).length+'개 인식';
   const missing=missed?' · '+missed+'장 읽기 실패':'';
-  const output='사진 '+sections.length+'장 · '+sort+' · '+source+missing;
+  const output='사진 '+sections.length+'장 · '+sort+' · '+source+(merged?' · 중복 '+merged+'개 정리':'')+missing;
   $('#scTotal').textContent=output;
   status.textContent=missed?missed+'장은 인식하지 못했어. 가로 화면 전체를 찍어 줘.':'';
   filterReview('all');

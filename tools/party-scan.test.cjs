@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'..','party',name+'.js'),'utf8');
 const scan=read('scan');
 const reader=scan.slice(scan.indexOf('function buildReader('),scan.indexOf('const browse='));
-const {pool,masks,cardReader,useAppearances}=vm.runInNewContext([
+const {pool,masks,cardReader,useAppearances,mergeDuplicates}=vm.runInNewContext([
  read('apostles'),read('engine'),read('scan-data').replaceAll('export const ','const '),reader,
  '({pool,masks,...buildReader({masks,faces:[],signs:[]})})'
 ].join('\n'),{atob,btoa,Math,Array,Object,Map,Set,Float32Array,Uint8Array,Uint16Array});
@@ -71,4 +71,38 @@ test('함께 올린 다른 사진은 수동 후보만 제안하고 판독 결과
  assert.equal(pending.id,a.id);
  assert.equal(pending.checked,false);
  assert.equal(alt.checked,true);
+});
+
+// A synthetic portrait with ten RGB samples per row. No user images needed.
+function portrait(offset=0,rows=11){
+ return Buffer.from(Array.from({length:30*rows},(_,i)=>40+(Math.floor(i/3)%2)*130+offset)).toString('base64');
+}
+const full={sheet:1,position:8,id:0,named:0,attr:{},checked:true,sure:true,sim:.8,gap:.2,fp:portrait()};
+const cut={sheet:2,position:16,id:null,named:null,attr:{},checked:false,sure:false,partial:true,fp:portrait(5)};
+
+test('잘린 카드와 겹치면 업로드 순서와 관계없이 가장 선명한 이름표 한 장만 유지',()=>{
+ const dim={...full,sheet:3,sim:.6};
+ for(const cards of [[cut,dim,full],[full,cut,dim],[dim,full,cut]]){
+  const result=mergeDuplicates(cards);
+  assert.equal(result.length,1);
+  assert.equal(result[0],full);
+ }
+});
+test('위쪽과 아래쪽이 서로 다른 사진에서 잘려도 겹치는 초상화로 비교',()=>{
+ const top={...full,fp:'',overlap:portrait(1,7)};
+ const bottom={...cut,fp:portrait(24),shifts:[portrait(3)]};
+ assert.deepEqual(Array.from(mergeDuplicates([bottom,top])),[top]);
+});
+test('같은 파일의 미인식 카드도 한 번만 표시하고 한 사진 안의 다른 칸은 유지',()=>{
+ const a={...cut,source:'same',fp:''};
+ const b={...a,sheet:3},other={...b,position:17};
+ assert.deepEqual(Array.from(mergeDuplicates([a,b,other])),[a,other]);
+ assert.equal(mergeDuplicates([full,{...cut,sheet:1}]).length,2);
+});
+test('후보 이름만 같거나 확정 이름이 다르거나 둘 이상과 비슷하면 숨기지 않음',()=>{
+ const other={...full,sheet:3,id:1,named:1,fp:portrait(6)};
+ assert.equal(mergeDuplicates([full,{...cut,id:0,photoId:0,fp:portrait(40)}]).length,2);
+ assert.equal(mergeDuplicates([full,other]).length,2);
+ assert.equal(mergeDuplicates([full,other,cut]).length,3);
+ assert.equal(mergeDuplicates([full,{...cut,fp:portrait(0,3)}]).length,2);
 });

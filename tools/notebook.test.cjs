@@ -45,7 +45,7 @@ assert.ok(run('validLounge(lounge)'));
 assert.match(run('home()'),/금주 패치|최근 패치/);
 assert.match(run('home()'),/개발자 노트/);
 assert.deepEqual([...run('home()').matchAll(/data-lounge="(\w+)"[^>]*>([^<]+)/g)].map(m=>m.slice(1)),
-  [['patch','패치노트'],['note','개발자 노트'],['updates','업데이트']]);
+  [['updates','업데이트'],['note','개발자 노트'],['patch','패치노트']]);
 assert.ok(run('validLounge({...lounge,updates:undefined})'));
 assert.equal(run('validLounge({...lounge,updates:[{...lounge.patch,kind:"<img>"}]})'),false);
 assert.equal(run('validLounge({...lounge,updates:[{...lounge.patch,kind:"공지",id:"../escape"}]})'),false);
@@ -715,5 +715,43 @@ async function feedback(){
   assert.match(check('stamps(byId.get("tasks"))'),/수정 · 12.25/);
 }
 
-feedback().then(()=>console.log('목차·검색·책갈피, 터치, 호버, 새 탭 및 저장 차단 시 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))
+function newsBadges(){
+  const data=new Map();
+  const shared={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  const start=storage=>{
+    const check=setup(storage);
+    check('lounge='+JSON.stringify(seed));
+    return check;
+  };
+  const unread=check=>Array.from(check('Object.keys(loungeTabs).filter(k=>hasUnreadNews(lounge,k))'));
+  const first=start(shared),second=start(shared);
+  assert.equal(first('loungeTab'),'updates');
+  assert.deepEqual(unread(first),['updates','note','patch']);
+  first('markNewsRead("note")');
+  assert.deepEqual(unread(first),['updates','patch']);
+  second('window.handlers.storage({key:seenKey+"note"})');
+  assert.deepEqual(unread(second),['updates','patch']);
+  first('markNewsRead("updates");markNewsRead("patch")');
+  const next=start(shared);
+  assert.deepEqual(unread(next),[]);
+  next('lounge.events=[];lounge.links=[];lounge.updates.push({...lounge.updates[0],id:"1"})');
+  assert.deepEqual(unread(next),[]);
+  next('lounge.updates[4].title+=" (완료)"');
+  assert.deepEqual(unread(next),['updates']);
+  next('markNewsRead("updates");lounge.updates.unshift({...lounge.updates[0],id:"99999999999"})');
+  assert.deepEqual(unread(next),['updates']);
+  next('markNewsRead("updates");lounge.note.points[0]+=" 수정"');
+  assert.deepEqual(unread(next),['note']);
+  next('markNewsRead("note");lounge.patch.id="77777777"');
+  assert.deepEqual(unread(next),['patch']);
+  next('markNewsRead("patch");lounge.patch.related=[lounge.updates[2]]');
+  assert.deepEqual(unread(next),['patch']);
+  const blocked=()=>{throw Error('storage blocked');};
+  const offline=start({getItem:blocked,setItem:blocked,removeItem:blocked});
+  offline('markNewsRead("updates")');
+  assert.deepEqual(unread(offline),['note','patch']);
+}
+newsBadges();
+
+feedback().then(()=>console.log('목차·검색·책갈피·공식 소식 읽음 표시, 터치, 호버, 새 탭 및 저장 차단 시 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))
   .catch(error=>{console.error(error);process.exitCode=1;});

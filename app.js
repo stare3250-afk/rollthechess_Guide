@@ -331,7 +331,45 @@ const loungeKey='rollthechess.lounge.1';
 const loungeUrl='https://raw.githubusercontent.com/stare3250-afk/rollthechess_Guide/lounge-data/weekly.json';
 const loungeLink=id=>'https://game.naver.com/lounge/Trickcal/board/detail/'+id;
 const loungeKinds=['patch','note'];
-let loungeTab='patch',lounge=null;
+const loungeTabs={updates:'업데이트',note:'개발자 노트',patch:'패치노트'};
+let loungeTab='updates',lounge=null;
+const seenKey=loungeKey+'.seen.';
+const seenNews={};
+function loadSeenNews(kind){
+  try{seenNews[kind]=JSON.parse(localStorage.getItem(seenKey+kind));}catch{}
+}
+for(const kind of Object.keys(loungeTabs))loadSeenNews(kind);
+
+// Save what the reader actually saw. An agenda refresh or a link check is not news.
+function newsEdition(data,kind){
+  if(kind==='updates'){
+    return Object.fromEntries((data.updates||[]).map(p=>[p.id,p.date+'|'+p.kind+'|'+p.title]));
+  }
+  const p=data[kind];
+  return JSON.stringify([p.id,p.title,p.date,p.points,(p.related||[]).map(r=>[r.id,r.title,r.date])]);
+}
+function hasUnreadNews(data,kind){
+  const seen=seenNews[kind],current=newsEdition(data,kind);
+  if(kind!=='updates')return seen!==current;
+  if(!seen||typeof seen!=='object')return !!data.updates?.length;
+  // The offline list is shorter. Loading older rows or expiring them is not a new post.
+  const oldest=Math.min(...Object.keys(seen).map(Number));
+  return Object.keys(current).some(id=>id in seen?seen[id]!==current[id]:!Number.isFinite(oldest)||Number(id)>=oldest);
+}
+function syncNewsBadge(kind){
+  const button=content.querySelector('[data-lounge="'+kind+'"]');
+  if(!button||!lounge)return;
+  const unread=hasUnreadNews(lounge,kind);
+  button.toggleAttribute('data-unread',unread);
+  if(unread)button.setAttribute('aria-label',loungeTabs[kind]+', 새 소식');
+  else button.removeAttribute('aria-label');
+}
+function markNewsRead(kind){
+  if(!lounge||!hasUnreadNews(lounge,kind))return;
+  seenNews[kind]=newsEdition(lounge,kind);
+  try{localStorage.setItem(seenKey+kind,JSON.stringify(seenNews[kind]));}catch{}
+  syncNewsBadge(kind);
+}
 function validLounge(data){
   const validPost=p=>typeof p?.id==='string'&&typeof p.date==='string'&&/^\d{1,12}$/.test(p?.id)&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&
     Number.isFinite(Date.parse(p.date))&&typeof p.title==='string'&&p.title.length<=300;
@@ -394,10 +432,11 @@ function openUpdates(posts){
 function loungeMarkup(data,today=new Date(Date.now()+9*3600000).toISOString().slice(0,10)){
   if(!data)return '';
   const patchAge=(Date.parse(today)-Date.parse(data.patch.date))/86400000;
-  const labels={patch:patchAge>=7?'최근 패치':'금주 패치',note:'개발자 노트'};
-  const tabs={patch:'패치노트',note:labels.note,updates:'업데이트'};
-  const switches=Object.keys(tabs).map(k=>
-    `<button type="button" data-lounge="${k}" aria-pressed="${loungeTab===k}">${tabs[k]}</button>`).join('');
+  const labels={patch:patchAge>=7?'최근 패치':'금주 패치',note:loungeTabs.note};
+  const switches=Object.entries(loungeTabs).map(([k,label])=>{
+    const badge=hasUnreadNews(data,k)?` data-unread aria-label="${label}, 새 소식"`:'';
+    return `<button type="button" data-lounge="${k}" aria-pressed="${loungeTab===k}"${badge}>${label}</button>`;
+  }).join('');
   const cards=loungeKinds.map(k=>{
     const p=data[k],patch=k==='patch';
     const date=p.date.slice(p.date.slice(0,4)===today.slice(0,4)?5:2).replaceAll('-','.');
@@ -2235,6 +2274,7 @@ document.addEventListener('click',e=>{
     else location.hash='#home';
     return;
   }
+  if(e.target.closest('#home-news .lounge-card a, [data-all-updates]'))markNewsRead(loungeTab);
   if(e.target.closest('[data-all-updates]')&&lounge?.updates?.length){
     openUpdates(lounge.updates);
     return;
@@ -2242,6 +2282,7 @@ document.addEventListener('click',e=>{
   const topicButton=e.target.closest('[data-lounge]');
   if(topicButton){
     loungeTab=topicButton.dataset.lounge;
+    markNewsRead(loungeTab);
     const board=topicButton.closest('.lounge-board');
     board.dataset.reading=loungeTab;
     for(const tab of board.querySelectorAll('[data-lounge]'))tab.setAttribute('aria-pressed',String(tab===topicButton));
@@ -2323,6 +2364,13 @@ window.addEventListener('hashchange',async()=>{
   render(true,true);
 });
 window.addEventListener('storage',e=>{
+  if(e.key===null||e.key.startsWith(seenKey)){
+    for(const kind of Object.keys(loungeTabs)){
+      if(e.key!==null&&e.key!==seenKey+kind)continue;
+      loadSeenNews(kind);
+      syncNewsBadge(kind);
+    }
+  }
   if(e.key===motionKey||e.key===null)applyMotion(e.newValue);
   if(e.key===historyKey||e.key===preferenceKey||e.key===null)readHistory();
   if(e.key===key||e.key===null){

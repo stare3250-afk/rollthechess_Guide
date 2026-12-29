@@ -211,8 +211,9 @@ html[data-view=home]{
   html[data-motion=on] .lobby[data-slide]{--slide:1}
   html[data-motion=on] .lobby[data-slide=prev]{--slide:-1}
   .lobby[data-slide=prev]:is([data-mode=group],[data-mode=double]) .lobby-art{--distance:16px}
+  /* Both scenes must extend behind the rounded notebook corners. */
   html[data-motion=on] .lobby[data-slide]::after{
-    content:"";position:absolute;inset:0 0 24px;pointer-events:none;z-index:-1;
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
     background:var(--past-scene,transparent);animation:pickup-scene .29s ease-out forwards
   }
   html[data-motion=on] .lobby[data-slide] .lobby-art{

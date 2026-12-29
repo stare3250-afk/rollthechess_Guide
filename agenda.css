@@ -92,8 +92,6 @@
 .lobby:is([data-race="유령"],[data-race="마녀"]){--veil:linear-gradient(90deg,#36295488,#3029533a 37%,transparent 60%)}
 .lobby[data-race="미스틱"]{--veil:linear-gradient(100deg,#10205561,#21336224 26%,transparent 48%)}
 .lobby[data-mode=single][data-art=crepe] .lobby-art{max-height:calc(100% - 44px)}
-/* The notebook overlaps the bottom of the lobby. Keep the flowers above the binding. */
-.ag-home .lobby[data-race]::before{bottom:24px}
 .lobby[data-race] :is(.lobby-sky,.lobby-spark){display:none}
 .lobby[data-race] .lobby-until{
   color:#2d4059;-webkit-text-stroke:3px #fff8e7;paint-order:stroke fill;text-shadow:0 2px #826e6855

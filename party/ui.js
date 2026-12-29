@@ -69,7 +69,7 @@ frontOptions.innerHTML=frontProfiles.map(({id})=>'<label><input type="checkbox" 
 frontOptions.onchange=()=>{
  applyFront([...frontOptions.querySelectorAll('input:checked')].map(el=>+el.value));
  try{localStorage.setItem(frontKey,JSON.stringify([...frontMisses].map(label)))}catch{}
- showList();render();
+ showList();render(true);
 };
 const toSet=names=>new Set(names.map(name=>byName.get(norm(name))).filter(i=>pool[i]));
 function cacheFail(){$('#storage').textContent='자동 저장이 꺼져 있어. 페이지를 닫기 전에 파티를 복사해 줘.'}
@@ -279,7 +279,7 @@ function update(reset=false){
   heldY=scrollY;
   document.body.style.minHeight=Math.ceil(heldY+document.documentElement.clientHeight)+'px';
  }
- save();showChips();showList(reset);render();
+ save();showChips();showList(reset);render(true);
  if(!selected.size)document.dispatchEvent(new Event('party:rosterchange'));
 }
 function toggle(id){
@@ -396,7 +396,7 @@ function partial({need,missing,release,blocked}){
   '<p class="baseonly"><b>4+2 · 2+2+2 · 6단일</b> 딜러 · 탱커 · 힐/보호막 각 1명 이상</p>'+
   '<p class="basis">보유 성격　'+traitsInRoster.join(' · ')+'</p>'+board;
 }
-function render(){
+function render(fromInput=false){
  const answer=$('#answer');
  const jumpButton=$('#jump');
  if(!selected.size){
@@ -424,6 +424,8 @@ function render(){
   '<button class="light" id="copy">'+icon('copy-icon')+'파티 복사</button>'+
   '</div>'+requirementLine(team)+laneView(team);
  jump();
+ // Initial load and cross-tab roster restoration are not new recommendations.
+ if(fromInput)window.guideStats?.party();
 }
 function jump(){
  const b=$('#jump'),r=$('#answer').getBoundingClientRect();

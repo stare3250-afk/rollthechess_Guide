@@ -166,7 +166,9 @@ function refreshHistory(){
 function recordVisit(e){
   if(!recording||e.defaultPrevented||(e.type==='auxclick'&&e.button!==1))return;
   const id=e.target.closest('a[data-guide]')?.dataset.guide;
-  if(!byId.has(id)||recent[0]===id)return;
+  if(!byId.has(id))return;
+  window.guideStats?.guide(id);
+  if(recent[0]===id)return;
   recent=[id,...recent.filter(other=>guideId(other)!==guideId(id))].slice(0,previewLimit);
   try{localStorage.setItem(historyKey,JSON.stringify(recent));}catch{}
   // Let the link finish its native click before reordering any visible rows.

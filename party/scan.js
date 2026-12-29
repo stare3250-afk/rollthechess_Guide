@@ -245,40 +245,69 @@ function useAppearances(cards,refs){
  }
 }
 
+function samplePortrait(c,index){
+ return {c,index,pixels:atob(c.fp||c.overlap||''),shifts:(c.shifts||[]).map(s=>atob(s))};
+}
+function matchPortrait(item,groups){
+ const c=item.c;
+ let match=null,best=Infinity,next=Infinity;
+ for(const group of groups){
+  if(group.sheets?.has(c.sheet))continue;
+  const ref=group.winner.c;
+  const sameSlot=c.source&&c.source===ref.source&&c.position===ref.position;
+  if(sameSlot||(c.sure&&ref.sure&&c.id===ref.id)){
+   match=group;best=0;next=Infinity;break;
+  }
+  if(c.sure&&ref.sure||c.named!=null&&ref.named!=null&&c.named!==ref.named)continue;
+  if(Object.keys(c.attr).some(k=>c.attr[k]&&ref.attr[k]&&c.attr[k]!==ref.attr[k]))continue;
+  let d=portraitDifference(item.pixels,group.winner.pixels);
+  for(const p of item.shifts)d=Math.min(d,portraitDifference(p,group.winner.pixels));
+  for(const p of group.winner.shifts)d=Math.min(d,portraitDifference(item.pixels,p));
+  if(d<best){next=best;best=d;match=group}
+  else if(d<next)next=d;
+ }
+ const sameFace=c.photoId!=null&&c.photoId===match?.winner.c.id;
+ return match&&best<(sameFace?20:14)&&next-best>4?match:null;
+}
 // Keep the best reading, including its original photo and card numbers.
 // Never merge on a tentative name alone, or collapse two slots in one photo.
 function mergeDuplicates(cards){
  const level=c=>c.sure?(c.named!=null?4:3):c.named!=null?2:c.id!=null?1:0;
  const clarity=c=>(c.sim||0)+.25*(c.gap||0);
- const ranked=cards.map((c,index)=>({c,index,pixels:atob(c.fp||c.overlap||''),shifts:(c.shifts||[]).map(s=>atob(s))}));
+ const ranked=cards.map(samplePortrait);
  ranked.sort((a,b)=>level(b.c)-level(a.c)||Number(!!a.c.partial)-Number(!!b.c.partial)||
   clarity(b.c)-clarity(a.c)||b.pixels.length-a.pixels.length||a.index-b.index);
  const groups=[];
  for(const item of ranked){
-  const c=item.c;
-  let match=null,best=Infinity,next=Infinity;
-  for(const group of groups){
-   if(group.sheets.has(c.sheet))continue;
-   const ref=group.winner.c;
-   const sameSlot=c.source&&c.source===ref.source&&c.position===ref.position;
-   if(sameSlot||(c.sure&&ref.sure&&c.id===ref.id)){
-    match=group;best=0;next=Infinity;break;
-   }
-   if(c.sure&&ref.sure||c.named!=null&&ref.named!=null&&c.named!==ref.named)continue;
-   if(Object.keys(c.attr).some(k=>c.attr[k]&&ref.attr[k]&&c.attr[k]!==ref.attr[k]))continue;
-   let d=portraitDifference(item.pixels,group.winner.pixels);
-   for(const p of item.shifts)d=Math.min(d,portraitDifference(p,group.winner.pixels));
-   for(const p of group.winner.shifts)d=Math.min(d,portraitDifference(item.pixels,p));
-   if(d<best){next=best;best=d;match=group}
-   else if(d<next)next=d;
-  }
-  const sameFace=c.photoId!=null&&c.photoId===match?.winner.c.id;
-  if(match&&best<(sameFace?20:14)&&next-best>4){
+  const c=item.c,match=matchPortrait(item,groups);
+  if(match){
    match.sheets.add(c.sheet);
    match.first=Math.min(match.first,item.index);
   }else groups.push({winner:item,first:item.index,sheets:new Set([c.sheet])});
  }
  return groups.sort((a,b)=>a.first-b.first).map(g=>g.winner.c);
+}
+// Only keep the comparison data of cards actually added in this tab.
+// Never let an earlier portrait change a clear reading or add a character.
+function rememberAdded(confirmed,c){
+ const {id,attr,source,position,fp,overlap,shifts}=c;
+ confirmed.set(id,{winner:samplePortrait({id,attr,source,position,fp,overlap,shifts})});
+}
+function matchRoster(cards,confirmed,roster){
+ const refs=[...confirmed.values()].filter(group=>roster.has(group.winner.c.id));
+ if(!refs.length)return;
+ for(const c of cards){
+  if(c.sure||c.checked||c.named!=null||c.iconId!=null||roster.has(c.id))continue;
+  const match=matchPortrait(samplePortrait(c),refs);
+  if(!match)continue;
+  c.previous={id:c.id,reason:c.reason,skin:c.skin};
+  c.id=match.winner.c.id;c.reason='이전 사진과 일치';c.skin='';
+ }
+}
+function reviewKind(c,roster){
+ if(c.id==null)return 'missing';
+ if(roster.has(c.id))return 'owned';
+ return c.checked?'picked':c.sure?'excluded':'review';
 }
 function portraitDifference(a,b){
  // Samples end at the same height relative to the label. Require at least
@@ -370,7 +399,7 @@ function faceCandidates(rgba,W,H,x,y,hints){
  return out.sort((a,b)=>a.d-b.d);
 }
 
- return {cardReader,useAppearances,distance,mergeDuplicates};
+ return {cardReader,useAppearances,distance,mergeDuplicates,rememberAdded,matchRoster,reviewKind};
 }
 const browse=$('#scOpen'),input=$('#scFiles'),dlg=$('#scDialog'),grid=$('#scGrid'),status=$('#scStatus'),memoryKey='trickcal.party.appearance.v1';
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
@@ -448,7 +477,7 @@ function normalizeWhite(data){
 // Cache only raw detections in this tab. File names can be identical for
 // different screenshots, and manual edits must never enter the next scan.
 // Each clear starts a new session. A late decode may only touch its old map.
-function newSession(){return {recent:new Map(),busy:false}}
+function newSession(){return {recent:new Map(),confirmed:new Map(),busy:false}}
 let session=newSession();
 function setBusy(value){
  session.busy=browse.disabled=$('#scVisual').disabled=value;
@@ -540,7 +569,6 @@ function renderCard(c){
   for(const id of keys)opt.append(new Option(pool[id].name,String(id)));
   sel.append(opt);
  }
- sel.value=c.id==null?'':String(c.id);
  wrapper.append(marker,pic,sel,info,attr);
  const detail=el('details','scSkin'),sum=el('summary'),skin=el('input');
  if(c.fp){
@@ -550,6 +578,7 @@ function renderCard(c){
  }
  function sync(){
   const p=pool[c.id];
+  sel.value=c.id==null?'':String(c.id);
   check.checked=c.checked;check.disabled=!p;
   check.setAttribute('aria-label',title+' '+(p?.name||'미확인')+' 선택');
   avatar.hidden=!p;
@@ -559,6 +588,7 @@ function renderCard(c){
  }
  check.onchange=()=>{c.checked=check.checked;sync();refresh()};
  sel.onchange=()=>{
+  delete c.previous;
   c.id=sel.value===''?null:Number(sel.value);
   c.sure=false;c.reason=c.id==null?'직접 선택':'직접 수정';c.checked=c.id!=null;
   c.skin=skin.value=c.id===hint?.id?hint.skin:'';c.skinEdited=true;sync();refresh();
@@ -567,64 +597,68 @@ function renderCard(c){
  sync();
 }
 const filters={all:[$('#scAll'),'전체'],missing:[$('#scMissing'),'미인식'],review:[$('#scReview'),'확인 필요'],picked:[$('#scPicked'),'선택']};
-const kindOf=c=>c.id==null?'missing':c.checked?'picked':c.sure?'excluded':'review';
-const labels={missing:'미인식',review:'확인 필요',picked:'선택 완료',excluded:'선택 해제'};
+const kindOf=c=>scanner.reviewKind(c,selected);
+const labels={missing:'미인식',review:'확인 필요',picked:'선택 완료',excluded:'선택 해제',owned:'보유 중'};
 let currentFilter='all';
 function refresh(){
- const seen=new Set(),picked=new Set();
- const counts={all:work.length,missing:0,review:0,picked:0,excluded:0};
- let owned=0,duplicates=0,visible=0,visibleChecks=0;
+ const seen=new Set(),picked=new Set(),owned=new Set();
+ const counts={all:work.length,missing:0,review:0,picked:0,excluded:0,owned:0};
+ let duplicates=0,visible=0,visibleChecks=0;
  for(const c of work){
-  const exists=c.id!=null&&selected.has(c.id);
   const duplicate=c.id!=null&&seen.has(c.id);
   const kind=kindOf(c);
   counts[kind]++;
+  if(kind==='owned'){
+   owned.add(c.id);
+   if(c.checked)counts.picked++;
+   if(currentFilter==='review'||currentFilter==='missing')c.wrapper.hidden=true;
+  }
   c.wrapper.dataset.kind=kind;
-  c.state.textContent=c.checked&&c.sure?'자동 인식':labels[kind];
+  c.state.textContent=kind==='picked'&&c.sure?'자동 인식':labels[kind];
   if(!c.wrapper.hidden){visible++;if(c.checked)visibleChecks++}
   if(c.checked&&c.id!=null){
    if(duplicate)duplicates++;
-   else if(exists)owned++;
-   else picked.add(c.id);
+   else if(kind!=='owned')picked.add(c.id);
    seen.add(c.id);
   }
   let label=c.partial?'잘림 · ':'';
   label+=c.reason;
-  if(exists)label+=' · 보유 중';
-  else if(duplicate)label+=' · 중복';
+  if(duplicate)label+=' · 중복';
   c.info.textContent=label;
  }
  $('#scEmpty').hidden=!!visible;
  $('#scEmpty').textContent=currentFilter==='picked'?'선택한 카드가 없어.':'확인할 카드가 없어.';
  $('#scNone').disabled=!visibleChecks;
  $('#scNone').textContent=currentFilter==='all'?'선택 해제':'표시 항목 해제';
- $('#scCount').textContent='신규 '+picked.size+'명'+(owned?' · 보유 중 '+owned+'명':'')+(duplicates?' · 중복 '+duplicates+'건 제외':'');
+ $('#scCount').textContent='신규 '+picked.size+'명'+(owned.size?' · 보유 중 '+owned.size+'명':'')+(duplicates?' · 중복 '+duplicates+'건 제외':'');
  for(const [kind,[button,label]] of Object.entries(filters)){
   button.textContent=label+' '+counts[kind];
   button.setAttribute('aria-pressed',String(currentFilter===kind));
  }
  const help=$('#scHelp');
+ const allOwned=work.length>0&&counts.owned===work.length;
  help.textContent=currentFilter==='picked'?'체크한 카드만 명단에 추가해. 중복은 한 번만 반영해.':
   currentFilter!=='all'&&!counts[currentFilter]&&visible?'확인 완료! 전체에서 다시 볼 수 있어.':
   currentFilter==='missing'?'카드 아래에서 사도 이름을 골라 줘.':
   currentFilter==='review'?'후보가 맞으면 체크하고, 다르면 이름을 바꿔 줘.':
-  counts.missing||counts.review?'미인식은 이름을 고르고, 확인 필요는 후보가 맞으면 체크해 줘.':'큰 그림은 스샷, 작은 그림은 기본 외형이야.';
+  allOwned?'모두 명단에 있어. 틀린 이름은 바꿀 수 있어.':
+  counts.missing||counts.review?'미인식은 이름을 고르고, 맞는 후보는 체크해 줘.':'큰 그림은 스샷, 작은 그림은 기본 외형이야.';
  help.hidden=!visible;
  $('#scApply').disabled=!picked.size&&!($('#scSave').checked&&work.some(c=>c.checked&&c.fp));
- $('#scApply').textContent=picked.size?picked.size+'명 추가':$('#scSave').checked?'외형 저장':'명단에 추가';
+ $('#scApply').textContent=picked.size?picked.size+'명 추가':$('#scSave').checked?'외형 저장':allOwned?'이미 보유 중':'명단에 추가';
 }
 function filterReview(filter){
  currentFilter=filter;
  // Keep focus and scroll stable as the user corrects a card. Rebuild groups
  // only when a filter is chosen. The original sheet/card numbers never change.
  const fragment=document.createDocumentFragment();
- const groups=[['직접 확인',['missing','review']],['인식 완료',['picked']],['선택 해제',['excluded']]];
+ const groups=[['직접 확인',['missing','review']],['인식 완료',['picked']],['선택 해제',['excluded']],['보유 중',['owned']]];
  for(const [title,kinds] of groups){
   const cards=kinds.flatMap(kind=>work.filter(c=>kindOf(c)===kind));
   if(!cards.length)continue;
   if(filter==='all'&&cards.length<work.length)fragment.append(el('div','scGroup',title));
   for(const c of cards){
-   c.wrapper.hidden=filter!=='all'&&filter!==kindOf(c);
+   c.wrapper.hidden=filter==='picked'?!c.checked:filter!=='all'&&filter!==kindOf(c);
    fragment.append(c.wrapper);
   }
  }
@@ -651,13 +685,22 @@ document.addEventListener('party:rosterchange',()=>{
  }
  // A second tab may clear the roster during manual review. Keep the edits
  // on screen and recalculate which cards are new against the current roster.
- if(dlg.open)refresh();
+ if(dlg.open){
+  for(const c of work)if(c.previous&&!selected.has(c.id)){
+   Object.assign(c,c.previous);delete c.previous;
+   c.checked=false;c.sync();
+  }
+  filterReview(currentFilter);
+ }
 });
 $('#scApply').onclick=()=>{
  syncRoster();
  const extra=new Set(),saveLooks=$('#scSave').checked;
  for(const c of work)if(c.checked&&Number.isInteger(c.id)){
-  if(!selected.has(c.id)){selected.add(c.id);extra.add(c.id)}
+  if(!selected.has(c.id)){
+   selected.add(c.id);extra.add(c.id);
+   scanner.rememberAdded(session.confirmed,c);
+  }
   if(saveLooks)storeLook(c);
  }
  let saveNote='';
@@ -708,6 +751,7 @@ async function inspect(files){
   if(sections.length>1)work=scanner.mergeDuplicates(work);
   const merged=detected-work.length;
   scanner.useAppearances(work,cache);
+  scanner.matchRoster(work,session.confirmed,selected);
   work.forEach(renderCard);
   const sorts={name:'가나다순',power:'전투력순',unknown:'정렬 미확인'};
   const sort=[...new Set(sections.map(g=>sorts[g.mode]))].join('·');

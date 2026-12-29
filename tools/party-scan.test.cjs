@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'..','party',name+'.js'),'utf8');
 const scan=read('scan');
 const reader=scan.slice(scan.indexOf('function buildReader('),scan.indexOf('const browse='));
-const {pool,masks,cardReader,useAppearances,mergeDuplicates}=vm.runInNewContext([
+const {pool,masks,cardReader,useAppearances,mergeDuplicates,rememberAdded,matchRoster,reviewKind}=vm.runInNewContext([
  read('apostles'),read('engine'),read('scan-data').replaceAll('export const ','const '),reader,
  '({pool,masks,...buildReader({masks,faces:[],signs:[]})})'
 ].join('\n'),{atob,btoa,Math,Array,Object,Map,Set,Float32Array,Uint8Array,Uint16Array});
@@ -105,4 +105,33 @@ test('후보 이름만 같거나 확정 이름이 다르거나 둘 이상과 비
  assert.equal(mergeDuplicates([full,other]).length,2);
  assert.equal(mergeDuplicates([full,other,cut]).length,3);
  assert.equal(mergeDuplicates([full,{...cut,fp:portrait(0,3)}]).length,2);
+});
+
+test('한 장씩 올려도 명단에 있는 후보는 확인 필요에서 제외하고 빼면 복원',()=>{
+ const roster=new Set([0]),candidate={...cut,id:0};
+ assert.equal(reviewKind(candidate,roster),'owned');
+ assert.equal(reviewKind(full,roster),'owned');
+ assert.equal(reviewKind({...cut,id:1},roster),'review');
+ roster.clear();
+ assert.equal(reviewKind(candidate,roster),'review');
+ assert.equal(reviewKind(full,roster),'picked');
+});
+test('앞서 추가한 초상화와 일치하면 이름이 잘려도 다시 확인하거나 자동 추가하지 않음',()=>{
+ const roster=new Set([0]),confirmed=new Map();
+ rememberAdded(confirmed,full);
+ const cards=[{...cut},{...cut,id:2},{...full,id:3,named:3}];
+ matchRoster(cards,confirmed,roster);
+ assert.deepEqual(cards.map(c=>reviewKind(c,roster)),['owned','owned','picked']);
+ assert.deepEqual(cards.map(c=>c.checked),[false,false,true]);
+ assert.equal(cards[2].id,3);
+ const unowned={...cut};
+ matchRoster([unowned],confirmed,new Set());
+ assert.equal(reviewKind(unowned,roster),'missing');
+});
+test('앞서 추가한 두 사도와 비슷한 잘린 사진은 숨기지 않음',()=>{
+ const roster=new Set([0,1]),confirmed=new Map(),candidate={...cut,id:2};
+ rememberAdded(confirmed,full);
+ rememberAdded(confirmed,{...full,id:1,fp:portrait(7)});
+ matchRoster([candidate],confirmed,roster);
+ assert.equal(reviewKind(candidate,roster),'review');
 });

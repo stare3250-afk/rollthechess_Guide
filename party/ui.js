@@ -300,16 +300,6 @@ function laneBreakdown({p,l},team){
  return '<details class="lane-choice"><summary><strong>'+p.short+'</strong> · '+lanes[l]+' '+scores[l]+'점 <span>'+active.label+'</span></summary>'+
   '<div class="lane-options">'+rows+penalty+(reason?'<p>'+reason+'</p>':'')+'</div></details>';
 }
-function spView(team){
- const fmt=a=>a.length?a.join(' · '):'미도달';
- const lines=spImpact(team,true).map(r=>{
-  const changed=fmt(r.before)!==fmt(r.after);
-  return '<div class="lane-option'+(changed?' active':'')+'"><b>'+r.name+'</b><span>'+fmt(r.before)+(changed?' → '+fmt(r.after):'')+(r.opening?' (첫 충전만)':'')+'</span></div>';
- }).join('');
- return '<details class="lane-choice sp-clock"><summary>저학년 SP 예상 <span>편성 +'+team.spBonus+'점</span></summary><div class="lane-options"><p>30틱 안에 SP가 차는 시점 · 단독 → 지원 적용</p>'+lines+
- '<p>2틱에 평타 1타, 적 1명 기준이야. 주변 효과는 같은 열, 공격력 1위는 왕르핀이나 기본 공격력이 높은 딜러로 가정했어. 확률 효과와 시전 동작은 제외했어.</p>'+
- '<p>첫 두 번 중 더 크게 앞당겨진 쪽을 1인당 최대 2틱까지 합산해. 2틱마다 편성에 1점씩, 최대 2점을 더해.</p></div></details>';
-}
 function rangeNote(team){
  const gaps=frontProfiles.filter(x=>team.ids.includes(x.id)&&frontMisses.has(x.id));
  if(!gaps.length)return '';
@@ -317,41 +307,19 @@ function rangeNote(team){
  const caution=team.sustainScore>=7?'': ' 이 조합은 유지력 가점 3점을 받지 않아.';
  return '<p class="note front-note"><strong>전열 힐 범위 밖</strong>　'+line+'<br>전열에 닿지 않는 범위 힐을 제외했어.'+caution+' <button type="button" id="front-edit">범위 설정</button></p>';
 }
-function conditionView(team,info){
- const notes=[];
- const areas=info.filter(({p,l})=>areaAt(p,l)===team.areaPoints).map(({p})=>p.short);
- const kind={5:'주력',3:'제한',2:'보조'}[team.areaPoints];
- if(team.areaPoints)notes.push([kind+' 광역 +'+team.areaPoints+'점',areas.join(' · ')+(areas.length>1?' 중 한 명만 반영해.':'의 광역 공격을 반영해.')]);
- for(const {p,l} of info){
-  const value=partnerPoints(p,l,team);
-  let why='';
-  switch(p.formation){
-   case 'physical':why=value?'드론 도착 후 버프를 받을 다른 중·후열 물리 딜러가 있어.':'버프를 받을 다른 중·후열 물리 딜러가 없어.';break;
-   case 'roaming':why=value?'전열 동료에게도 보호막을 줄 수 있어.':'전열에 혼자 있어 동료 보호막 가점이 없어.';break;
-   case 'backDealer':why=value?'후열의 다른 딜러도 지원할 수 있어.':'지원할 다른 후열 딜러가 없어.';break;
-   case 'row':if(value)why=lanes[l]+'에 혼자 있어 동료 보호막을 줄 수 없어.';break;
-   case 'amelia':if(value)why='일반 아멜리아와 함께라 감전이 길어져.';break;
-  }
-  if(p.name==='림(혼돈)')why='진입 후 복귀까지 버티기 어려워 왕복 피해의 절반만 평가했어.';
-  if(why)notes.push([p.short+' '+p.score+'점'+(value?' → '+(p.score+value)+'점':''),why]);
- }
- return (team.soloRoaming?'<p class="note"><strong>스노키 단독 탱커</strong>　세 번째 평타에 적을 따라가면 전열이 빌 수 있어. 균형 가점은 제외했고, 동점이면 다른 구성을 우선해.</p>':'')+
-  '<details class="lane-choice conditions"><summary>광역과 편성 점수 <span>광역 +'+team.areaPoints+' · 편성 '+(team.partnerBonus>0?'+':'')+team.partnerBonus+'</span></summary>'+
-  '<div class="lane-options">'+notes.map(([title,note])=>'<div class="lane-option"><strong>'+title+'</strong><span>'+note+'</span></div>').join('')+
-  '<p>광역은 대상을 여럿 맞히기 쉬운 주력 5점, 대상 수나 범위가 제한된 공격 3점, 조건부 공격 2점 중 하나만 적용해. 편성 점수는 실제 배치와 동료에 따라 달라져.</p></div></details>';
-}
 function laneView(team){
  let index=0;
  const info=team.ids.map((i,k)=>{
-  const p=pool[i],c=p.c===5?team.synergy.assign[index++]:p.c;
+  const p=pool[i],isResonant=p.c===resonance;
+  const c=isResonant?team.synergy.assign[index++]:p.c;
+  const trait=isResonant?'공명&nbsp;→&nbsp;'+traits[c]:traits[c];
   const face=portrait(p);
-  return {p,c,l:team.positions[k],content:'<div class="slot '+(i===royalId?'crown':'')+'" '+tint(c)+'><span class="face">'+face+'</span><div>'+(i===royalId?'<span class="zero">0순위</span>':'')+'<b>'+(i!==royalId&&locked.has(i)?'<span title="고정">★ </span>':'')+p.short+'</b><span class="sub"><em>'+traits[c]+'</em> '+duty(p,team.cols,team.positions[k])+'</span></div></div>'};
+  return {p,l:team.positions[k],content:'<div class="slot '+(i===royalId?'crown':'')+'" '+tint(c)+'><span class="face">'+face+'</span><div>'+(i===royalId?'<span class="zero">0순위</span>':'')+'<b>'+(i!==royalId&&locked.has(i)?'<span title="고정">★ </span>':'')+p.short+'</b><span class="sub"><em>'+trait+'</em> '+duty(p,team.cols,team.positions[k])+'</span></div></div>'};
  });
  const body=lanes.map((l,i)=>{
   const col=info.filter(x=>x.l===i);
   return '<section class="lane"><h3>'+l+' <small>'+col.length+'</small></h3>'+(col.map(x=>x.content).join('')||'<div class="blank">빈 열</div>')+'</section>';
  }).join('');
- const assigned=info.filter(x=>x.p.c===5).map(x=>x.p.short+' '+traits[x.c]);
  // Only 4+2 has different bonuses across traits. The total is shown below.
  const bonus=n=>team.synergy.pattern==='4+2'?' (+'+points[n]+'%)':'';
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
@@ -360,8 +328,8 @@ function laneView(team){
  info.filter(x=>x.p.hpProc?.full).map(({p})=>'<p class="note"><strong>'+p.short+' · 보조 회복 '+p.score+'점</strong>　'+p.hpProc.note+'. 주력 힐러 자리는 별도로 채워야 해.</p>').join('')+
  info.filter(x=>x.p.reviveBonus).map(({p})=>'<p class="note"><strong>'+p.short+' · 자기 부활</strong>　첫 저학년을 쓴 뒤 웨이브당 한 번 부활해. 기본 SP로는 '+p.ticks+'틱이 걸려.</p>').join('')+
  info.filter(x=>x.p.guardCredit).map(({p})=>'<p class="note"><strong>'+p.short+' · 전체 피감</strong>　저학년으로 아군 전체가 받는 피해를 줄여. 개인 '+p.score+'점에 피감 가점 '+p.guardCredit+'점이 포함돼서 파티에는 '+team.teamGuard+'점만 더했어.</p>').join('')+
- info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+conditionView(team,info)+spView(team)+
- (assigned.length?'<p class="note"><strong>공명 설정</strong>　'+assigned.join(' / ')+'</p>':'');
+ info.filter(x=>x.p.laneEffects).map(x=>laneBreakdown(x,team)).join('')+
+ (team.soloRoaming?'<p class="note"><strong>스노키 단독 탱커</strong>　세 번째 평타에 적을 따라가면 전열이 빌 수 있어.</p>':'');
 }
 const fmt=names=>names.join('·');
 const patternName=p=>p==='6'?'6단일':p;

@@ -44,6 +44,18 @@ run('lounge='+JSON.stringify(seed));
 assert.ok(run('validLounge(lounge)'));
 assert.match(run('home()'),/금주 패치|최근 패치/);
 assert.match(run('home()'),/개발자 노트/);
+assert.deepEqual([...run('home()').matchAll(/data-lounge="(\w+)"[^>]*>([^<]+)/g)].map(m=>m.slice(1)),
+  [['patch','패치노트'],['note','개발자 노트'],['updates','업데이트']]);
+assert.ok(run('validLounge({...lounge,updates:undefined})'));
+assert.equal(run('validLounge({...lounge,updates:[{...lounge.patch,kind:"<img>"}]})'),false);
+assert.equal(run('validLounge({...lounge,updates:[{...lounge.patch,kind:"공지",id:"../escape"}]})'),false);
+assert.doesNotMatch(run('updateRows([{...lounge.note,kind:"기타",title:"<img> & <script>"}],"2026-12-29")'),/<img>|<script>/);
+assert.match(run('updatesCard([],"2026-12-29")'),/board\/3\?order=new/);
+assert.equal((run('home()').match(/class="update-row"/g)||[]).length,3);
+const coupon=seed.updates.find(r=>r.kind==='쿠폰');
+assert.ok(run('results("쿠폰")').includes('board/detail/'+coupon.id+'"'));
+assert.equal(new Set(seed.updates.map(r=>r.id)).size,seed.updates.length);
+assert.ok(seed.updates.every((r,i,rows)=>!i||rows[i-1].date>=r.date));
 for (const entry of [seed.patch,seed.note]){
   assert.ok(run('home()').includes('board/detail/'+entry.id+'"'));
   assert.ok(entry.points.length<=3);

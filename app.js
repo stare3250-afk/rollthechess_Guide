@@ -333,8 +333,11 @@ const loungeLink=id=>'https://game.naver.com/lounge/Trickcal/board/detail/'+id;
 const loungeKinds=['patch','note'];
 let loungeTab='patch',lounge=null;
 function validLounge(data){
-  const validPost=p=>/^\d{1,12}$/.test(p?.id)&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&
+  const validPost=p=>typeof p?.id==='string'&&typeof p.date==='string'&&/^\d{1,12}$/.test(p?.id)&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&
     Number.isFinite(Date.parse(p.date))&&typeof p.title==='string'&&p.title.length<=300;
+  if(data?.updates!=null&&(!Array.isArray(data.updates)||data.updates.length>100||
+    !data.updates.every(p=>validPost(p)&&
+      ['공지','점검','이벤트','당첨','쿠폰','기타'].includes(p.kind))))return false;
   return loungeKinds.every(k=>{
     const p=data?.[k];
     return validPost(p)&&Array.isArray(p.points)&&p.points.length<=3&&
@@ -342,12 +345,59 @@ function validLounge(data){
       (p.related==null||(Array.isArray(p.related)&&p.related.length<=2&&p.related.every(validPost)));
   });
 }
+const updateGroups={'전체':null,'공지·점검':['공지','점검'],'이벤트':['이벤트','당첨'],'쿠폰':['쿠폰'],'기타':['기타']};
+function updateRows(posts,today,compact=false){
+  return posts.map(p=>{
+    const date=p.date.slice(p.date.slice(0,4)===today.slice(0,4)?5:2).replaceAll('-','.');
+    const title=p.title.replace(/^\[(?:공지(?:사항)?|점검|안내|이벤트|당첨자(?:\s*안내)?|쿠폰)\]\s*/,'')||p.title;
+    return `<a class="update-row" data-kind="${p.kind}" ${ext(loungeLink(p.id))} title="${esc(p.title)}">
+      <span class="update-kind">${p.kind}</span><span class="update-title">${esc(title)}</span>
+      <time datetime="${p.date}">${date}</time>${compact?'':svg('out')}</a>`;
+  }).join('');
+}
+function updatesCard(posts,today){
+  const more=posts?.length?
+    `<button type="button" class="lounge-source" data-all-updates aria-haspopup="dialog">전체 보기${svg('next')}</button>`:
+    `<a class="lounge-source" ${ext('https://game.naver.com/lounge/Trickcal/board/3?order=new')}>라운지${svg('out')}</a>`;
+  return `<article class="lounge-card updates">${more}<div class="updates-preview">${posts?.length?
+    updateRows(posts.slice(0,3),today,true):'공식 라운지에서 최신 공지와 점검 소식을 확인하세요.'}</div></article>`;
+}
+function openUpdates(posts){
+  const dialog=document.createElement('dialog');
+  dialog.id='official-updates';
+  dialog.setAttribute('aria-labelledby','updates-title');
+  const groups=Object.entries(updateGroups).filter(([,kinds])=>!kinds||posts.some(p=>kinds.includes(p.kind)));
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  dialog.innerHTML=`<div class="updates-heading"><h2 id="updates-title">업데이트</h2>
+    <button type="button" data-close-updates aria-label="닫기" autofocus>${svg('cross')}</button></div>
+    <div class="updates-filters" role="group" aria-label="소식 분류">${groups.map(([label,kinds])=>
+      `<button type="button" data-news-filter="${label}" aria-pressed="${!kinds}">${label}</button>`).join('')}</div>
+    <div class="updates-list">${updateRows(posts,today)}</div>`;
+  const list=dialog.querySelector('.updates-list');
+  dialog.addEventListener('click',e=>{
+    const filter=e.target.closest('[data-news-filter]');
+    if(filter){
+      const selected=updateGroups[filter.dataset.newsFilter];
+      for(const b of dialog.querySelectorAll('[data-news-filter]'))b.setAttribute('aria-pressed',String(b===filter));
+      for(const a of list.children)a.hidden=!!selected&&!selected.includes(a.dataset.kind);
+      list.scrollTop=0;
+    }else if(e.target.closest('[data-close-updates]'))dialog.close();
+    else if(e.target===dialog){
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+    }
+  });
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function loungeMarkup(data,today=new Date(Date.now()+9*3600000).toISOString().slice(0,10)){
   if(!data)return '';
   const patchAge=(Date.parse(today)-Date.parse(data.patch.date))/86400000;
   const labels={patch:patchAge>=7?'최근 패치':'금주 패치',note:'개발자 노트'};
-  const switches=loungeKinds.map(k=>
-    `<button type="button" data-lounge="${k}" aria-pressed="${loungeTab===k}">${mobile?.matches&&k==='patch'?'패치노트':labels[k]}</button>`).join('');
+  const tabs={patch:'패치노트',note:labels.note,updates:'업데이트'};
+  const switches=Object.keys(tabs).map(k=>
+    `<button type="button" data-lounge="${k}" aria-pressed="${loungeTab===k}">${tabs[k]}</button>`).join('');
   const cards=loungeKinds.map(k=>{
     const p=data[k],patch=k==='patch';
     const date=p.date.slice(p.date.slice(0,4)===today.slice(0,4)?5:2).replaceAll('-','.');
@@ -365,7 +415,7 @@ function loungeMarkup(data,today=new Date(Date.now()+9*3600000).toISOString().sl
       <ul>${(p.points.length?p.points:[title]).map(s=>`<li>${item(s)}</li>`).join('')}</ul>${extra}</article>`;
   }).join('');
   return `<div class="lounge-board" data-reading="${loungeTab}">
-    <div role="group" aria-label="읽을 소식 선택" class="lounge-switch">${switches}</div>${cards}</div>`;
+    <div role="group" aria-label="읽을 소식 선택" class="lounge-switch">${switches}</div>${cards}${updatesCard(data.updates,today)}</div>`;
 }
 function setupLounge(){
   const seed=document.getElementById?.('lounge-seed');
@@ -373,7 +423,7 @@ function setupLounge(){
   try{lounge=JSON.parse(seed.textContent);}catch{}
   try{
     const last=JSON.parse(localStorage.getItem(loungeKey));
-    if(validLounge(last))lounge=last;
+    if(validLounge(last))lounge={...last,updates:last.updates??lounge?.updates};
   }catch{}
   let checked=0,day='';
   async function refresh(){
@@ -387,6 +437,7 @@ function setupLounge(){
       const res=await fetch(loungeUrl,{cache:'no-cache',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
       if(res.ok){
         const data=await res.json();
+        if(data&&data.updates==null&&lounge?.updates)data.updates=lounge.updates;
         if(validLounge(data)&&JSON.stringify(data)!==JSON.stringify(lounge)){
           lounge=data;
           changed=true;
@@ -890,6 +941,12 @@ function homeMatches(q,tokens){
     if(matches(label,alias,post.title,post.date,...post.points)){
       hits.push({type:'news',label,title:post.title.replace(/^\[[^\]]+\]\s*/,''),info:post.date.replaceAll('-','.')+' · 공식 라운지',art:svg('note'),url:loungeLink(post.id)});
     }
+  }
+  const showing=new Set(hits.filter(h=>h.event).map(h=>h.event.split('-')[0]));
+  for(const post of lounge?.updates||[]){
+    if(showing.has(post.id)||!matches('업데이트',post.kind,post.kind==='공지'?'공지사항':'',post.title,post.date))continue;
+    hits.push({type:'news',label:post.kind,title:post.title,info:post.date.replaceAll('-','.')+' · 공식 라운지',
+      art:svg('note'),url:loungeLink(post.id)});
   }
   const season=recordModule?.snapshot();
   const about=season?[season.title,season.boss,season.title+' '+season.boss]:[];
@@ -2176,6 +2233,10 @@ document.addEventListener('click',e=>{
     query.value='';
     if(location.hash==='#home'||!location.hash)render(false,true);
     else location.hash='#home';
+    return;
+  }
+  if(e.target.closest('[data-all-updates]')&&lounge?.updates?.length){
+    openUpdates(lounge.updates);
     return;
   }
   const topicButton=e.target.closest('[data-lounge]');

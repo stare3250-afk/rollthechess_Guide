@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="style.css?v=28">
 <script defer src="apostles.js?v=39"></script><script defer src="engine.js?v=37"></script><script defer src="ui.js?v=38"></script>
 <link rel="stylesheet" href="scan.css?v=1">
-<script defer src="scan.js?v=1"></script>
+<script defer src="scan.js?v=2"></script>
 </head>
 <body>
 <!-- 사도 명단·초상화 출처 https://github.com/mediate1082/trickcal-guide · 게임 이미지 © 에피드게임즈 -->
@@ -75,9 +75,9 @@
 <section id="scArea" aria-label="스크린샷으로 사도 찾기">
  <input type="file" id="scFiles" accept="image/*" multiple hidden>
  <button type="button" id="scOpen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/></svg>스샷으로 사도 찾기<span>여러 장 선택</span></button>
- <div id="scGuideLine"><div id="scHint"><b>가나다순 권장</b> · 전투력순도 가능해.</div>
+ <div id="scGuideLine"><div id="scHint">전투력순도 <b>이름표부터</b> 읽어.</div>
   <button id="scHow" type="button" aria-haspopup="dialog" aria-controls="scGuide"><span aria-hidden="true">?</span>촬영 도움말</button></div>
- <div id="scSmall"><label><input type="checkbox" id="scVisual">그림만 비교</label><span>사진은 이 기기에서만 처리해.</span></div>
+ <div id="scSmall"><label><input type="checkbox" id="scVisual">이름표 무시하고 그림만 비교</label><span>사진은 이 기기에서만 처리해.</span></div>
  <div id="scStatus" role="status"></div>
  <button id="scForget" type="button" hidden></button>
 </section>
@@ -140,7 +140,7 @@
  <div class="line scGuideBar"><h2 id="scGuideTitle">사도 스샷 찍는 법</h2><button type="button" id="scGuideClose" aria-label="도움말 닫기" autofocus><svg><use href="#close"/></svg></button></div>
  <div class="scGuideBody">
   <h3><i>1</i>사도 목록에서 정렬 버튼 누르기</h3>
-  <p>오른쪽 위 <b>필터 OFF</b> 옆에서 <b>전투력</b>이나 <b>가나다순</b>이라고 적힌 버튼을 눌러 줘.</p>
+  <p>카드 아래에 <b>이름</b>이 보이면 전투력순 그대로 찍어도 돼. 숫자만 보이면 오른쪽 위 <b>필터 OFF</b> 옆 정렬 버튼을 눌러 줘.</p>
   <div class="scShot scTool"><img width="640" height="76" src="art/scan-sort.webp" alt="필터 OFF와 위아래 화살표 사이에 있는 정렬 버튼"><span aria-hidden="true"></span></div>
   <h3><i>2</i>가나다순 선택 후 확인 누르기</h3>
   <p>정렬 창 둘째 줄의 <b>가나다순</b>을 선택하고 아래 <b>확인</b>을 눌러 줘.</p>
@@ -155,7 +155,7 @@
  <div id="scTotal"></div>
  <div id="scTabs"><button type="button" id="scAll" aria-pressed="true">전체</button><button type="button" id="scReview" aria-pressed="false">확인 필요</button><button type="button" id="scNone">선택 해제</button></div></div>
  <div id="scScroll" tabindex="0">
- <p class="scHelp">큰 그림은 스샷, 작은 그림은 기본 외형이야. 이름을 눌러 고치고 잘린 카드와 애매한 후보는 직접 체크해 줘. 헷갈리면 가나다순으로 다시 찍어 봐.</p>
+ <p class="scHelp">큰 그림은 스샷, 작은 그림은 기본 외형이야. 스킨 때문에 달라 보일 수 있어. 이름이 틀리면 눌러서 고치고, 잘린 카드와 애매한 후보는 직접 체크해 줘.</p>
  <div id="scGrid"></div>
  <div id="scEmpty" hidden>확인할 카드가 없어.</div>
  </div>

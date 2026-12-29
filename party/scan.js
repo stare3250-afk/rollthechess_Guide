@@ -100,9 +100,26 @@ function cardReader(rgba,W,H,mid,visualOnly=false){
   }
   return [...matches.values()].sort((a,b)=>b.score-a.score);
  }
+ function readLabel(box,attr){
+  if(visualOnly)return [];
+  const order=scoreText(box,attr),first=order[0];
+  // Upscaling compressed text can shift the ink boundary by one pixel.
+  // Retry borderline readings only if the winner stays the same and separates
+  // more clearly from the runner-up. Don't promote weak or conflicting text.
+  if(!first||first.errors||first.sim<=.38||first.score>=.65)return order;
+  let best=order;
+  for(const dx of [-1,1]){
+   const next=scoreText({...box,left:box.left+dx},attr);
+   const top=next[0];
+   if(top.id!==first.id||top.score<.55||top.score<=best[0].score)continue;
+   if(top.score-(next[1]?.score??0)>=.095)best=next;
+  }
+  return best;
+ }
  const header=rect(mid+473,122,45,12);
  const mode=header.h>=12&&header.h<=24&&header.w>=58&&header.w<=76?'name':header.h>=12&&header.h<=24&&header.w>=39&&header.w<=54?'power':'unknown';
- if(mode==='unknown')return {mode,cards:[]};
+ // Sort order describes the header only. Power-sorted cards can display names.
+ if(mode==='unknown'&&visualOnly)return {mode,cards:[]};
  const cards=[];
  for(let col=0;col<6;col++){
   const x=mid-486+194*col;
@@ -116,17 +133,19 @@ function cardReader(rgba,W,H,mid,visualOnly=false){
    if(y>=H-12||y<182||white(x,y-13)<36||white(x,y+13)<36)continue;
    const attr={trait:readBadge(x-69,y-107,0),role:readBadge(x-69,y-68,1),lane:readBadge(x+69,y-68,2)};
    const hints=pool.filter(p=>!conflicts(p,attr)).map(p=>p.id);
-   const order=!visualOnly&&mode==='name'?scoreText(box,attr):[];
+   const order=readLabel(box,attr);
    const top=order[0], gap=top?top.score-(order[1]?.score??0):0;
    const rich=Object.values(attr).filter(Boolean).length;
    const sure=!!(top&&!top.errors&&top.score>=(rich===3 ? .443 : .645)&&gap>=(rich===3 ? .066 : .095));
    let id=top&&top.sim>.38&&top.errors===0?top.id:null;
    
-   if((mode==='power'&&rich<2)||(mode==='name'&&rich<2&&(!top||top.sim<.42)))continue;
+   if(rich<2&&(!top||top.sim<.42))continue;
    cards.push({col,x,y,attr,hints,mode,id,sure,fp:signature(x,y),width:box.w,sim:top?.sim,gap});
    cy+=161;
   }
  }
+ // Don't treat an unrelated screen as a roster if the toolbar is unreadable.
+ if(mode==='unknown'&&cards.filter(c=>c.sure).length<2)return {mode,cards:[]};
  // A partial last row can still show all three badges and the illustration.
  // It is always sent to review and never preselected.
  if(cards.length>=3){
@@ -175,19 +194,20 @@ function judgePicture(c,data,W,H){
  const pins=c.hints.length<=14?emblem(data,W,H,c.x,c.y,c.hints):[];
  const pin=pins[0], delta=pin?(pins[1]?.d??55)-pin.d:0;
  const imageOK=!!pin&&pin.d<=28&&delta>=8;
- const faces=imageOK?[]:faceCandidates(data,W,H,c.x,c.y,c.hints);
+ // A skin may look more like another character. Only use face similarity
+ // as a fallback. A conflicting high-confidence Aside icon still needs review.
+ const faces=imageOK||nameSure?[]:faceCandidates(data,W,H,c.x,c.y,c.hints);
  const face=faces[0],gap=face?(faces[1]?.d??60)-face.d:0;
  const faceOK=!!face&&face.d<=45&&gap>=2.5;
- const imageID=imageOK?pin.id:faceOK?face.id:pin&&pin.d<33&&delta>8?pin.id:null;
+ const imageID=imageOK?pin.id:faceOK?face.id:!nameSure&&pin&&pin.d<33&&delta>8?pin.id:null;
  c.iconId=imageOK?pin.id:null;
  c.photoId=imageID;
- c.rank=[...new Set([imageID,nameId,face?.id,pin?.id,...c.hints].filter(Number.isInteger))];
- c.id=imageID??nameId??(c.hints.length===1?c.hints[0]:null);
+ c.id=nameSure?nameId:imageID??nameId??(c.hints.length===1?c.hints[0]:null);
+ c.rank=[...new Set([c.id,nameId,imageID,face?.id,pin?.id,...c.hints].filter(Number.isInteger))];
  const conflict=imageID!=null&&nameId!=null&&nameId!==imageID;
  c.conflict=conflict;c.named=nameSure?nameId:null;
- if(conflict&&nameSure)c.id=nameId;
  if(conflict)c.reason='그림과 이름 다름';
- else if(imageID!=null&&nameSure)c.reason=imageOK?'어사이드 + 이름':'외형 + 이름';
+ else if(imageOK&&nameSure)c.reason='어사이드 + 이름';
  else if(nameSure)c.reason='이름표';
  else if(imageOK)c.reason='어사이드';
  else if(faceOK)c.reason='외형 후보';
@@ -202,7 +222,7 @@ function useAppearances(cards,refs){
   if(!c.fp)continue;
   const hit=appearance(c,refs)||(!c.sure&&appearance(c,verified));
   if(!hit)continue;
-  if(c.id!=null&&hit.id!==c.id&&(c.sure||c.iconId!=null)){
+  if(c.id!=null&&hit.id!==c.id&&(c.named!=null||c.iconId!=null)){
    c.conflict=true;c.reason='저장 외형과 다름';c.sure=c.checked=false;continue;
   }
   if(c.id!==hit.id||!c.sure)c.reason='외형 일치';
@@ -364,7 +384,7 @@ function renderCard(c,i){
  sel.setAttribute('aria-label',title+' 사도 선택');
  sel.add(new Option('사도 선택',''));
  const suggested=c.rank.slice(0,14);
- for(const [group,keys] of [['그림과 조건이 비슷한 사도',suggested],['나머지 사도',ids.filter(id=>!suggested.includes(id))]]){
+ for(const [group,keys] of [['추천 후보',suggested],['나머지 사도',ids.filter(id=>!suggested.includes(id))]]){
   const opt=el('optgroup');opt.label=group;
   for(const id of keys)opt.append(new Option(pool[id].name,String(id)));
   sel.append(opt);
@@ -470,7 +490,7 @@ async function inspect(files){
   sections=[];work=[];let missed=0;
   grid.replaceChildren();
   for(let i=0;i<files.length;i++){
-   status.textContent=(i+1)+' / '+files.length+'장 · 사도 그림 비교 중…';
+   status.textContent=(i+1)+' / '+files.length+'장 · '+(visual?'사도 그림 비교 중…':'이름표와 그림 확인 중…');
    await new Promise(r=>setTimeout(r,20));
    let sheet;
    try{sheet=await findCards(files[i],i,visual)}catch{}
@@ -482,7 +502,9 @@ async function inspect(files){
   }
   scanner.useAppearances(work,cache);
   for(const g of sections){
-   const desc=g.no+'번째 · '+(g.mode==='name'?'가나다순':'전투력순')+' · '+g.cards.length+'장';
+   const sort={name:'가나다순',power:'전투력순',unknown:'정렬 미확인'}[g.mode];
+   const source=visual?'그림만 비교':'이름표 '+g.cards.filter(c=>c.named!=null).length+'개 인식';
+   const desc=g.no+'번째 · '+sort+' · '+g.cards.length+'장 · '+source;
    g.head=el('div','scGroup',desc);grid.append(g.head);
    g.cards.forEach(renderCard);
   }

@@ -103,16 +103,17 @@ function cardReader(rgba,W,H,mid,visualOnly=false){
  function readLabel(box,attr){
   if(visualOnly)return [];
   const order=scoreText(box,attr),first=order[0];
-  // Upscaling compressed text can shift the ink boundary by one pixel.
-  // Retry borderline readings only if the winner stays the same and separates
-  // more clearly from the runner-up. Don't promote weak or conflicting text.
-  if(!first||first.errors||first.sim<=.38||first.score>=.65)return order;
+  // Compression can move the ink bounds in either direction. Keep the original
+  // candidate and require the same name to win by a clear margin after alignment.
+  if(!first||first.errors||first.sim<=.38)return order;
+  if(first.score>=.65&&first.score-(order[1]?.score??0)>=.095)return order;
   let best=order;
-  for(const dx of [-1,1]){
-   const next=scoreText({...box,left:box.left+dx},attr);
+  for(const [dx,dy,pad] of [[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,1],[-1,0,1],[1,0,1],[0,0,-1]]){
+   const next=scoreText({left:box.left+dx-pad,top:box.top+dy-pad,w:box.w+2*pad,h:box.h+2*pad},attr);
    const top=next[0];
-   if(top.id!==first.id||top.score<.55||top.score<=best[0].score)continue;
+   if(!top||top.id!==first.id||top.score<.55||top.score<=best[0].score)continue;
    if(top.score-(next[1]?.score??0)>=.095)best=next;
+   if(best[0].score>=.72)break;
   }
   return best;
  }
@@ -146,8 +147,8 @@ function cardReader(rgba,W,H,mid,visualOnly=false){
  }
  // Don't treat an unrelated screen as a roster if the toolbar is unreadable.
  if(mode==='unknown'&&cards.filter(c=>c.sure).length<2)return {mode,cards:[]};
- // A partial last row can still show all three badges and the illustration.
- // It is always sent to review and never preselected.
+ // A clipped row needs visible badges. If compression obscures one badge,
+ // also require detail in the portrait area. Never preselect these cards.
  if(cards.length>=3){
   const bottom=Math.max(...cards.map(c=>c.y));
   const prev=cards.filter(c=>Math.abs(c.y-bottom)<6);
@@ -156,7 +157,12 @@ function cardReader(rgba,W,H,mid,visualOnly=false){
    for(let col=0;col<6;col++){
     const x=mid-486+194*col;
     const attr={trait:readBadge(x-69,y-107,0),role:readBadge(x-69,y-68,1),lane:readBadge(x+69,y-68,2)};
-    if(!attr.trait||!attr.role||!attr.lane)continue;
+    const badges=Object.values(attr).filter(Boolean).length;
+    if(badges<2)continue;
+    if(badges===2){
+     const portrait=rect(x,y-110,45,39);
+     if(portrait.n<100||portrait.w<36||portrait.h<28)continue;
+    }
     const hints=pool.filter(p=>!conflicts(p,attr)).map(p=>p.id);
     cards.push({col,x,y,attr,hints,mode,id:null,sure:false,partial:true,fp:signature(x,y)});
    }
@@ -217,16 +223,18 @@ function judgePicture(c,data,W,H){
  c.checked=c.sure;
 }
 function useAppearances(cards,refs){
+ // The file determines the identity and checkbox. History and sibling files
+ // can offer a manual suggestion, never replace a result or veto a label.
  const verified=cards.filter(c=>c.sure&&c.named!=null&&c.fp).map(c=>({id:c.id,fp:c.fp,skin:''}));
  for(const c of cards){
   if(!c.fp)continue;
-  const hit=appearance(c,refs)||(!c.sure&&appearance(c,verified));
-  if(!hit)continue;
-  if(c.id!=null&&hit.id!==c.id&&(c.named!=null||c.iconId!=null)){
-   c.conflict=true;c.reason='저장 외형과 다름';c.sure=c.checked=false;continue;
+  const saved=appearance(c,refs);
+  if(saved&&saved.id===c.id){c.skin=saved.skin||'';continue}
+  if(c.sure||c.named!=null||c.iconId!=null)continue;
+  const hit=saved||appearance(c,verified);
+  if(hit&&hit.id!==c.id){
+   c.suggestion={id:hit.id,skin:hit.skin||'',label:saved?'저장한 외형과 비슷함':'함께 올린 사진과 비슷함'};
   }
-  if(c.id!==hit.id||!c.sure)c.reason='외형 일치';
-  c.id=hit.id;c.skin=hit.skin||'';
  }
 }
 
@@ -309,7 +317,7 @@ const browse=$('#scOpen'),input=$('#scFiles'),dlg=$('#scDialog'),grid=$('#scGrid
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
 const byKor=(a,b)=>pool[a].name.localeCompare(pool[b].name,'ko');
 const ids=pool.map(p=>p.id).sort(byKor);
-let cache=[],work=[],sections=[],review=false,busy=false;
+let cache=[],work=[],sections=[],busy=false;
 try{
  const a=JSON.parse(localStorage.getItem(memoryKey)||'[]');
  if(Array.isArray(a))cache=a.filter(r=>pool[r?.id]?.name===r?.name&&typeof r?.name==='string'&&typeof r.skin==='string'&&typeof r.fp==='string'&&/^[A-Za-z0-9+/]{440}$/.test(r.fp)).slice(-480);
@@ -332,65 +340,141 @@ function storeLook(c){
  else cache.push(v);
 }
 function panel(raw,w,h){
- // Measure the light horizontal strip between the toolbar and the first row.
- const y=Math.round(h*.215);
- let left=0,right=w-1;
- function ok(i){const a=(w*y+i)*4;return raw[a]>220&&raw[a+1]>223&&raw[a+2]>214}
- while(left<right&&!ok(left))left++;
- while(right>left&&!ok(right))right--;
- const width=right-left+1;
- if(width/w<.43||width/h<1.46||width/h>1.86||width<700)return null;
- return {center:(left+right)/2,scale:width/1229};
+ // Median edges across the gap under the toolbar reject isolated bright pixels.
+ const bands=[];
+ for(const dy of [0,-2,2,-4,4]){
+  const y=Math.round(h*.215)+dy;
+  let left=0,right=w-1;
+  const light=i=>{const z=(w*y+i)*4;return raw[z]>220&&raw[z+1]>223&&raw[z+2]>214};
+  while(left<right&&!(light(left)&&light(left+1)&&light(left+2)))left++;
+  while(right>left&&!(light(right)&&light(right-1)&&light(right-2)))right--;
+  const width=right-left+1;
+  if(width/w>=.43&&width/h>=1.46&&width/h<=1.86&&width>=700)bands.push({center:(left+right)/2,width});
+ }
+ if(!bands.length)return null;
+ const median=key=>bands.map(b=>b[key]).sort((a,b)=>a-b)[Math.floor(bands.length/2)];
+ return {center:median('center'),scale:median('width')/1229};
+}
+function darkMargins(data,w,h){
+ const dark=y=>{
+  let total=0,light=0;
+  for(let x=0;x<w;x+=12){
+   const k=(w*y+x)*4;
+   if(Math.max(data[k],data[k+1],data[k+2])>64)light++;
+   total++;
+  }
+  return light<=total*.02;
+ };
+ let top=0,bottom=0;
+ while(top<h*.16&&dark(top))top++;
+ while(bottom<h*.16&&dark(h-1-bottom))bottom++;
+ return top+bottom>=6&&top<h*.16&&bottom<h*.16?{top,bottom}:null;
+}
+function normalizeWhite(data){
+ // Estimate the paper white of the name strips. Leave the preview untouched.
+ const hist=new Uint32Array(256);
+ let n=0;
+ for(let k=0;k<data.length;k+=4*37){
+  hist[Math.min(data[k],data[k+1],data[k+2])]++;n++;
+ }
+ let white=255,count=0;
+ while(white>0&&(count+=hist[white])<n*.04)white--;
+ if(white<190||white>=248)return data;
+ const lut=Uint8ClampedArray.from(hist,(_,i)=>i*255/white);
+ for(let i=0;i<data.length;i+=4){
+  data[i]=lut[data[i]];data[i+1]=lut[data[i+1]];data[i+2]=lut[data[i+2]];
+ }
+ return data;
+}
+// Cache only raw detections in this tab. File names can be identical for
+// different screenshots, and manual edits must never enter the next scan.
+const recentScans=new Map();
+async function scanKey(file,visualOnly){
+ if(!globalThis.crypto?.subtle||file.size>16*1024*1024)return null;
+ try{
+  const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  return (visualOnly?'visual:':'labels:')+btoa(String.fromCharCode(...new Uint8Array(hash)));
+ }catch{return null}
 }
 async function findCards(file,index,visualOnly){
- let url=URL.createObjectURL(file);
+ const key=await scanKey(file,visualOnly);
+ const cached=key&&recentScans.get(key);
+ const url=URL.createObjectURL(file);
  try{
   const photo=new Image();
   await new Promise((ok,err)=>{photo.onload=ok;photo.onerror=err;photo.src=url});
-  const ratio=photo.naturalWidth/photo.naturalHeight;
-  if(ratio<1.53||ratio>3.5||photo.naturalWidth<720)return null;
+  const sw=photo.naturalWidth,sh=photo.naturalHeight,ratio=sw/sh;
+  if(ratio<1.35||ratio>3.5||sw<600)return null;
   const board=el('canvas'),ctx=board.getContext('2d',{willReadFrequently:true});
-  let H=709,W=Math.round(H*ratio);
-  board.width=W;board.height=H;
-  ctx.drawImage(photo,0,0,W,H);
-  const first=ctx.getImageData(0,0,W,H).data;
-  const band=panel(first,W,H);
-  if(!band)return null;
-  let mid=Math.round(band.center),data=first;
-  if(Math.abs(band.scale-1)>.006){
-   W=Math.round(W/band.scale);H=Math.round(H/band.scale);
-   mid=Math.round(band.center/band.scale);
+  let H=709,W=Math.round(H*ratio),sy=0,height=sh,obj;
+  function draw(){
    board.width=W;board.height=H;
-   ctx.drawImage(photo,0,0,W,H);data=ctx.getImageData(0,0,W,H).data;
+   ctx.drawImage(photo,0,sy,sw,height,0,0,W,H);
   }
-  if(mid<600||mid>W-600)return null;
-  const obj=scanner.cardReader(data,W,H,mid,visualOnly);
-  if(!obj.cards.length)return null;
-  for(const c of obj.cards){
+  const pixels=()=>ctx.getImageData(0,0,W,H).data;
+  if(cached){
+   ({W,H,sy,height}=cached);
+   obj=JSON.parse(cached.result);
+   draw();
+  }else{
+   draw();
+   let data=pixels();
+   const bars=darkMargins(data,W,H);
+   if(bars){
+    sy=Math.round(bars.top*sh/H);
+    height=sh-sy-Math.round(bars.bottom*sh/H);
+    W=Math.round(H*sw/height);
+    draw();data=pixels();
+   }
+   normalizeWhite(data);
+   const band=panel(data,W,H);
+   if(!band)return null;
+   let mid=Math.round(band.center);
+   if(Math.abs(band.scale-1)>.006){
+    W=Math.round(W/band.scale);H=Math.round(H/band.scale);
+    mid=Math.round(band.center/band.scale);
+    draw();data=normalizeWhite(pixels());
+   }
+   if(mid<600||mid>W-600)return null;
+   obj=scanner.cardReader(data,W,H,mid,visualOnly);
+   if(!obj.cards.length)return null;
+   if(key){
+    if(recentScans.size>=16)recentScans.delete(recentScans.keys().next().value);
+    recentScans.set(key,{W,H,sy,height,result:JSON.stringify(obj)});
+   }
+  }
+ for(const [i,c] of obj.cards.entries()){
    c.image=el('canvas');c.image.width=184;c.image.height=196;
    const a=c.image.getContext('2d'),y1=Math.max(161,c.y-173),y2=Math.min(H,c.y+23);
    a.drawImage(board,c.x-92,y1,184,y2-y1,0,(196-y2+y1)/2,184,y2-y1);
-   c.sheet=index+1;
+   c.sheet=index+1;c.position=i+1;
   }
   board.width=board.height=1;
   return obj;
  }finally{URL.revokeObjectURL(url)}
 }
-function renderCard(c,i){
+function renderCard(c){
  const wrapper=el('div','scItem'),pic=el('label','scPic'),check=el('input'),avatar=el('img','scAvatar');
  check.type='checkbox';avatar.alt='';pic.append(c.image,avatar,check);
  const sel=el('select'),info=el('div','scInfo'),attr=el('div','scAttr',Object.values(c.attr).filter(Boolean).join(' · '));
- const title='사진 '+c.sheet+' · 카드 '+(i+1);
+ const title='사진 '+c.sheet+' · 카드 '+c.position;
+ const marker=el('div','scMarker'),state=el('b');
+ marker.append(state,el('span','',(sections.length>1?'사진 '+c.sheet+' · ':'')+c.position+'번'));
+ marker.title=title;
  sel.setAttribute('aria-label',title+' 사도 선택');
  sel.add(new Option('사도 선택',''));
- const suggested=c.rank.slice(0,14);
- for(const [group,keys] of [['추천 후보',suggested],['나머지 사도',ids.filter(id=>!suggested.includes(id))]]){
+ const hint=c.suggestion,others=ids.filter(id=>id!==hint?.id);
+ const suggested=c.rank.filter(id=>id!==hint?.id).slice(0,14);
+ const groups=[['추천 후보',suggested],['나머지 사도',others.filter(id=>!suggested.includes(id))]];
+ if(hint)groups.unshift([hint.label,[hint.id]]);
+ for(const [group,keys] of groups){
+  if(!keys.length)continue;
   const opt=el('optgroup');opt.label=group;
   for(const id of keys)opt.append(new Option(pool[id].name,String(id)));
   sel.append(opt);
  }
  sel.value=c.id==null?'':String(c.id);
- wrapper.append(pic,sel,info,attr);
+ wrapper.append(marker,pic,sel,info,attr);
  const detail=el('details','scSkin'),sum=el('summary'),skin=el('input');
  if(c.fp){
   skin.type='text';skin.placeholder='스킨명 직접 입력';skin.maxLength=40;skin.value=c.skin||'';skin.setAttribute('aria-label',title+' 스킨명');
@@ -403,7 +487,6 @@ function renderCard(c,i){
   check.setAttribute('aria-label',title+' '+(p?.name||'미확인')+' 선택');
   avatar.hidden=!p;
   if(p){avatar.src="portraits/"+p.file+".webp";avatar.alt=p.name+' 기본 외형'}
-  wrapper.classList.toggle('on',c.checked);
   sum.textContent=c.skin||'스킨명 기록';
   skin.disabled=!p;
  }
@@ -411,53 +494,81 @@ function renderCard(c,i){
  sel.onchange=()=>{
   c.id=sel.value===''?null:Number(sel.value);
   c.sure=false;c.reason=c.id==null?'직접 선택':'직접 수정';c.checked=c.id!=null;
-  c.skin=skin.value='';c.skinEdited=true;sync();refresh();
+  c.skin=skin.value=c.id===hint?.id?hint.skin:'';c.skinEdited=true;sync();refresh();
  };
- c.wrapper=wrapper;c.info=info;c.check=check;c.sync=sync;
- sync();grid.append(wrapper);
+ c.wrapper=wrapper;c.info=info;c.check=check;c.state=state;c.sync=sync;
+ sync();
 }
+const filters={all:[$('#scAll'),'전체'],missing:[$('#scMissing'),'미인식'],review:[$('#scReview'),'확인 필요'],picked:[$('#scPicked'),'선택']};
+const kindOf=c=>c.id==null?'missing':c.checked?'picked':c.sure?'excluded':'review';
+const labels={missing:'미인식',review:'확인 필요',picked:'선택 완료',excluded:'선택 해제'};
+let currentFilter='all';
 function refresh(){
- const seen=new Set(),picked=new Set(),pending=work.filter(c=>!c.checked&&!c.sure);
- let duplicates=0,visible=0;
+ const seen=new Set(),picked=new Set();
+ const counts={all:work.length,missing:0,review:0,picked:0,excluded:0};
+ let owned=0,duplicates=0,visible=0,visibleChecks=0;
  for(const c of work){
   const exists=c.id!=null&&selected.has(c.id);
   const duplicate=c.id!=null&&seen.has(c.id);
-  c.wrapper.hidden=review&&!(c.inReview||(!c.checked&&!c.sure));
-  if(!c.wrapper.hidden)visible++;
+  const kind=kindOf(c);
+  counts[kind]++;
+  c.wrapper.dataset.kind=kind;
+  c.state.textContent=c.checked&&c.sure?'자동 인식':labels[kind];
+  if(!c.wrapper.hidden){visible++;if(c.checked)visibleChecks++}
   if(c.checked&&c.id!=null){
-   if(exists||duplicate)duplicates++;
-   if(!exists)picked.add(c.id);
+   if(duplicate)duplicates++;
+   else if(exists)owned++;
+   else picked.add(c.id);
    seen.add(c.id);
   }
   let label=c.partial?'잘림 · ':'';
   label+=c.reason;
   if(exists)label+=' · 보유 중';
   else if(duplicate)label+=' · 중복';
-  else if(!c.sure&&!c.checked)label+=' · 확인';
   c.info.textContent=label;
-  c.info.classList.toggle('review',!c.sure&&!c.checked);
  }
- for(const g of sections)g.head.hidden=g.cards.every(c=>c.wrapper.hidden);
  $('#scEmpty').hidden=!!visible;
- $('#scCount').textContent='신규 '+picked.size+'명'+(duplicates?' · 중복 '+duplicates+'건 제외':'');
- $('#scReview').textContent='확인 필요 '+pending.length;
- $('#scAll').textContent='전체 '+work.length;
- $('#scReview').setAttribute('aria-pressed',String(review));
- $('#scAll').setAttribute('aria-pressed',String(!review));
+ $('#scEmpty').textContent=currentFilter==='picked'?'선택한 카드가 없어.':'확인할 카드가 없어.';
+ $('#scNone').disabled=!visibleChecks;
+ $('#scNone').textContent=currentFilter==='all'?'선택 해제':'표시 항목 해제';
+ $('#scCount').textContent='신규 '+picked.size+'명'+(owned?' · 보유 중 '+owned+'명':'')+(duplicates?' · 중복 '+duplicates+'건 제외':'');
+ for(const [kind,[button,label]] of Object.entries(filters)){
+  button.textContent=label+' '+counts[kind];
+  button.setAttribute('aria-pressed',String(currentFilter===kind));
+ }
+ const help=$('#scHelp');
+ help.textContent=currentFilter==='picked'?'체크한 카드만 명단에 추가해. 중복은 한 번만 반영해.':
+  currentFilter!=='all'&&!counts[currentFilter]&&visible?'확인을 마쳤어. 전체를 누르면 다시 모아서 볼 수 있어.':
+  currentFilter==='missing'?'카드 아래에서 사도 이름을 골라 줘.':
+  currentFilter==='review'?'후보가 맞으면 체크하고, 다르면 이름을 바꿔 줘.':
+  counts.missing||counts.review?'미인식은 이름을 고르고, 확인 필요는 후보가 맞으면 체크해 줘.':'큰 그림은 스샷, 작은 그림은 기본 외형이야.';
+ help.hidden=!visible;
  $('#scApply').disabled=!picked.size&&!($('#scSave').checked&&work.some(c=>c.checked&&c.fp));
  $('#scApply').textContent=picked.size?picked.size+'명 추가':$('#scSave').checked?'외형 저장':'명단에 추가';
 }
-function filterReview(on){
- review=on;
- for(const c of work)c.inReview=on&&!c.checked&&!c.sure;
+function filterReview(filter){
+ currentFilter=filter;
+ // Keep focus and scroll stable as the user corrects a card. Rebuild groups
+ // only when a filter is chosen. The original sheet/card numbers never change.
+ const fragment=document.createDocumentFragment();
+ const groups=[['직접 확인',['missing','review']],['인식 완료',['picked']],['선택 해제',['excluded']]];
+ for(const [title,kinds] of groups){
+  const cards=kinds.flatMap(kind=>work.filter(c=>kindOf(c)===kind));
+  if(!cards.length)continue;
+  if(filter==='all'&&cards.length<work.length)fragment.append(el('div','scGroup',title));
+  for(const c of cards){
+   c.wrapper.hidden=filter!=='all'&&filter!==kindOf(c);
+   fragment.append(c.wrapper);
+  }
+ }
+ grid.replaceChildren(fragment);
  refresh();$('#scScroll').scrollTop=0;
 }
-$('#scAll').onclick=()=>filterReview(false);
-$('#scReview').onclick=()=>filterReview(true);
+for(const [kind,[button]] of Object.entries(filters))button.onclick=()=>filterReview(kind);
 $('#scSave').onchange=refresh;
 $('#scNone').onclick=()=>{for(const c of work)if(!c.wrapper.hidden){c.checked=false;c.sync()}refresh()};
 $('#scClose').onclick=()=>dlg.close();
-dlg.onclose=()=>{grid.replaceChildren();work=[];sections=[];$('#scSave').checked=false};
+dlg.onclose=()=>{if(!dlg.open&&!busy){grid.replaceChildren();work=[];sections=[];$('#scSave').checked=false}};
 $('#scApply').onclick=()=>{
  const extra=new Set(),saveLooks=$('#scSave').checked;
  for(const c of work)if(c.checked&&Number.isInteger(c.id)){
@@ -479,7 +590,7 @@ $('#scApply').onclick=()=>{
 async function inspect(files){
  if(busy||dlg.open||!files.length)return;
  if(guide.open)guide.close();
- busy=true;browse.disabled=true;
+ busy=true;browse.disabled=true;$('#scVisual').disabled=true;$('#scSave').checked=false;
  const visual=$('#scVisual').checked;
  try{
   if(!scanner){
@@ -501,21 +612,18 @@ async function inspect(files){
    status.textContent='카드를 찾지 못했어. 위쪽 정렬 버튼과 한 줄 6명이 보이게 가로 화면 전체를 찍어 줘.';return;
   }
   scanner.useAppearances(work,cache);
-  for(const g of sections){
-   const sort={name:'가나다순',power:'전투력순',unknown:'정렬 미확인'}[g.mode];
-   const source=visual?'그림만 비교':'이름표 '+g.cards.filter(c=>c.named!=null).length+'개 인식';
-   const desc=g.no+'번째 · '+sort+' · '+g.cards.length+'장 · '+source;
-   g.head=el('div','scGroup',desc);grid.append(g.head);
-   g.cards.forEach(renderCard);
-  }
+  work.forEach(renderCard);
+  const sorts={name:'가나다순',power:'전투력순',unknown:'정렬 미확인'};
+  const sort=[...new Set(sections.map(g=>sorts[g.mode]))].join('·');
+  const source=visual?'그림만 비교':'이름표 '+work.filter(c=>c.named!=null).length+'개 인식';
   const missing=missed?' · '+missed+'장 읽기 실패':'';
-  const output=sections.length+'장 · 카드 '+work.length+'개 · 미리 체크 '+work.filter(c=>c.checked).length+'개'+missing;
+  const output='사진 '+sections.length+'장 · '+sort+' · '+source+missing;
   $('#scTotal').textContent=output;
   status.textContent=missed?missed+'장은 인식하지 못했어. 가로 화면 전체를 찍어 줘.':'';
-  filterReview(false);
+  filterReview('all');
   dlg.showModal();$('#scScroll').scrollTop=0;
  }catch{status.textContent='이미지를 읽는 중 문제가 생겼어. 한 장씩 다시 선택해 줘.'}
- finally{busy=false;browse.disabled=false}
+ finally{busy=false;browse.disabled=false;$('#scVisual').disabled=false}
 }
 browse.onclick=()=>input.click();
 input.onchange=()=>{const files=Array.from(input.files);input.value='';inspect(files)};

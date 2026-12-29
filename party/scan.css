@@ -14,29 +14,42 @@
 #scForget{text-decoration:underline;font-size:.8rem;padding:5px 0}
 #scDialog{padding:0;overflow:hidden;width:min(850px,96vw);max-width:none;max-height:94vh;max-height:94dvh}
 #scDialog[open]{display:flex;flex-direction:column}
+#scTitle:focus{outline:none}
 .scHead,.scFoot{padding:12px 19px;flex:none}
 .scHead{border-bottom:1px solid var(--line)}
 #scClose{width:34px;height:34px;background:var(--scTint);border-radius:50%}
 #scTotal,#scCount{color:var(--muted);font-size:.87rem;line-height:1.5}
+#scDialog{--missBg:#fff0f1;--missLine:#ee9caa;--missInk:#aa233b;--reviewBg:#fff5e5;--reviewLine:#eab368;--reviewInk:#8f4b08}
+[data-theme=dark] #scDialog{--missBg:#492837;--missLine:#bd586f;--missInk:#ffadba;--reviewBg:#41342a;--reviewLine:#aa7744;--reviewInk:#ffcb88}
+#scNone{margin-left:auto;padding:6px;font-size:.8rem;background:transparent;color:var(--muted)}
+#scNone:disabled{opacity:.5}
 #scTabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
-#scTabs button{font-size:.85rem;padding:7px 12px;min-height:34px;border-radius:20px;background:var(--scTint)}
-#scTabs button[aria-pressed=true]{background:#246f5e;color:white}
-#scTabs #scNone{margin-left:auto;background:transparent;color:var(--muted)}
+#scTabs button{font-size:.85rem;padding:7px 13px;min-height:36px;border-radius:10px;background:var(--scTint);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+#scTabs #scMissing{background:var(--missBg);color:var(--missInk);--filter:#a92843}
+#scTabs #scReview{background:var(--reviewBg);color:var(--reviewInk);--filter:#8a480e}
+#scTabs #scPicked{background:var(--scPale);color:var(--scInk);--filter:#17604d}
+#scDialog #scTabs button[aria-pressed=true]{background:var(--filter,#315476);color:white}
+[data-theme=dark] #scDialog #scTabs button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px #ffffff8c}
 #scScroll{overflow-y:auto;min-height:0;padding:12px 18px 18px;overscroll-behavior:contain;scrollbar-gutter:stable}
 #scScroll .scHelp,#scEmpty{font-size:.87rem;color:var(--muted);margin:0 0 12px;line-height:1.5}
 #scGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
 .scGroup{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:5px 0 0;color:var(--muted);font-size:.85rem;font-weight:800}
 .scGroup:after{content:"";flex:1;height:1px;background:var(--line)}
-.scItem{border:1.5px solid var(--line);border-radius:14px;padding:8px;min-width:0;background:var(--scTint)}
-.scItem.on{border-color:var(--scBorder);background:var(--scPale)}
+.scItem{border:1.5px solid var(--cardLine,var(--line));border-radius:14px;padding:8px;min-width:0;background:var(--cardBg,var(--scTint));--cardInk:var(--muted)}
+.scItem[data-kind=missing]{--cardLine:var(--missLine);--cardBg:var(--missBg);--cardInk:var(--missInk)}
+.scItem[data-kind=review]{--cardLine:var(--reviewLine);--cardBg:var(--reviewBg);--cardInk:var(--reviewInk)}
+.scItem[data-kind=picked]{--cardLine:var(--scBorder);--cardBg:var(--scPale);--cardInk:var(--scInk)}
+.scMarker{display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;color:var(--cardInk);font-size:.8rem;margin:0 1px 6px}
+.scMarker b{font-weight:850}
+.scMarker span{font-size:.71rem;color:var(--muted);font-weight:650}
+.scItem[data-kind=missing] select{border-color:var(--missLine);color:var(--missInk)}
 .scPic{display:block;position:relative;cursor:pointer;width:100%;aspect-ratio:1/1;border-radius:9px;overflow:hidden;background:var(--paper)}
 .scPic canvas{width:100%;height:100%;display:block;object-fit:contain}
 .scPic .scAvatar{position:absolute;right:3%;bottom:25%;border-radius:50%;border:2px solid var(--paper);background:var(--scTint);width:26%;height:auto;box-shadow:0 1px 5px #1233}
 .scPic input[type=checkbox]{position:absolute;top:4px;left:4px;width:23px!important;height:23px!important;outline:2px solid white;border-radius:4px}
 .scItem select,.scItem input[type=text]{width:100%;color:var(--ink);border:1px solid var(--line);background:var(--paper);font:inherit;letter-spacing:-.04em;font-weight:750;font-size:.91rem;min-height:36px;border-radius:8px;margin:6px 0 2px;padding:2px 4px;min-width:0}
-.scInfo,.scAttr{font-weight:800;font-size:.77rem;line-height:1.45;padding:2px 0;color:var(--scInk)}
+.scInfo,.scAttr{font-weight:800;font-size:.77rem;line-height:1.45;padding:2px 0;color:var(--cardInk)}
 .scAttr{color:var(--muted);font-weight:500;font-size:.73rem}
-.scInfo.review{color:var(--scWarn)}
 .scSkin{font-size:.77rem;color:var(--muted);margin:1px 0 0}
 .scSkin summary{cursor:pointer;padding:4px 0}
 .scItem .scSkin input{font-size:.84rem;font-weight:500}
@@ -46,7 +59,25 @@
 body:has(#scDialog[open]){overflow:hidden}
 @media(max-width:740px){#scGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:525px){#scGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.scHead,.scFoot{padding:10px 12px 13px}#scScroll{padding:10px;scrollbar-gutter:auto}.scItem{padding:6px}.scItem select{font-size:.81rem}#scCount,#scTotal,#scTabs button,.scFoot label{font-size:.78rem}#scTabs button{padding:6px 8px}#scApply{padding:10px 12px;font-size:.91rem}#scOpen{padding:9px 8px;font-size:.9rem}#scOpen span{font-size:.7rem}}
+@media(max-width:525px){
+ #scTabs{gap:4px}
+ #scTabs button{flex:1 1 auto;padding:6px 4px;letter-spacing:-.04em;font-size:clamp(.71rem,3.3vw,.81rem)}
+ #scNone{font-size:.76rem;padding:4px}
+ .scMarker{font-size:.76rem}
+ .scMarker span{font-size:.68rem}
+ #scScroll .scHelp{font-size:.8rem;word-break:keep-all;margin-bottom:6px}
+}
 @media(max-height:550px){.scHead,.scFoot{padding:5px 12px 8px}#scTabs{margin-top:4px}.scFoot label{margin:0}#scScroll{min-height:80px}}
+@media(max-height:450px) and (min-width:600px){
+ .scHead{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px}
+ .scHead .line{grid-column:1/-1}
+ #scTabs{margin:0}
+ #scTabs button{min-height:30px;padding:4px 8px}
+ #scScroll{padding-top:5px}
+ #scScroll .scHelp{display:none}
+ .scFoot{display:flex;gap:12px;align-items:center}
+ .scFoot .line{flex:1}
+}
 
 #scGuideLine{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:6px}
 #scGuideLine #scHint{margin:0;font-size:.8rem;letter-spacing:-.04em}

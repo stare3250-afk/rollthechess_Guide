@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'..','party',name+'.js'),'utf8');
 const scan=read('scan');
 const reader=scan.slice(scan.indexOf('function buildReader('),scan.indexOf('const browse='));
-const {pool,masks,cardReader}=vm.runInNewContext([
+const {pool,masks,cardReader,useAppearances}=vm.runInNewContext([
  read('apostles'),read('engine'),read('scan-data').replaceAll('export const ','const '),reader,
  '({pool,masks,...buildReader({masks,faces:[],signs:[]})})'
 ].join('\n'),{atob,btoa,Math,Array,Object,Map,Set,Float32Array,Uint8Array,Uint16Array});
@@ -48,4 +48,27 @@ test('그림만 비교를 선택하면 이름표를 사용하지 않음',()=>{
  const result=row(48,true);
  assert.equal(result.cards.length,1);
  assert.ok(result.cards.every(c=>c.named==null&&!c.checked));
+});
+
+test('잘못 저장된 외형 때문에 확정된 이름이나 체크가 바뀌지 않음',()=>{
+ const cards=row(48).cards;
+ const target=cards.find(c=>pool[c.id].name==='롤렛');
+ const other=pool.find(p=>p.name==='림(혼돈)');
+ assert.ok(target.fp&&other);
+ useAppearances(cards,[{id:other.id,fp:target.fp,skin:'다른 스킨'}]);
+ assert.equal(target.skin,undefined);
+ assert.deepEqual(Array.from(cards,c=>c.checked&&pool[c.id].name),names);
+ useAppearances(cards,[{id:target.id,fp:target.fp,skin:'내 스킨'}]);
+ assert.equal(target.skin,'내 스킨');
+});
+
+test('함께 올린 다른 사진은 수동 후보만 제안하고 판독 결과를 바꾸지 않음',()=>{
+ const [a,b]=row(48).cards.slice(1,3);
+ const pending={...a,named:null,sure:false,checked:false};
+ const alt={...b,fp:a.fp};
+ useAppearances([pending,alt],[]);
+ assert.equal(pending.suggestion.id,alt.id);
+ assert.equal(pending.id,a.id);
+ assert.equal(pending.checked,false);
+ assert.equal(alt.checked,true);
 });

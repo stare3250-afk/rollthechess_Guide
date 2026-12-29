@@ -53,7 +53,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     const mobile=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     t.after(()=>mobile.close());
     mobile.setDefaultTimeout(6000);
-    const tab=await mobile.newPage(),partyURL=new URL('party/?v=2',home).href;
+    const tab=await mobile.newPage(),partyURL=new URL('party/?v=3',home).href;
     const link=tab.locator('.party-shortcut'),scene=tab.locator('dialog.party-rush[open]');
     await tab.goto(home);
     await link.tap();
@@ -63,29 +63,42 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.equal(await scene.locator('img').count(),1);
     assert.equal(await scene.locator('.rush-stars,.rush-shine,.rush-type').count(),0);
     await scene.waitFor({state:'hidden'});
-    await tab.locator('#party-replay').tap();
-    await scene.locator('button').tap();
-    await scene.waitFor({state:'hidden'});
+    assert.equal(await tab.locator('#party-replay').count(),0);
     await tab.goBack();
     await link.waitFor();
     assert.equal(tab.url(),home);
     assert.equal(await scene.count(),0);
-    await tab.setViewportSize({width:1200,height:760});
-    // A browser that follows the party URL without dispatching a home click
-    // still shows the art. Reload and reduced motion leave the form usable.
-    await tab.goto(new URL('party/',home).href);
-    await scene.waitFor();
-    await tab.keyboard.press('Escape');
-    await scene.waitFor({state:'hidden'});
-    await tab.reload();
-    assert.equal(await scene.count(),0);
-    await tab.emulateMedia({reducedMotion:'reduce'});
+    await tab.setViewportSize({width:1440,height:900});
+    // Test desktop autoplay from the actual home link, never a replay control.
+    for(const reducedMotion of ['no-preference','reduce']){
+      await tab.emulateMedia({reducedMotion});
+      await link.click();
+      await tab.waitForURL(partyURL,{waitUntil:'domcontentloaded'});
+      await scene.waitFor();
+      await tab.waitForFunction(()=>{
+        const layer=document.querySelector('dialog.party-rush[open]');
+        return layer&&Number(getComputedStyle(layer).opacity)>.7&&layer.querySelector('img').naturalWidth>0;
+      });
+      if(reducedMotion==='reduce')await tab.keyboard.press('Escape');
+      else await scene.locator('button').click();
+      await scene.waitFor({state:'hidden'});
+      await tab.reload();
+      assert.equal(await scene.count(),0);
+      await tab.goBack();
+      await link.waitFor();
+    }
+    // System Reduce Motion still suppresses mobile. The ribbon disables both.
+    await tab.setViewportSize({width:390,height:844});
     await tab.goto(partyURL);
+    await tab.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
     assert.equal(await scene.count(),0);
-    await tab.locator('#party-replay').click();
-    await scene.waitFor();
-    await tab.keyboard.press('Escape');
-    await scene.waitFor({state:'hidden'});
+    await tab.setViewportSize({width:1440,height:900});
+    await tab.goto(home);
+    await tab.locator('#motion').click();
+    await link.click();
+    await tab.waitForURL(partyURL);
+    await tab.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    assert.equal(await scene.count(),0);
   });
   const context=await browser.newContext();
   context.setDefaultTimeout(6000);

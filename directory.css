@@ -299,3 +299,12 @@ html[data-theme=dark] .arrival-note{--arrival-bg:#392f36;--arrival-accent:#ffd69
   .arrival-links small{font-size:.72rem}
   .compact .arrival-mark{width:6px;height:6px;right:0;top:0}
 }
+/* Read items keep their place, including when the phone overlay closes. */
+.arrival-links .arrival-read{
+  font:650 .75rem/1.35 var(--body);white-space:nowrap;color:var(--pencil);
+  border:1px solid var(--arrival-edge);border-radius:6px;padding:2px 5px
+}
+.arrival-links .arrival-read:not([hidden])+.icon{display:none}
+.arrival-links a:has(.arrival-read:not([hidden])) span{font-weight:500;color:var(--pencil)}
+.arrival-note:has(summary b[hidden]){background:var(--paper);border-color:var(--edge-line,#c9c7bd)}
+.arrival-note:has(summary b[hidden]) summary :is(strong,span,.icon){color:var(--pencil)}

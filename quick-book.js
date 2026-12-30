@@ -90,7 +90,7 @@ const quickBook=(()=>{
       '<div class="quick-cite"><strong>디시인사이드 · 트릭컬 갤러리 원문</strong><a '+ext(g.url)+'>'+esc(post.title)+' '+svg('out')+'</a>'+
       '<div>'+meta+'</div><small>'+esc(post.checked.replaceAll('-','.'))+' 원문 수집</small></div></div>';
   }
-  function mount(g,screen,fail){
+  function mount(g,screen,fail,onReady){
     const no=number(g.url);
     if(!no)return null;
     const panel=document.createElement('article');
@@ -112,6 +112,7 @@ const quickBook=(()=>{
       clearTimeout(timer);
       if(!valid(post,no))return fail();
       panel.innerHTML=markup(post,g);
+      onReady?.();
       const pictures=Array.from(panel.querySelectorAll('img[data-file]'));
       function request(img,first=false){
         if(!img.dataset.file)return;

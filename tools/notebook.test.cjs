@@ -15,7 +15,7 @@ const element=()=>({
   classList:{add(){},remove(){}},focus(){},setAttribute(){},removeAttribute(){},
   querySelector:()=>null,querySelectorAll:()=>[],addEventListener(k,f){const old=this.handlers[k];this.handlers[k]=old?(e=>{old(e);f(e)}):f}
 });
-function setup(storage,tabStorage=store,reduce=true){
+function setup(storage,tabStorage=store,reduce=true,now){
   elements.clear();
   const document={...element(),documentElement:{dataset:{}},querySelector(k){
     if(!elements.has(k))elements.set(k,element());
@@ -26,6 +26,7 @@ function setup(storage,tabStorage=store,reduce=true){
   document.querySelector('#tabs').querySelectorAll=()=>Array.from({length:4},element);
   const env={document,window,URL,location:{hash:'#home'},localStorage:storage,sessionStorage:tabStorage,
     matchMedia:()=>({matches:reduce}),setTimeout:()=>0,clearTimeout(){}};
+  if(now)env.Date=class extends Date{static now(){return Date.parse(now)}};
   vm.createContext(env);
   vm.runInContext(read('catalog.js')+'\n'+read('apostles.js')+'\n'+read('app.js'),env);
   return code=>vm.runInContext(code,env);
@@ -712,6 +713,61 @@ async function feedback(){
   assert.match(check('stamps(byId.get("macro-helper"))'),/수정 · 01.02/);
   check('Date.now=()=>Date.parse("2027-01-08T15:00:00Z")');
   assert.ok(!check('currentEntry("macro-helper")'));
+}
+// Reads are isolated by browser profile. New-tab links and the phone reader
+// update the same counts, without tying them to the three-item history.
+{
+  const fakeStorage=()=>{
+    const data=new Map();
+    return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  };
+  const visit=(profile,now='2026-12-30T03:00:00Z')=>setup(profile,profile,true,now);
+  const count=ui=>ui('newGuides().filter(unreadArrival).length');
+  const profile=fakeStorage(),a=visit(profile),b=visit(profile),other=visit(fakeStorage());
+  const before=count(a),id='adventure-4057067',readKey=a('guideReadPrefix')+id;
+  const counts=ui=>ui('arrivalCounts(newGuides())');
+  const firstMenu=counts(a).get('activity-adventure'),firstCategory=counts(a).get('contents');
+  assert.ok(firstMenu>1&&firstCategory>firstMenu);
+  assert.equal(count(a),before);
+  a('home();all("","contents");results("모험회");saveButton(byId.get("adventure-4057067"))');
+  assert.equal(count(a),before);
+  a('recording=false;markGuideRead("adventure-4057067");markGuideRead("adventure-4057067")');
+  assert.equal(count(a),before-1);
+  assert.equal(counts(a).get('activity-adventure'),firstMenu-1);
+  assert.equal(counts(a).get('contents'),firstCategory-1);
+  assert.equal(profile.getItem(readKey),'2026-12-30');
+  assert.equal(a('currentEntry("adventure-4057067")'),null);
+  assert.equal(count(other),before);
+  b('window').handlers.storage({key:readKey,newValue:profile.getItem(readKey)});
+  assert.equal(count(b),before-1);
+  const native=(type,button,cancel=false)=>b('readNativeLink')({type,button,defaultPrevented:cancel,
+    target:{closest:()=>({dataset:{guide:'pve-4056447'},hasAttribute:()=>true,getAttribute:()=> 'https://gall.dcinside.com/'})}});
+  native('click',0,true);native('auxclick',2);
+  assert.equal(count(b),before-1);
+  native('auxclick',1);native('click',0);
+  assert.equal(count(b),before-2);
+  const reload=visit(profile);
+  assert.equal(count(reload),before-2);
+  reload('for(const g of newGuides())if(g.audience==="contents")markGuideRead(g.id)');
+  assert.equal(counts(reload).has('contents'),false);
+  assert.equal(counts(reload).has('activity-adventure'),false);
+  assert.ok(count(reload)>0);
+  reload('for(const g of newGuides())markGuideRead(g.id)');
+  assert.equal(count(reload),0);
+  assert.equal(counts(reload).size,0);
+  assert.match(reload('home()'),/새 공략 <b hidden>0<\/b>[\s\S]*?모두 읽음/);
+  assert.equal(count(visit(profile)),0);
+  assert.equal(count(other),before);
+  assert.equal(count(visit(profile,'2027-01-06T01:00:00Z')),0);
+  assert.equal(profile.getItem(readKey),null);
+  const local=visit({getItem:blocked,setItem:blocked,removeItem:blocked});
+  local('markGuideRead("macro-helper")');
+  assert.equal(count(local),before-1);
+  const legacy=fakeStorage();
+  legacy.setItem(a('historyKey'),JSON.stringify([id]));
+  assert.equal(count(visit(legacy)),before-1);
+  legacy.setItem(a('historyKey'),'["pve-4056447"]');
+  assert.equal(count(visit(legacy)),before-1);
 }
 // Korean date boundaries, stale posts and apostle search.
 {

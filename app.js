@@ -305,8 +305,61 @@ function sourceStamp(g,kind,compact){
   const {host,publisher,art}=publisherInfo(g);
   return `<span class="stamp offsite" title="${esc(host)}">${art}${compact?'':kind+' · '}${esc(publisher)}</span>`;
 }
-// Addition dates belong to the guidebook. Neither a bump nor a reader
-// refresh should promote an existing post in the new arrivals list.
+// One small, independent flag per addition. Concurrent tabs reading different
+// articles cannot overwrite each other. We never store the time of a visit.
+const guideReadPrefix='rollthechess.guideRead.1.';
+const guideReads=new Set();
+function loadGuideReads(){
+  try{
+    for(const g of byId.values()){
+      if(!g.added)continue;
+      const key=guideReadPrefix+g.id;
+      const saved=localStorage.getItem(key);
+      if(saved===g.added&&recentRevision(g.added))guideReads.add(g.id);
+      else{
+        guideReads.delete(g.id);
+        if(saved!==null&&saved<=g.added)localStorage.removeItem(key);
+      }
+    }
+  }catch{/* Browsers may restrict local storage. */}
+}
+function storeGuideRead(g){
+  guideReads.add(g.id);
+  try{localStorage.setItem(guideReadPrefix+g.id,g.added);}catch{/* In this tab only. */}
+}
+function markGuideRead(id){
+  const g=byId.get(id);
+  if(!g||!recentRevision(g.added)||guideReads.has(id))return;
+  storeGuideRead(g);
+  refreshRevisions();
+  updateArrivals();
+}
+window.markGuideRead=markGuideRead;
+loadGuideReads();
+// Use the existing local history for previously opened individual posts only.
+// Collection headings and two-link selection screens are not article opens.
+try{
+  const migrated='rollthechess.guideReadMigrated.1';
+  if(!localStorage.getItem(migrated)){
+    for(const id of recent){
+      const g=byId.get(id);
+      if(recording&&recentRevision(g?.added)&&!guideReads.has(id)&&!collections.has(id)&&!inlineLinks.has(id)&&!sourceKind(g))storeGuideRead(g);
+    }
+    localStorage.setItem(migrated,'1');
+  }
+}catch{/* No saved history is available in this tab. */}
+function readNativeLink(e){
+  if(e.defaultPrevented||e.altKey||(e.type==='auxclick'?e.button!==1:e.button!==0))return;
+  const link=e.target.closest('a[data-guide],a[data-read-guide]');
+  if(!link||!link.hasAttribute('href')||link.getAttribute('href').startsWith('#'))return;
+  markGuideRead(link.dataset.guide||link.dataset.readGuide);
+}
+// Reader navigation consumes its own clicks and reports actual articles.
+// Native links (including Ctrl/Cmd and middle click) bubble to the document.
+document.addEventListener('click',readNativeLink);
+document.addEventListener('auxclick',readNativeLink);
+
+// Neither a bump nor a reader refresh promotes an existing post.
 function newGuides(now=Date.now()){
   return [...byId.values()].filter(g=>g.added&&recentRevision(g.added,now,3)&&!suspended.has(g.id))
     .sort((a,b)=>b.added.localeCompare(a.added)||newestFirst(a,b));
@@ -314,8 +367,10 @@ function newGuides(now=Date.now()){
 function additionLabel(g){
   return contentByGuide.get(g.id)?.name||(g.parent==='pve'?g.mode:g.parent==='treasure'?'편지':audiences.get(g.audience)?.label)||'공략';
 }
+function unreadArrival(g){return !guideReads.has(g.id)}
 function additionsPanel(list){
   if(!list.length)return '';
+  const unread=list.filter(unreadArrival);
   const lines=[];
   let lastDay='';
   for(const g of list){
@@ -323,21 +378,21 @@ function additionsPanel(list){
       lastDay=g.added;
       lines.push(`<h3><time datetime="${lastDay}">${lastDay.slice(5).replace('-','.')} 추가</time></h3>`);
     }
-    lines.push(`<a ${guideLink(g)}${g.parent==='pve'?' data-original':''}><small>${esc(additionLabel(g))}</small><span>${esc(g.title)}</span>${svg('next')}</a>`);
+    lines.push(`<a ${guideLink(g)}${g.parent==='pve'?' data-original':''}><small>${esc(additionLabel(g))}</small><span>${esc(g.title)}</span><b class="arrival-read"${unreadArrival(g)?' hidden':''}>읽음</b>${svg('next')}</a>`);
   }
   return `<details class="arrival-note">
-    <summary><strong>새 공략 <b>${list.length}</b></strong><span>${esc(list[0].title)}</span>${svg('next')}</summary>
+    <summary><strong>새 공략 <b${unread.length?'':' hidden'}>${unread.length}</b></strong><span>${unread.length?esc(unread[0].title):'모두 읽음'}</span>${svg('next')}</summary>
     <div class="arrival-links" tabindex="0" role="region" aria-label="오늘 포함 사흘간 추가된 공략">${lines.join('')}</div>
   </details>`;
 }
 function arrivalBadge(group,count){
-  if(!count)return '';
-  return `<span class="arrival-mark" data-arrival="${esc(group)}" aria-label="새 공략 ${count}편">새 글 ${count}</span>`;
+  return `<span class="arrival-mark" data-arrival="${esc(group)}"${count?'':' hidden'} aria-label="새 공략 ${count||0}편">새 글 ${count||0}</span>`;
 }
 function arrivalCounts(list){
   const counts=new Map();
   const add=id=>counts.set(id,1+(counts.get(id)||0));
   for(const g of list){
+    if(!unreadArrival(g))continue;
     add(g.audience);
     if(sourceKind(g))add('external');
     const menu=contentByGuide.get(g.id);
@@ -355,6 +410,17 @@ function updateArrivals(){
     holder.innerHTML=additionsPanel(list);
     holder.dataset.day=arrivalDay();
     if(open&&list.length)holder.querySelector('details').open=true;
+  }
+  if(holder&&list.length){
+    // Preserve keyboard focus and the scroll position of an expanded list.
+    const unread=list.filter(unreadArrival);
+    const badge=holder.querySelector('summary b');
+    badge.hidden=!unread.length;
+    badge.textContent=String(unread.length);
+    holder.querySelector('summary span').textContent=unread[0]?.title||'모두 읽음';
+    for(const link of holder.querySelectorAll('.arrival-links a[data-guide]')){
+      link.querySelector('.arrival-read').hidden=!guideReads.has(link.dataset.guide);
+    }
   }
   const counts=arrivalCounts(list);
   for(const mark of marks){
@@ -388,7 +454,7 @@ function updateEntry(g,post){
 function currentEntry(id){
   const entry=revisions.get(id);
   const added=recentRevision(byId.get(id)?.added);
-  if(added&&!(entry?.label==='수정'&&entry.date>added))return {date:added,label:'신규'};
+  if(added&&!(entry?.label==='수정'&&entry.date>added))return guideReads.has(id)?null:{date:added,label:'신규'};
   return recentRevision(entry?.date)?entry:null;
 }
 function revisionText(entry){return entry?entry.label+' · '+entry.date.slice(5).replace('-','.'):'';}
@@ -419,7 +485,10 @@ function syncRevisions(){
   const wait=day-((Date.now()+9*3600000)%day);
   revisionTimer=setTimeout(syncRevisions,wait+50);
 }
-window.addEventListener('pageshow',syncRevisions);
+window.addEventListener('pageshow',event=>{
+  if(event?.persisted)loadGuideReads();
+  syncRevisions();
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRevisions();});
 syncRevisions();
 
@@ -2552,6 +2621,16 @@ window.addEventListener('hashchange',async()=>{
   render(true,true);
 });
 window.addEventListener('storage',e=>{
+  if(e.key===null||e.key.startsWith(guideReadPrefix)){
+    if(e.key===null)guideReads.clear();
+    else{
+      const id=e.key.slice(guideReadPrefix.length);
+      if(e.newValue&&byId.get(id)?.added===e.newValue)guideReads.add(id);
+      else guideReads.delete(id);
+    }
+    refreshRevisions();
+    updateArrivals();
+  }
   if(e.key===null||e.key.startsWith(seenKey)){
     for(const kind of Object.keys(loungeTabs)){
       if(e.key!==null&&e.key!==seenKey+kind)continue;

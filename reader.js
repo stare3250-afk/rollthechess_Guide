@@ -120,11 +120,11 @@ function startPhone(){
   const mode=dialog.querySelector('[data-phone="mode"]'),size=dialog.querySelector('[data-phone="size"]');
   const restoreSize=bindPhoneSize(dialog);
   const dc=dialog.querySelector('[data-phone="dc"]');
-  let quick=null,attempted=false,original=false,directory=false;
+  let quick=null,attempted=false,original=false,directory=false,ready=false;
   function clearQuick(){
     quick?.dispose();
     quick=null;
-    attempted=original=directory=false;
+    attempted=original=directory=ready=false;
     if(dc)dc.hidden=true;
   }
   const setting='rollthechess.phone.1';
@@ -234,11 +234,16 @@ function startPhone(){
     const isVideo=g.url.startsWith('https://www.youtube.com/');
     return `<section class="phone-note">
       ${picture}<h3>${esc(g.title)}</h3>${phoneStamps(g)}<p>${esc(g.id==='pve'?set.hint:g.summary)}</p>
-      ${isVideo?`<a class="phone-video" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
+      ${isVideo?`<a class="phone-video" data-read-guide="${g.id}" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
       <h4>${set?set.label:articlePairs.has(g.id)?'글 선택':g.id==='beginner'?'기존 목차':'함께 볼 공략'}</h4>
       ${set?`<input type="search" placeholder="${set.placeholder}" aria-label="${set.placeholder}" maxlength="50">`:''}
       <div class="phone-related">${rows}</div>
     </section>`;
+  }
+  function articleReady(active){
+    if(active!==frame||closing)return;
+    ready=true;
+    if(!directory)window.markGuideRead?.(current.id);
   }
   function showText(show){
     directory=show;
@@ -250,17 +255,21 @@ function startPhone(){
     const desktop=url.startsWith('https://gall.dcinside.com/');
     if(!show&&!attempted){
       attempted=true;
+      const active=frame;
+      active.addEventListener('load',()=>{
+        if(active.hasAttribute('src'))articleReady(active);
+      });
       fit(desktop||Boolean(current.edition));
       if(dc&&typeof quickBook!=='undefined'&&(desktop||url.startsWith('https://m.dcinside.com/'))){
-        const active=frame;
         quick=quickBook.mount(current,screen,()=>{
           if(active!==frame||closing)return;
           quick?.dispose();
           quick=null;
           showText(directory);
-        });
+        },()=>articleReady(active));
       }
     }
+    if(!show&&ready)window.markGuideRead?.(current.id);
     if(quick)quick.panel.hidden=show||original;
     if(dc){
       dc.hidden=show||!quick;
@@ -278,6 +287,7 @@ function startPhone(){
     fit(false);
     title.textContent=g.title;
     source.href=g.url;
+    source.setAttribute('data-read-guide',g.id);
     actions.hidden=false;
     screen.innerHTML=summary(g);
     if(g.id==='treasure'&&typeof quickBook!=='undefined')quickBook.load();

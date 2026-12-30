@@ -28,6 +28,8 @@ const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{.
   catalog:data,guides:data.guides.filter(g=>!g.inline),guideId:id=>data.guides.find(g=>g.id===id&&g.inline)?.parent||id,
   byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
+const opened=[];
+ctx.window.markGuideRead=id=>opened.push(id);
 const mobile=ctx.window,stack=[{guideRelease:'known'}];
 const bosses=data.bosses.map(g=>({...g,parent:'pve',part:true}));
 for(const g of bosses)ctx.byId.set(g.id,g);
@@ -105,13 +107,21 @@ assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(scree
 button('mode');assert.match(screen.child.src,/2859655$/);
 assert.ok(!ctx.byId.has('food'));
 button('close');
+opened.length=0;
 assert.ok(click('macro',{pair:''}));
+assert.deepEqual(opened,[]);
 assert.ok(screen.child.hidden);
 assert.match(screen.innerHTML,/data-guide="macro"[\s\S]+data-guide="macro-helper"/);
 assert.ok(click('macro-helper',{inPhone:true}));
 assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/3687730');
+assert.deepEqual(opened,[]);
+const helperFrame=screen.child;
+helperFrame.emit('load',{});
+assert.deepEqual(opened,['macro-helper']);
 assert.ok(click('macro',{inPhone:true}));
 assert.match(screen.child.src,/2569557$/);
+helperFrame.emit('load',{});
+assert.deepEqual(opened,['macro-helper']);
 assert.ok(!screen.child.hidden);
 button('close');
 for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca','package','pick']){
@@ -279,8 +289,13 @@ async function checkQuick(){
   button('mode');assert.ok(screen.child.hidden);
   button('mode');assert.equal(screen.child.src,pay.edition);
   button('close');
+  opened.length=0;
+  click('board');button('close');await settle();
+  assert.deepEqual(opened,[]);
   click('board');const panel=screen.child;
+  assert.deepEqual(opened,[]);
   await settle();
+  assert.deepEqual(opened,['board']);
   assert.equal(panel.className,'quick-article');
   assert.ok(panel.innerHTML.includes('&lt;script&gt;본문'));
   assert.doesNotMatch(panel.innerHTML,/javascript:bad|<script>/);

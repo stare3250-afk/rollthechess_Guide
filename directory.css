@@ -185,6 +185,11 @@ html[data-theme=dark] .guide-covers .cover-copy strong:before{opacity:.43}
   #content .guide-covers.expanded a.cover-choice .cover-copy{padding-block:10px 6px}
   [data-view=all] #content:has(.guide-covers.expanded){padding-bottom:8px}
 }
+#content .expanded .field .cover-copy>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:1161px){
+  #content .expanded .field .cover-copy>span span:nth-child(n+4){display:none}
+  #content .expanded .field .cover-copy>span:after{content:" 등"}
+}
 @media(min-width:1001px) and (max-width:1160px){
   #content .expanded .field .cover-copy>span span:nth-child(n+3){display:none}
   #content .expanded .field .cover-copy>span:after{content:" 등"}

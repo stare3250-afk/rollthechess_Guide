@@ -308,8 +308,8 @@ const byPublication=ids=>{
 const activities=run('all("","contents")');
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['adventure-4057067','adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','lab-gold','headquarters','clone-4036194','garden','upgrade','farm']);
-assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-materials']);
+assert.deepEqual(linked(activities),['adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','lab-gold','headquarters','clone-4036194','garden','upgrade','farm']);
+assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-4058483','adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
 for(const m of run('contentMenus')){
@@ -708,7 +708,7 @@ async function feedback(){
   const check=setup(store);
   check('Date.now=()=>Date.parse("2026-12-30T03:00:00Z")');
   const arrivals=check('newGuides()');
-  assert.equal(arrivals[0].id,'adventure-4057067');
+  assert.equal(arrivals[0].id,'adventure-4058483');
   assert.equal(arrivals.length,new Set(arrivals.map(g=>g.id)).size);
   assert.ok(arrivals.some(g=>g.id==='macro-helper'&&g.date==='2026.09.10'));
   assert.match(check('stamps(byId.get("macro-helper"))'),/신규 · 12.30/);

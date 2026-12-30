@@ -819,7 +819,7 @@ function quickLinks(){
 function partyShortcut(){
   const g=byId.get('invasion-party');
   if(!g)return '';
-  return `<a class="party-shortcut" ${guideLink(g)} title="트릭컬 덱추천 · 보유 사도로 침략 6인 파티 짜기">
+  return `<a class="party-shortcut" ${guideLink(g)} title="트릭컬 초반 침략 덱추천 · 보유 사도로 6인 파티 짜기">
     <span class="party-art"><img src="./art/invasion-party.webp" alt="" width="1536" height="768" decoding="async"></span>
     <strong class="party-title">첫 침략 <em>6인팟</em> 짜기</strong>
     ${svg('next')}

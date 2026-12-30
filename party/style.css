@@ -158,7 +158,7 @@ textarea{width:100%;height:170px;margin:16px 0;border:1px solid var(--line);bord
 }
 @media(max-width:570px){
  .mast{padding:18px 0;gap:10px}.mast img{width:68px;height:48px;border:2px solid white;border-radius:10px}
- .mast .guide-home{font-size:.78rem}h1{font-size:1.39rem}.light{font-size:.875rem;padding:8px 9px}
+ .mast .guide-home{font-size:.78rem}h1{font-size:clamp(1.2rem,5.4vw,1.39rem)}.light{font-size:.875rem;padding:8px 9px}
  h2{font-size:1.19rem;gap:5px}h2 b{font-size:.8rem}
  .paper{padding:16px 13px 18px;border-radius:17px}.help{font-size:.93rem}
  #list{grid-template-columns:repeat(4,minmax(0,1fr));max-height:302px;gap:5px}#list .orb{height:64px}#list [data-pick]{min-height:93px;font-size:.835rem}

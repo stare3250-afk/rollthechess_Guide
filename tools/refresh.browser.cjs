@@ -675,11 +675,14 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
   assert.equal(await returned.locator('.study-tile .number').count(),14);
   assert.equal(await returned.locator('.study-jump button').nth(4).innerText(),'아티팩트 / 스펠');
   assert.equal(await returned.locator('#part-4 [data-guide=card-level]').count(),1);
-  assert.equal(await returned.locator('.study-tile .paired-guide').count(),1);
+  assert.equal(await returned.locator('.study-tile .paired-guide').count(),2);
+  const macroActions=returned.locator('#part-0 .study-tile:first-child .paired-actions');
+  assert.deepEqual(await macroActions.locator('a').evaluateAll(rows=>rows.map(a=>a.dataset.guide)),['macro','macro-helper']);
+  assert.ok(await macroActions.evaluate(e=>e.scrollWidth<=e.clientWidth));
   const firstCard=await rect('#part-0 .study-tile:first-child'),second=await rect('#part-0 .study-tile:nth-child(2)');
-  assert.ok(firstCard.y===second.y&&firstCard.x<second.x);
-  assert.equal(Math.round(second.x-firstCard.x-firstCard.width),16);
-  assert.equal(Math.round((await rect('#part-0 .study-tile:nth-child(3)')).y-firstCard.y-firstCard.height),16);
+  assert.ok(firstCard.x===second.x&&firstCard.width===second.width);
+  assert.equal(Math.round(second.y-firstCard.y-firstCard.height),16);
+  assert.equal(Math.round((await rect('#part-0 .study-tile:nth-child(3)')).y-second.y-second.height),16);
   await returned.locator('[data-jump="part-7"]').tap();
   await returned.locator('[data-jump="part-7"][aria-current]').waitFor();
   await returned.waitForFunction(()=>{

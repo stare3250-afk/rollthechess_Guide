@@ -187,6 +187,13 @@ function migrateVideoLabels(book){
   }
   book.revisionPolicy=2;
 }
+function collectionQueue(allowed,posts,onlyMissing){
+  // The letter index changes in place when an individual post is added.
+  const priority=['treasure','board','tasks','manual','macro','macro-helper'];
+  const order=id=>priority.includes(id)?priority.indexOf(id):priority.length;
+  return [...allowed].filter(([no,id])=>!onlyMissing||id==='treasure'||!posts[no]||posts[no].blocks.some(b=>b.large))
+    .sort((a,b)=>order(a[1])-order(b[1]));
+}
 async function run(dir){
   if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
   const media=path.join(dir,'media'),target=path.join(dir,'book.json');
@@ -197,13 +204,10 @@ async function run(dir){
   migrateVideoLabels(book);
   const previous=book.posts;
   const posts=Object.fromEntries(Object.entries(previous).filter(([no,p])=>allowed.has(no)&&p.no===no));
-  const priority=['board','tasks','manual','macro'];
-  const order=id=>priority.includes(id)?priority.indexOf(id):10;
   let good=0,bad=0,blocked=0;
   // First collect the small pages in order, then do slow image work. This
   // prevents a long conversion from holding up every other article.
-  const queue=[...allowed].filter(([no])=>process.env.ONLY_MISSING!=='true'||!posts[no]||posts[no].blocks.some(b=>b.large))
-    .sort((a,b)=>order(a[1])-order(b[1]));
+  const queue=collectionQueue(allowed,posts,process.env.ONLY_MISSING==='true');
   const ready=[];
   for(const [i,[no,id]] of queue.entries()){
     if(i)await sleep(1350);
@@ -247,4 +251,4 @@ async function run(dir){
   if(bad&&!good)process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,revisionDay,migrateVideoLabels};
+module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels};

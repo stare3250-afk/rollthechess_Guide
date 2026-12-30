@@ -1,7 +1,11 @@
 'use strict';
 // All placements of the same shortcut use the anchor's native new-tab action.
-const externalGuides=new Set([...catalog.shortcuts.map(([id])=>id),
-  ...catalog.guides.filter(g=>g.inline).map(g=>g.parent),'pc-arca','package']);
+const externalGuides=new Set(['pc-arca','package']);
+for(const [id] of catalog.shortcuts){
+  externalGuides.add(id);
+  externalGuides.add(guideId(id));
+}
+const articlePairs=new Map(catalog.guides.filter(g=>g.inline&&!externalGuides.has(g.id)).map(g=>[g.parent,g]));
 const phoneStamps=(g,small=false)=>window.guideStamps?.(g,small)||'';
 function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){
   if(externalGuides.has(g.id))return '';
@@ -20,6 +24,8 @@ function phoneFrame(g,mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.u
   return '';
 }
 function phoneRelated(g){
+  const pair=articlePairs.get(g.id);
+  if(pair)return [{...g,title:pair.inline[1]},pair];
   if(g.audience==='contents'){
     const menu=contentByGuide.get(g.id);
     if(menu?.rows.length>1)return menu.rows.filter(row=>row!==g);
@@ -214,8 +220,13 @@ function startPhone(){
       }).join('')).join('');
     }
     const term=clean(text);
-    return links(phoneRelated(g).filter(row=>clean(row.short||row.title).includes(term)&&(!text.includes('*')||row.title.includes('*'))));
+    return links(phoneRelated(g).filter(row=>clean(row.short||row.title).includes(term)&&(!text.includes('*')||(row.sourceName||row.title).includes('*'))));
   }
+  window.refreshPhoneLetters=()=>{
+    if(!dialog.open||current?.id!=='treasure')return;
+    const input=screen.querySelector('.phone-note input');
+    if(input)screen.querySelector('.phone-related').innerHTML=phoneIndex(current,input.value)||'<p>검색어를 줄여 보세요.</p>';
+  };
   function summary(g){
     const set=collections.get(g.id);
     const picture=illustration(g,true)||illustration(byId.get(g.parent),true);
@@ -224,7 +235,7 @@ function startPhone(){
     return `<section class="phone-note">
       ${picture}<h3>${esc(g.title)}</h3>${phoneStamps(g)}<p>${esc(g.id==='pve'?set.hint:g.summary)}</p>
       ${isVideo?`<a class="phone-video" ${ext(g.url)}>영상에서 보기 ${svg('out')}</a>`:''}
-      <h4>${set?set.label:g.id==='beginner'?'기존 목차':'함께 볼 공략'}</h4>
+      <h4>${set?set.label:articlePairs.has(g.id)?'글 선택':g.id==='beginner'?'기존 목차':'함께 볼 공략'}</h4>
       ${set?`<input type="search" placeholder="${set.placeholder}" aria-label="${set.placeholder}" maxlength="50">`:''}
       <div class="phone-related">${rows}</div>
     </section>`;
@@ -269,6 +280,7 @@ function startPhone(){
     source.href=g.url;
     actions.hidden=false;
     screen.innerHTML=summary(g);
+    if(g.id==='treasure'&&typeof quickBook!=='undefined')quickBook.load();
     mode.hidden=!url;
     if(url){
       frame=document.createElement('iframe');
@@ -282,7 +294,7 @@ function startPhone(){
     }
     // The full directory already has separate expandable chapter lists.
     // Its title links open the article immediately, with 목차 still available.
-    showText(!url||g.id==='pve'||(!direct&&(collections.has(g.id)||g.id==='beginner')));
+    showText(!url||g.id==='pve'||(!direct&&(collections.has(g.id)||articlePairs.has(g.id)||g.id==='beginner')));
   }
   function open(g=null,direct=false,restore=false){
     if(closing)return;
@@ -310,7 +322,7 @@ function startPhone(){
     const g=byId.get(link.dataset.guide);
     if(!g||externalGuides.has(g.id)||(g.id==='pve'&&!dialog.open))return;
     e.preventDefault();
-    open(g,Boolean(link.closest('.guide-list')));
+    open(g,articlePairs.has(g.id)?link.dataset.pair===undefined:Boolean(link.closest('.guide-list')));
   }
   content.addEventListener('click',follow);
   screen.addEventListener('click',recordVisit);

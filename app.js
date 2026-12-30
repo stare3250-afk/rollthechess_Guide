@@ -28,7 +28,7 @@ const searchableGuides=catalog.guides.filter(g=>!g.inline);
 const guides=searchableGuides.filter(g=>g.id!=='pve');
 const byId=new Map(catalog.guides.map(g=>[g.id,g]));
 const inlineLinks=new Map(catalog.guides.filter(g=>g.inline).map(g=>[g.parent,g]));
-const guideId=id=>byId.get(id)?.inline?byId.get(id).parent:id;
+const guideId=id=>byId.get(id)?.inline?byId.get(id).parent:letterAliases.get(id)||id;
 // The catalog ships with publication dates, so the first paint and offline
 // lists agree. A later edit or a fresh reader download never promotes a post.
 const publishedOn=g=>g.date||catalog.pveInfo[g.id]?.date||'';
@@ -61,19 +61,123 @@ function letterSource(url){
   const seconds=Number(url.match(/[?&]t=(\d+)s/)?.[1]);
   return seconds?'영상 '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'부터':'영상';
 }
-for(const [id,set] of collections){
+function collectionRow(id,row){
   const parent=byId.get(id);
-  if(!parent){for(const row of set.rows)suspended.add(row.id);collections.delete(id);continue;}
-  set.rows=set.rows.filter(row=>!suspended.has(row.id)).map(row=>{
-    const letter=id==='treasure';
-    const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
-      title:letter?row.title+' · 애장품 편지':row.title,
-      summary:row.summary||(letter?letterSource(row.url):'뉴비 성장 길라잡이'),tags:row.tags||(letter?'사도별 편지':'성장 연재')};
-    if(id==='pve')child.summary=[row.mode,row.author,row.date].join(' · ');
-    byId.set(row.id,child);
-    return child;
-  });
+  const letter=id==='treasure';
+  const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
+    title:letter?row.title+' · 애장품 편지':row.title,
+    summary:row.summary||(letter?letterSource(row.url):'뉴비 성장 길라잡이'),tags:row.tags||(letter?'사도별 편지':'성장 연재')};
+  if(id==='pve')child.summary=[row.mode,row.author,row.date].join(' · ');
+  byId.set(row.id,child);
+  return child;
 }
+for(const [id,set] of collections){
+  if(!byId.has(id)){for(const row of set.rows)suspended.add(row.id);collections.delete(id);continue;}
+  set.rows=set.rows.filter(row=>!suspended.has(row.id)).map(row=>collectionRow(id,row));
+}
+// Read only the named links in the gallery's letter index. Never follow the
+// author's URLs here. Build fresh destinations from the post/video ID and time.
+function letterUrl(raw){
+  if(typeof raw!=='string'||raw.length>2048)return '';
+  let u;
+  try{u=new URL(raw)}catch{return ''}
+  if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port)return '';
+  const host=u.hostname;
+  if(['gall.dcinside.com','m.dcinside.com'].includes(host)){
+    const no=u.pathname.match(/^\/(?:board\/)?rollthechess\/(\d+)\/?$/)?.[1]||
+      (/^\/(?:mgallery\/)?board\/view\/?$/.test(u.pathname)&&u.searchParams.get('id')==='rollthechess'&&u.searchParams.get('no'));
+    return /^\d{1,10}$/.test(no)?'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no='+no:'';
+  }
+  if(!['youtu.be','youtube.com','www.youtube.com','m.youtube.com'].includes(host))return '';
+  const video=host==='youtu.be'?u.pathname.slice(1):u.pathname==='/watch'?u.searchParams.get('v'):
+    u.pathname.match(/^\/(?:shorts|embed|v)\/([\w-]+)\/?$/)?.[1];
+  if(!video||!/^[-\w]{11}$/.test(video))return '';
+  const t=u.searchParams.get('t')||u.searchParams.get('start')||'0';
+  const m=t.match(/^(?:(\d+)h)?(?:(\d+)m)?(\d+)s?$/);
+  if(!m)return '';
+  const sec=Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]);
+  if(!Number.isSafeInteger(sec)||sec>86400)return '';
+  return 'https://www.youtube.com/watch?v='+video+(sec?'&t='+sec+'s':'');
+}
+function letterEntries(post){
+  const parent=byId.get('treasure');
+  if(!parent||post?.no!==String(galleryNumber(parent))||!Array.isArray(post.blocks))return [];
+  const entries=[];
+  for(const b of post.blocks){
+    if(!Array.isArray(b?.line))continue;
+    if(b.line.some(s=>s.text?.includes('보다시피 링크')))break;
+    let last;
+    for(const s of b.line){
+      const url=letterUrl(s.href);
+      if(!url){last=null;continue;}
+      if(last?.url===url)last.name+=s.text;
+      else entries.push(last={name:s.text,url});
+    }
+  }
+  // A truncated page or unrelated post must not replace a working directory.
+  const known=new Set(catalog.letters.map(row=>letterUrl(row.url)));
+  const matches=new Set(entries.map(e=>e.url).filter(url=>known.has(url)));
+  return matches.size>=known.size/2?entries:[];
+}
+const letterCache='rollthechess.letters.1';
+const letterAliases=new Map();
+const letterKey=name=>name.normalize('NFKC').replace(/\s/g,'');
+const autoId=name=>'letter-auto-'+Array.from(letterKey(name),c=>c.codePointAt(0).toString(16)).join('-');
+function mergeLetters(entries){
+  const set=collections.get('treasure');
+  if(!set||!Array.isArray(entries)||!entries.length||entries.length>600)return false;
+  const names=new Map(),urls=new Map();
+  for(const row of set.rows){
+    names.set(letterKey(row.short),row);
+    if(row.sourceName)names.set(letterKey(row.sourceName),row);
+    urls.set(letterUrl(row.url),row);
+  }
+  const reserved=new Set([...catalog.guides,...catalog.held,...catalog.chapters,...catalog.bosses,...catalog.legacyBosses,
+    ...catalog.letters.filter(g=>suspended.has(g.id))].map(g=>letterUrl(g.url)));
+  const incoming=new Set(entries.map(e=>letterUrl(e?.url)));
+  const fresh=[],seen=new Set();
+  let changed=false;
+  for(const e of entries){
+    if(typeof e?.name!=='string')continue;
+    const name=e.name.trim().normalize('NFKC').replace(/\s+/g,' '),url=letterUrl(e.url);
+    if(!url||reserved.has(url)||!/^[가-힣][가-힣A-Za-z0-9 ()·.-]{0,22}\*?$/.test(name)||/기록소|모음집|바로가기|그림$/.test(name))continue;
+    const key=letterKey(name),id=autoId(name);
+    const row=urls.get(url)||names.get(key);
+    if(row){
+      if(row.id!==id)letterAliases.set(id,row.id);
+      if(urls.has(url)||seen.has(row.id)||incoming.has(letterUrl(row.url)))continue;
+      urls.delete(letterUrl(row.url));
+      row.url=url;
+      if(!catalog.letters.find(g=>g.id===row.id)?.summary)row.summary=letterSource(url);
+      urls.set(url,row);seen.add(row.id);changed=true;
+    }else{
+      if(byId.has(id)||suspended.has(id))continue;
+      const child=collectionRow('treasure',{id,title:name,url});
+      fresh.push(child);seen.add(id);names.set(key,child);urls.set(url,child);changed=true;
+    }
+  }
+  set.rows.unshift(...fresh);
+  return changed;
+}
+// Restore additions before resolving bookmarks and recent links on a cold visit.
+try{mergeLetters(JSON.parse(localStorage.getItem(letterCache)||'[]'))}catch{}
+window.syncLetterIndex=post=>{
+  if(!mergeLetters(letterEntries(post)))return false;
+  const set=collections.get('treasure'),base=new Map(catalog.letters.map(g=>[g.id,g.url]));
+  const changes=set.rows.filter(g=>g.url!==base.get(g.id)).map(g=>({name:g.short,url:g.url}));
+  try{localStorage.setItem(letterCache,JSON.stringify(changes))}catch{}
+  for(const panel of content.querySelectorAll('.reading[data-collection="treasure"]')){
+    panel.querySelector('summary b').textContent=set.rows.length+set.unit;
+    if(panel.open){
+      const list=panel.querySelector('.reading-list'),top=list.scrollTop;
+      filterReading(panel);
+      list.scrollTop=top;
+    }
+  }
+  window.refreshPhoneLetters?.();
+  if((query.value.trim()||location.hash==='#saved')&&!content.querySelector('.reading[open]'))render(false);
+  return true;
+};
 // Entries no longer featured can still be opened from old bookmarks.
 if(byId.has('pve'))for(const old of catalog.legacyBosses){
   byId.set(old.id,{...old,parent:'pve',part:true,short:old.title,topics:['battle'],audience:'pve'});
@@ -149,7 +253,7 @@ function readHistory(){
     recording=localStorage.getItem(preferenceKey)!=='off';
     const ids=JSON.parse(localStorage.getItem(historyKey)||'[]');
     recent=[];
-    if(Array.isArray(ids))for(const id of ids){
+    if(Array.isArray(ids))for(const id of ids.map(id=>letterAliases.get(id)||id)){
       if(byId.has(id)&&!recent.some(other=>guideId(other)===guideId(id)))recent.push(id);
       if(recent.length===previewLimit)break;
     }
@@ -288,7 +392,7 @@ const homeHints={
   tasks:'성물함 수령부터 모험회 파견까지',
   elief:'침략·대충돌 보상과 무료 패키지',
   board:'황크 효과와 관문별 비용',
-  macro:'매크로 다운로드와 사용법'
+  macro:'매크로·매뉴얼과 실행 도우미'
 };
 // Keep the three positions and the heading link stable for this visit to Home.
 let homeShelf=null;
@@ -308,7 +412,7 @@ function pinShelf({picks,mixed,hasSaved}=shelfSelection()){
       const hint=homeHints[id]||g.summary;
       const copy=mobile?.matches?title:`<div class="entry-copy">${title}${hint?'<small>'+esc(hint)+'</small>':''}</div>`;
       return `<article class="pin ${ribbonTheme(g)}">
-        <a ${guideLink(g)} title="${esc(g.title)}">
+        <a ${id==='macro'&&inlineLinks.has(id)?'data-guide="macro" data-pair href="#topic/start/newbie"':guideLink(g)} title="${esc(g.title)}">
           <span class="pin-image">${illustration(g,true)||shortcutIcon(id)||supplement(g)||svg('home')}</span>
           ${copy}${stamps(g,true)}
         </a>
@@ -645,7 +749,7 @@ function filterReading(panel){
   const set=collections.get(panel.dataset.collection);
   const input=panel.querySelector('input');
   const term=clean(input.value);
-  const rows=set.rows.filter(g=>matchesTerm(clean(g.short),term)&&(!input.value.includes('*')||g.short.includes('*')));
+  const rows=set.rows.filter(g=>matchesTerm(clean(g.short),term)&&(!input.value.includes('*')||(g.sourceName||g.short).includes('*')));
   panel.querySelector('output').textContent=rows.length+set.unit;
   const list=panel.querySelector('.reading-list');
   list.innerHTML=rows.map(g=>`<div class="reading-row">
@@ -663,6 +767,7 @@ content.addEventListener('toggle',e=>{
   if(!panel.dataset.collection||!panel.matches('details'))return;
   if(panel.open){
     filterReading(panel);
+    if(panel.dataset.collection==='treasure'&&typeof quickBook!=='undefined')quickBook.load();
     pulse(panel.querySelector('.reading-body'),[{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],180);
   }else panel.querySelector('.reading-list').replaceChildren();
 },true);
@@ -735,15 +840,18 @@ function item(g,n=0,showAudience=false,includePanel=true){
   const art=illustration(g);
   const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplementPicture(g)||supplement(g);
   const alternative=inlineLinks.get(g.id);
-  if(alternative)return `<div class="result paired-guide">
-    ${thumb}<div class="paired-body">
-      <strong>${badge}${esc(g.title)}</strong>
-      ${stamps(g)}<div class="paired-actions">
-        <a ${guideLink(alternative)}>${esc(alternative.inline[0])}${stamps(alternative,true,false)}${svg('out')}</a>
-        <a ${guideLink(g)}>${esc(alternative.inline[1])}${svg('out')}</a>
-      </div>
-    </div>${saveButton(g)}
-  </div>`;
+  if(alternative){
+    const external=sourceKind(g);
+    const action=(row,label)=>`<a ${guideLink(row)}>${esc(label)}${row===g&&external?'':stamps(row,true,false)}${svg('out')}</a>`;
+    const primary=action(g,alternative.inline[1]),secondary=action(alternative,alternative.inline[0]);
+    return `<div class="result paired-guide">
+      ${thumb}<div class="paired-body">
+        <strong>${badge}${esc(g.title)}</strong>
+        ${external?stamps(g):'<small>'+esc(g.summary)+'</small>'}
+        <div class="paired-actions">${external?secondary+primary:primary+secondary}</div>
+      </div>${saveButton(g)}
+    </div>`;
+  }
   const context=isGuideNote(g)?`<span class="note-parent">${esc(byId.get(g.parent).title)}</span>`:'';
   return `<div class="result${g.parent?' supplement':''}">
     <a ${guideLink(g)}>${thumb}<div>${context}<strong>${esc(g.title)}</strong>
@@ -952,7 +1060,7 @@ function matchParts(text){
     if(!term)continue;
     for(const g of set.rows){
       const name=clean(g.short);
-      if((name===term||term.length>=2&&matchesWords(g.short,term))&&(!text.includes('*')||g.short.includes('*')))found.push(g);
+      if((name===term||term.length>=2&&matchesWords(g.short,term))&&(!text.includes('*')||(g.sourceName||g.short).includes('*')))found.push(g);
     }
   }
   return found;

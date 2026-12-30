@@ -25,7 +25,7 @@ const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{.
   localStorage:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)},setInterval(){},pulse(){},canMove:()=>false,
   svg:()=>'',illustration:()=>'',shortcutIcon:()=>'',guideLink:g=>'data-guide="'+g.id+'"',ext:()=>'',esc:s=>s,clean:s=>s.trim(),recordVisit(){},
   unmodified:e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey,studyIds:[],recording:true,recent:[],
-  catalog:data,guides:data.guides.filter(g=>!g.inline),guideId:id=>id==='recommend'?'pick':id,
+  catalog:data,guides:data.guides.filter(g=>!g.inline),guideId:id=>data.guides.find(g=>g.id===id&&g.inline)?.parent||id,
   byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
 const mobile=ctx.window,stack=[{guideRelease:'known'}];
@@ -52,7 +52,7 @@ assert.deepEqual(ctx.phoneRelated(ctx.byId.get('upgrade')).map(g=>g.id),['garden
 assert.equal(ctx.phoneFrame(ctx.byId.get('tasks'),false),'https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403#container');
 const button=phone=>dialog.emit('click',{target:{closest:()=>({...element(),dataset:{phone}})}});
 function click(id,options={}){
-  const link={hash:options.hash,dataset:{guide:id,original:options.original},closest:selector=>selector==='.guide-list'&&options.directory};
+  const link={hash:options.hash,dataset:{guide:id,original:options.original,pair:options.pair},closest:selector=>selector==='.guide-list'&&options.directory};
   const event={button:0,target:{closest:()=>link},defaultPrevented:false,preventDefault(){this.defaultPrevented=true},...options};
   (options.inPhone?screen:content).emit('click',event);
   return event.defaultPrevented;
@@ -104,6 +104,15 @@ button('close');assert.ok(click('rank'));assert.match(screen.innerHTML,/12랭크
 assert.ok(click('level'));assert.match(screen.innerHTML,/40지/);assert.ok(screen.child.hidden);
 button('mode');assert.match(screen.child.src,/2859655$/);
 assert.ok(!ctx.byId.has('food'));
+button('close');
+assert.ok(click('macro',{pair:''}));
+assert.ok(screen.child.hidden);
+assert.match(screen.innerHTML,/data-guide="macro"[\s\S]+data-guide="macro-helper"/);
+assert.ok(click('macro-helper',{inPhone:true}));
+assert.equal(screen.child.src,'https://m.dcinside.com/board/rollthechess/3687730');
+assert.ok(click('macro',{inPhone:true}));
+assert.match(screen.child.src,/2569557$/);
+assert.ok(!screen.child.hidden);
 button('close');
 for(const id of [...data.shortcuts.map(([id])=>id),'pc-arca','package','pick']){
   assert.equal(ctx.phoneFrame(ctx.byId.get(id)),'');

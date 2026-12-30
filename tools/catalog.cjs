@@ -114,7 +114,8 @@ function validate(data){
       requireThat(Array.isArray(g.inline)&&g.inline.length===2&&g.inline.every(validText)&&
         parent&&!parent.parent&&parent.audience===g.audience&&parent.topics.join()===g.topics.join()&&
         guides.filter(x=>x.inline&&x.parent===g.parent).length===1&&
-        data.shortcuts.some(([id])=>id===g.id),'통합 바로가기 확인 '+g.id);
+        (data.shortcuts.some(([id])=>id===g.id)||(galleryPost(parent)&&galleryPost(g))),
+        '통합 공략 링크 확인 '+g.id);
     }
     for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline'].includes(k),'알 수 없는 항목 '+k);
   }

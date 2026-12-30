@@ -14,10 +14,14 @@ const quickBook=(()=>{
     }catch{return ''}
   }
   const known=new Map();
-  for(const g of byId.values()){
-    const no=number(g.url);
-    if(no)known.set(no,g);
+  function indexGuides(){
+    known.clear();
+    for(const g of byId.values()){
+      const no=number(g.url);
+      if(no)known.set(no,g);
+    }
   }
+  indexGuides();
   function load(){
     if(pending&&Date.now()<until)return pending;
     until=Date.now()+15*60000;
@@ -27,6 +31,8 @@ const quickBook=(()=>{
         if(!r.ok)throw Error();
         const book=await r.json();
         if(book?.version!==1||!book.posts)throw Error();
+        const no=number(byId.get('treasure')?.url);
+        if(no&&valid(book.posts[no],no)&&window.syncLetterIndex?.(book.posts[no]))indexGuides();
         window.applyGuideRevisions?.(known,book.posts);
         return book.posts;
       }).catch(()=>{until=Date.now()+60000;return {}}).finally(()=>clearTimeout(timer));

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
-const {extract,encode,images,records,safe,revisionDay}=require('./dc-book.cjs');
+const {extract,encode,images,records,collectionQueue,safe,revisionDay}=require('./dc-book.cjs');
 const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
 const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
 test('갱신일은 원문 제목·본문·그림이 달라진 한국 날짜만 기록',()=>{
@@ -27,6 +27,16 @@ test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번�
   for(const held of cat.held||[])assert.ok(![...all.values()].includes(held.id));
   assert.equal(records(cat,['2628374']).size,all.size-1);
   assert.equal(records({...cat,guides:[...cat.guides,...cat.guides]},[]).size,all.size);
+});
+test('추가분만 수집할 때도 편지 모음집은 갱신하고, 두 매크로 원문은 따로 수집',()=>{
+  const allowed=records(cat,[]);
+  assert.equal(allowed.get('3687730'),'macro-helper');
+  assert.equal(allowed.get('2569557'),'macro');
+  const posts=Object.fromEntries([...allowed.keys()].map(no=>[no,{blocks:[]}]));
+  delete posts['3687730'];
+  assert.deepEqual(collectionQueue(allowed,posts,true),[['3877086','treasure'],['3687730','macro-helper']]);
+  assert.equal(collectionQueue(allowed,posts,false).length,allowed.size);
+  assert.deepEqual(collectionQueue(records(cat,['3877086']),posts,true),[['3687730','macro-helper']]);
 });
 test('본문 밖 댓글, 로딩 GIF, 그림 안내와 실행 코드 제외',()=>{
   const html='<div class="gallview_head"><span class="title_subject">공략</span><span class="nickname">작성자</span><span class="gall_date">2026.12.24</span></div>'+

@@ -42,7 +42,7 @@ const catalog = {
       "rows": [
         [
           "리세 매크로",
-          "설치 · 사용법",
+          "매크로 · 실행 도우미",
           "macro"
         ],
         [
@@ -118,7 +118,8 @@ const catalog = {
   ],
 
   "guides": [
-    {"id":"macro","audience":"newbie","imageX":34,"title":"리세 매크로","topics":["start","tools"],"summary":"다운로드 링크와 사용 매뉴얼","tags":"리세마라 자동 매크로 자동리세 다운로드 매뉴얼","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2569557","section":"reroll","no":1,"date":"2025.10.12"},
+    {"id":"macro","audience":"newbie","imageX":34,"title":"리세 매크로","topics":["start","tools"],"summary":"매크로 글에서 스크립트를 받고, 도우미에서 실행할 수 있어요.","tags":"리세마라 자동 매크로 자동리세 다운로드 매뉴얼 볼농쭉빵","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2569557","section":"reroll","no":1,"date":"2025.10.12"},
+    {"id":"macro-helper","parent":"macro","inline":["리세 도우미","매크로·매뉴얼"],"audience":"newbie","title":"리세 도우미","topics":["start","tools"],"summary":"기존 리세 매크로의 XML 스크립트를 실행하는 도우미와 설정 방법","tags":"리세마라 리세매크로 리세도우미 실행기 구동기 패트리샤 XML","url":"https://m.dcinside.com/board/rollthechess/3687730","date":"2026.09.10","checked":"2026-12-30"},
     {"id":"manual","audience":"newbie","imageX":51,"title":"손리세 방법","topics":["start"],"summary":"손리세 순서와 이륙 기준 · 2026.10.27 기준","tags":"리세 손리세 수동 수동리세 이륙","url":"https://gall.dcinside.com/rollthechess/2631593","section":"reroll","no":2,"date":"2025.10.27"},
     {"id":"pick","audience":"newbie","imageX":50,"title":"사도 추천·스킬 가이드","topics":["start","hero","tools"],"summary":"리세 추천과 스킬 효과·어사이드 검색","tags":"스킬표 추천표 리세마라 사도추천 리세·스킬·사도 추천 가이드 사추 스작 스킬작 스킬 효과","url":"https://mediate1082.github.io/trickcal-guide/","section":"reroll","no":3},
     {"id":"recommend","parent":"pick","inline":["리세 추천","스킬 정보"],"audience":"newbie","title":"리세 사도 추천","topics":["start","hero","tools"],"summary":"리세마라 때 고를 사도 비교","tags":"손리세 추천표 리세마라 픽 캐릭터","url":"https://mediate1082.github.io/trickcal-guide/recommend.html"},
@@ -293,7 +294,7 @@ const catalog = {
   ],
 
   "letters": [
-    {"id":"letter-140","title":"크레페(맛들림)","summary":"크레페(맛들림)의 편지와 애장품 영상 · 디시 원문","tags":"사도별 편지 애장품 크레페 맛들림 맛레페 기록소 영상 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4054942","date":"2026.12.29","checked":"2026-12-29"},
+    {"id":"letter-140","title":"크레페(맛들림)","sourceName":"크레페","summary":"크레페(맛들림)의 편지와 애장품 영상 · 디시 원문","tags":"사도별 편지 애장품 크레페 맛들림 맛레페 기록소 영상 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4054942","date":"2026.12.29","checked":"2026-12-29"},
     {"id":"letter-001","title":"네르","url":"https://www.youtube.com/watch?v=ttbfX7RK1TQ"},
     {"id":"letter-002","title":"네르*","url":"https://www.youtube.com/watch?v=pNIuW0DcvjI"},
     {"id":"letter-003","title":"리코타","url":"https://www.youtube.com/watch?v=pLLdbh5kZRA"},
@@ -432,7 +433,7 @@ const catalog = {
     {"id":"letter-136","title":"티그","url":"https://www.youtube.com/watch?v=DDuaZLQe8S8"},
     {"id":"letter-137","title":"티그*","url":"https://www.youtube.com/watch?v=Hka-RYjDHak"},
     {"id":"letter-138","title":"요미","url":"https://www.youtube.com/watch?v=-jF_qVf7UvA&t=997s"},
-    {"id":"letter-139","title":"비비(신성)","url":"https://www.youtube.com/watch?v=YwwgiSsZPI8"}
+    {"id":"letter-139","title":"비비(신성)","sourceName":"비비*","url":"https://www.youtube.com/watch?v=YwwgiSsZPI8"}
   ],
 
   "official": [

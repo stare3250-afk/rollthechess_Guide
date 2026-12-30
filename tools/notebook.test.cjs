@@ -24,7 +24,7 @@ function setup(storage,tabStorage=store,reduce=true){
   const window=element();
   window.matchMedia=q=>({matches:reduce&&q.includes('prefers-reduced-motion'),addEventListener(){}});
   document.querySelector('#tabs').querySelectorAll=()=>Array.from({length:4},element);
-  const env={document,window,location:{hash:'#home'},localStorage:storage,sessionStorage:tabStorage,
+  const env={document,window,URL,location:{hash:'#home'},localStorage:storage,sessionStorage:tabStorage,
     matchMedia:()=>({matches:reduce}),setTimeout:()=>0,clearTimeout(){}};
   vm.createContext(env);
   vm.runInContext(read('catalog.js')+'\n'+read('apostles.js')+'\n'+read('app.js'),env);
@@ -127,8 +127,18 @@ for(const view of ['beginner()','all("start","newbie")','all("hero")','all("tool
   const html=run(view);
   assert.deepEqual(cardIds(html).filter(id=>['pick','recommend'].includes(id)),['pick']);
   assert.deepEqual(linked(html).filter(id=>['pick','recommend'].includes(id)),['recommend','pick']);
-  assert.equal((html.match(/class="result paired-guide"/g)||[]).length,1);
+  assert.equal((html.match(/class="result paired-guide"/g)||[]).length,
+    ['beginner()','all("start","newbie")','all("tools")'].includes(view)?2:1);
 }
+for(const view of ['beginner()','mobileStudy()','all("start","newbie")','all("tools")','results("리세 매크로")','results("리세 도우미")','results("패트리샤")']){
+  const html=run(view);
+  assert.deepEqual(cardIds(html).filter(id=>id.startsWith('macro')),['macro']);
+  assert.deepEqual(linked(html).filter(id=>id.startsWith('macro')),['macro','macro-helper']);
+  assert.match(html,/data-guide="macro-helper" href="https:\/\/m\.dcinside\.com\/board\/rollthechess\/3687730"/);
+  assert.match(html,/data-guide="macro" href="[^"]*no=2569557"/);
+}
+assert.match(front,/data-guide="macro" data-pair/);
+assert.equal(run('guideId("macro-helper")'),'macro');
 assert.match(run('beginner()'),/pick\.webp[^>]*><span class="number">03<\/span>/);
 db.set(run('key'),'["pick","tasks","recommend"]');
 db.set(run('historyKey'),'["recommend","pick","tasks"]');
@@ -463,7 +473,8 @@ db.set(run('key'),JSON.stringify(['tasks','manual','board','macro']));
 run('readSaved()');
 assert.equal(run('pinShelf()').match(/data-guide=/g).length,3);
 assert.doesNotMatch(run('pinShelf()'),/data-guide="tasks"/);
-assert.equal(run('bookmarkPage()').match(/data-guide=/g).length,4);
+assert.deepEqual(cardIds(run('bookmarkPage()')),['macro','board','manual','tasks']);
+assert.deepEqual(linked(run('bookmarkPage()')),['macro','macro-helper','board','manual','tasks']);
 assert.deepEqual(artIds(run('bookmarkPage()')),['macro','board','manual','tasks']);
 assert.deepEqual(artIds(run('pinShelf()')),['macro','board','manual']);
 assert.match(run('home()'),/class="starter" href="#begin"/);
@@ -765,6 +776,55 @@ function newsBadges(){
   assert.deepEqual(unread(offline),['note','patch']);
 }
 newsBadges();
+
+function letterSync(){
+  const data=new Map();
+  const storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};
+  const check=setup(storage);
+  const original=check('catalog.letters');
+  const lines=Array.from(original,g=>({line:[{text:g.sourceName||g.title,href:g.url}]}));
+  const post={no:'3877086',blocks:lines};
+  const apply=check('window.syncLetterIndex');
+  const rows=check('collections.get("treasure").rows');
+  assert.equal(apply(post),false);
+  // The original sometimes breaks one name across two styled anchors.
+  const split=lines.find(b=>b.line[0].text==='바리에');
+  split.line=['바','리에'].map(text=>({text,href:split.line[0].href}));
+  assert.equal(apply(post),false);
+  assert.equal(rows.length,original.length);
+  assert.deepEqual(linked(check('results("비비* 편지")')),['letter-139']);
+  const added={line:[
+    {text:'테스트별',href:'https://youtu.be/abcdefghijk?t=1m12s&si=share'},
+    {text:' / '},{text:'다른표기',href:'https://www.youtube.com/watch?v=abcdefghijk&t=72s'},
+    {text:'테스트별*',href:'https://m.dcinside.com/board/rollthechess/9999001'},
+    {text:'외부',href:'https://youtu.be.example.org/abcdefghijk'},
+    {text:'다른갤',href:'https://m.dcinside.com/board/other/123'},
+    {text:'<태그>',href:'https://youtu.be/aaaaaaaaaaa'},
+    {text:'기록소',href:'https://gall.dcinside.com/rollthechess/3825523'}
+  ]};
+  assert.equal(apply({no:'3877086',blocks:[added]}),false);
+  assert.equal(apply({no:'123',blocks:[...lines,added]}),false);
+  lines.push(added);
+  const marie=lines.find(b=>b.line[0].text==='마리');
+  marie.line[0].href='https://youtu.be/-jF_qVf7UvA?t=271';
+  assert.ok(apply(post));
+  assert.equal(apply(post),false);
+  assert.equal(rows.length,original.length+2);
+  const [video,dc]=rows;
+  assert.equal(video.summary,'영상 1:12부터');
+  assert.match(dc.url,/rollthechess&no=9999001$/);
+  assert.equal(check('byId.get("letter-005").summary'),'영상 4:31부터');
+  assert.deepEqual(linked(check('results("테스트별 편지")')),[video.id,dc.id]);
+  const ids=JSON.stringify([video.id,dc.id,'letter-005']);
+  data.set(check('key'),ids);data.set(check('historyKey'),ids);
+  const cold=setup(storage);
+  assert.equal(cold('collections.get("treasure").rows.length'),original.length+2);
+  assert.match(cold('bookmarkPage()'),/영상 4:31부터/);
+  assert.match(cold('bookmarkPage()'),/abcdefghijk&amp;t=72s/);
+  assert.deepEqual(Array.from(cold('recent')),JSON.parse(ids));
+  assert.equal(cold('window.syncLetterIndex')({no:'3877086',blocks:[]}),false);
+}
+letterSync();
 
 feedback().then(()=>console.log('목차·검색·책갈피·공식 소식 읽음 표시, 터치, 호버, 새 탭 및 저장 차단 시 모션 설정, 테이프 고정과 착지 위치, 전환 중단 검사 통과'))
   .catch(error=>{console.error(error);process.exitCode=1;});

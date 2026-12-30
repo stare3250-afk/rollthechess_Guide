@@ -644,23 +644,24 @@ html[data-view=home] .toc #home-stats .record-source{color:var(--quiet)}
 .study-tile .reading summary{font-size:.8125rem;min-height:40px;gap:4px;padding:3px}
 .study-tile .reading summary .icon:first-child{display:none}
 .study-tile .reading summary b{font-size:.75rem;padding:3px}
-.study-tile:has(.paired-guide,.reading[open]),.study-tile.with-tools,
+.study-tile:has(.paired-guide,.reading[open]),.study-tile:is(.with-tools,:has(> .result > a[data-guide="manual"])),
 .study-tile:last-child:is(:nth-child(odd),.with-tools:first-child + *){grid-column:1/-1}
-.study-tile>.paired-guide,.study-tile.with-tools>.result>a,
+.study-tile>.paired-guide,.study-tile:is(.with-tools,:has(> .result > a[data-guide="manual"]))>.result>a,
 .study-tile:last-child:is(:nth-child(odd),.with-tools:first-child + *)>.result>a{
   display:flex;align-items:center;gap:12px;flex-direction:row;padding:0 30px 0 0
 }
-.study-tile .paired-guide .thumb,.study-tile.with-tools .thumb,
+.study-tile .paired-guide .thumb,.study-tile:is(.with-tools,:has(> .result > a[data-guide="manual"])) .thumb,
 .study-tile:last-child:is(:nth-child(odd),.with-tools:first-child + *) .thumb{width:32%}
-.study-tile .paired-guide .guide-art,.study-tile.with-tools .guide-art,
+.study-tile .paired-guide .guide-art,.study-tile:is(.with-tools,:has(> .result > a[data-guide="manual"])) .guide-art,
 .study-tile:last-child:is(:nth-child(odd),.with-tools:first-child + *) .guide-art{height:76px}
-.study-tile .paired-actions{flex-wrap:nowrap;gap:6px;margin-top:13px}
+.study-tile .paired-actions{flex-wrap:wrap;gap:6px;margin-top:10px}
 .study-tile .paired-actions a,.study-tools a{
   padding:6px 9px;min-height:34px;gap:5px;background:#f0ebfc;color:#744c9f;
   font:700 .84375rem var(--body);border:0;white-space:nowrap;border-radius:8px
 }
-.study-tile .paired-actions a{flex:none;padding-inline:7px}
+.study-tile .paired-actions a{flex:none;max-width:100%;white-space:normal;padding-inline:7px}
 .study-tile .paired-actions .icon{display:block;width:12px;height:12px}
+.study-tile .paired-actions:has([data-guide="macro-helper"]) .icon{display:none}
 .study-tools{display:flex;gap:8px;margin-top:13px}
 .study-tools>span{display:flex;align-items:center;flex:1;justify-content:space-between;background:#f7f5fc;border-radius:8px}
 .study-tools a{display:flex;align-items:center;flex:1;justify-content:center;padding-inline:4px;gap:4px}

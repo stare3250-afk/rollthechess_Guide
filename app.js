@@ -305,21 +305,90 @@ function sourceStamp(g,kind,compact){
   const {host,publisher,art}=publisherInfo(g);
   return `<span class="stamp offsite" title="${esc(host)}">${art}${compact?'':kind+' · '}${esc(publisher)}</span>`;
 }
-// Use the original publication or a detected edit, never the last fetch.
+// Addition dates belong to the guidebook. Neither a bump nor a reader
+// refresh should promote an existing post in the new arrivals list.
+function newGuides(now=Date.now()){
+  return [...byId.values()].filter(g=>g.added&&recentRevision(g.added,now,3)&&!suspended.has(g.id))
+    .sort((a,b)=>b.added.localeCompare(a.added)||newestFirst(a,b));
+}
+function additionLabel(g){
+  return contentByGuide.get(g.id)?.name||(g.parent==='pve'?g.mode:g.parent==='treasure'?'편지':audiences.get(g.audience)?.label)||'공략';
+}
+function additionsPanel(list){
+  if(!list.length)return '';
+  const lines=[];
+  let lastDay='';
+  for(const g of list){
+    if(g.added!==lastDay){
+      lastDay=g.added;
+      lines.push(`<h3><time datetime="${lastDay}">${lastDay.slice(5).replace('-','.')} 추가</time></h3>`);
+    }
+    lines.push(`<a ${guideLink(g)}${g.parent==='pve'?' data-original':''}><small>${esc(additionLabel(g))}</small><span>${esc(g.title)}</span>${svg('next')}</a>`);
+  }
+  return `<details class="arrival-note">
+    <summary><strong>새 공략 <b>${list.length}</b></strong><span>${esc(list[0].title)}</span>${svg('next')}</summary>
+    <div class="arrival-links" tabindex="0" role="region" aria-label="오늘 포함 사흘간 추가된 공략">${lines.join('')}</div>
+  </details>`;
+}
+function arrivalBadge(group,count){
+  if(!count)return '';
+  return `<span class="arrival-mark" data-arrival="${esc(group)}" aria-label="새 공략 ${count}편">새 글 ${count}</span>`;
+}
+function arrivalCounts(list){
+  const counts=new Map();
+  const add=id=>counts.set(id,1+(counts.get(id)||0));
+  for(const g of list){
+    add(g.audience);
+    if(sourceKind(g))add('external');
+    const menu=contentByGuide.get(g.id);
+    if(menu)add('activity-'+menu.id);
+  }
+  return counts;
+}
+function updateArrivals(){
+  const holder=content.querySelector('.arrival-slot');
+  const marks=content.querySelectorAll('[data-arrival]');
+  if(!holder&&!marks.length)return;
+  const list=newGuides();
+  if(holder&&holder.dataset.day!==arrivalDay()){
+    const open=holder.querySelector('details')?.open;
+    holder.innerHTML=additionsPanel(list);
+    holder.dataset.day=arrivalDay();
+    if(open&&list.length)holder.querySelector('details').open=true;
+  }
+  const counts=arrivalCounts(list);
+  for(const mark of marks){
+    const count=counts.get(mark.dataset.arrival)||0;
+    mark.hidden=!count;
+    mark.textContent='새 글 '+count;
+    mark.setAttribute('aria-label','새 공략 '+count+'편');
+    const card=mark.closest('[data-cover]');
+    if(card)card.setAttribute('aria-label',card.dataset.baseLabel+(count?' 새 공략 '+count+'편':''));
+  }
+}
+function arrivalDay(){return Math.floor((Date.now()+9*3600000)/86400000).toString()}
+// Original publication dates remain the fallback for the earlier archive.
 const revisions=new Map();
-function recentRevision(date,now=Date.now()){
+function recentRevision(date,now=Date.now(),days=7){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
   const start=Date.parse(date);
   const today=Math.floor((now+9*3600000)/86400000)*86400000;
-  return start<=today&&today-start<7*86400000&&new Date(start).toISOString().slice(0,10)===date?date:'';
+  return start<=today&&today-start<days*86400000&&new Date(start).toISOString().slice(0,10)===date?date:'';
 }
 function updateEntry(g,post){
   const published=typeof post.date==='string'?post.date.replaceAll('.','-'):'';
-  const date=recentRevision(published)||recentRevision(post.revised);
+  const revised=recentRevision(post.revised);
+  if(g.added){
+    if(revised&&revised>g.added)revisions.set(g.id,{date:revised,label:'수정'});
+    return;
+  }
+  const date=recentRevision(published)||revised;
   if(date)revisions.set(g.id,{date,label:date===published?'신규':'수정'});
 }
 function currentEntry(id){
   const entry=revisions.get(id);
+  const added=recentRevision(byId.get(id)?.added);
+  if(added&&!(entry?.label==='수정'&&entry.date>added))return {date:added,label:'신규'};
   return recentRevision(entry?.date)?entry:null;
 }
 function revisionText(entry){return entry?entry.label+' · '+entry.date.slice(5).replace('-','.'):'';}
@@ -344,6 +413,7 @@ window.applyGuideRevisions=(known,posts)=>{
 let revisionTimer;
 function syncRevisions(){
   refreshRevisions();
+  updateArrivals();
   clearTimeout(revisionTimer);
   const day=86400000;
   const wait=day-((Date.now()+9*3600000)%day);
@@ -365,7 +435,7 @@ function stamps(g,compact=false,showSource=true){
   const kind=sourceKind(g),status=statusOf(g),label=marks[status];
   const basis=status==='current'?g.checked:g.basis;
   const entry=currentEntry(g.id);
-  const revision=kind?'':`<time data-revision="${g.id}" title="원문 작성일 또는 수정 확인일"${entry?' datetime="'+entry.date+'"':' hidden'}>${revisionText(entry)}</time>`;
+  const revision=kind?'':`<time data-revision="${g.id}" title="공략집 등록일, 원문 작성일 또는 수정 확인일"${entry?' datetime="'+entry.date+'"':' hidden'}>${revisionText(entry)}</time>`;
   const detail=basis?esc(basis.replaceAll('-','.')):'';
   const suffix=status==='caution'&&!detail.endsWith('기준')?' 기준':'';
   let mark='';
@@ -699,15 +769,16 @@ function home(selection){
     </span>
     <svg aria-hidden="true" class="pencil-arrow" viewBox="0 0 49 29" fill="none"><path d="M3 18Q22 9 45 13M29 3Q36 8 45 13Q39 17 31 25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.7"/><path d="M5 18Q15 12 40 15M32 4L45 13L31 23" stroke="currentColor" opacity=".4" stroke-width="2"/></svg>
   </a>`;
+  const arrivals=`<div class="arrival-slot" data-day="${arrivalDay()}">${additionsPanel(newGuides())}</div>`;
   const shelf=`<section class="pin-shelf">${pinShelf(selection)}</section>`;
   const news=`<section class="lounge-slot" id="home-news" aria-label="트릭컬 공식 소식">${loungeMarkup(lounge)}</section>`;
   const stats='<div id="home-stats"></div>';
   // Keep DOM and keyboard order in sync with each layout.
   const sections=compact?[
-    schedule,starter,partyShortcut(),quickLinks(),shelf,lunch,
+    schedule,starter,arrivals,partyShortcut(),quickLinks(),shelf,lunch,
     `<aside class="home-feed" aria-label="소식과 전투 기록">${news}${stats}</aside>`
   ]:[
-    `<div class="guide-column">${starter}${partyShortcut()}${quickLinks()}${shelf}${news}</div>`,
+    `<div class="guide-column">${starter}${arrivals}${partyShortcut()}${quickLinks()}${shelf}${news}</div>`,
     `<aside class="home-feed" aria-label="일정과 전투 기록">${schedule}${lunch}${stats}</aside>`
   ];
   return `<div class="toc">
@@ -966,6 +1037,7 @@ function bossRow(g){
       <div><strong>${esc(g.title)}</strong>
         <span class="bydate"><span class="boss-source">디시 원문${svg('out')}</span>
           ${type?`<span class="note-label">${type}</span>`:''}<span>${esc(g.author)}</span>
+          <time data-revision="${g.id}"${currentEntry(g.id)?' datetime="'+currentEntry(g.id).date+'"':' hidden'}>${revisionText(currentEntry(g.id))}</time>
           <time class="posted" datetime="${g.date.replaceAll('.','-')}">${date}</time>
         </span>
       </div>
@@ -1286,6 +1358,7 @@ function filmBanner(id,selection){
 function guideCovers(topic,audience){
   const compact=Boolean(topic||audience);
   const current=audience||(topic==='external'?'external':'');
+  const counts=arrivalCounts(newGuides());
   const card=id=>{
     const external=id==='external';
     const g=external?externalCover:audiences.get(id);
@@ -1295,11 +1368,13 @@ function guideCovers(topic,audience){
     const total=compact?'':directoryCount(id)+'편';
     const count=total?`<span class="cover-count">${total}</span>`:'';
     const caption=id==='contents'?contentMenus.map(m=>`<span>${esc(m.name)}</span>`).join(''):esc(g.caption);
+    const added=counts.get(id)||0;
+    const baseLabel=esc(g.name)+(total?' '+total:'')+(active?' 접기':'');
     return `<a class="cover-choice ${g.picture}" data-cover="${id}" href="${href}"
-        aria-label="${esc(g.name)}${total?' '+total:''}${active?' 접기':''}" ${active?'aria-current="page"':''}>
+        aria-label="${baseLabel}${added?' 새 공략 '+added+'편':''}" data-base-label="${baseLabel}" ${active?'aria-current="page"':''}>
         <span class="cover-photo"><img src="${guideArt(g)}" alt="" decoding="async"></span>
         <span class="cover-copy"><strong>${esc(compact?g.label:g.name)}${count}</strong>${compact?'':`<span>${caption}</span>`}</span>
-        <span class="cover-arrow">${svg('next')}</span>
+        ${arrivalBadge(id,added)}<span class="cover-arrow">${svg('next')}</span>
       </a>`;
   };
   const back=`<a class="directory-back" href="#all" aria-label="전체 분류로 돌아가기">${svg('next')}전체</a>`;
@@ -1311,9 +1386,10 @@ function guideCovers(topic,audience){
 }
 function contentPage(current){
   const selected=contentMenus.find(m=>m.id===current);
+  const counts=arrivalCounts(newGuides());
   const entries=(selected?[selected]:contentMenus)
     .map(m=>({...m,rows:[...m.rows].sort(newestFirst)})).sort(newestGroup);
-  const tab=(id,label)=>`<a data-topic="${id}" href="${contentPath(id)}"${id===(selected?.id||'')?' aria-current="page"':''}>${esc(label)}</a>`;
+  const tab=(id,label)=>`<a data-topic="${id}" href="${contentPath(id)}"${id===(selected?.id||'')?' aria-current="page"':''}>${esc(label)}${arrivalBadge('activity-'+id,counts.get('activity-'+id))}</a>`;
   return guideCovers('','contents')+`<section class="guide-list activity-list">
     ${filmBanner('contents',selected&&{label:selected.name,count:selected.rows.length})}
     <nav class="jump" aria-label="콘텐츠 선택">${tab('','전체')}${contentMenus.map(m=>tab(m.id,m.name)).join('')}</nav>

@@ -57,6 +57,10 @@ function validate(data){
   const {guides,official,indexGroups,sections,topics,chapters,letters,bosses,legacyBosses=[],held=[]}=data;
   requireThat(Array.isArray(held),'검토 대기 목록 형식 확인');
   const entries=[...guides,...held];
+  for(const g of [...entries,...bosses,...legacyBosses,...chapters,...letters]){
+    if('added' in g)requireThat(typeof g.added==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(g.added)&&
+      validPostDate(g.added.replaceAll('-','.')),'공략 등록일 오류 '+g.id);
+  }
   for(const g of held)requireThat(g.parent&&!g.section&&validText(g.reviewNote),'보류 글의 원글과 검토 기준 확인 '+g.id);
   for(const g of guides)requireThat(!('reviewNote' in g),'검토가 끝나지 않은 글 '+g.id);
   requireThat([chapters,letters,bosses].every(v=>Array.isArray(v)&&v.length),'성장 연재, 편지 또는 보스 공략 누락');
@@ -117,7 +121,7 @@ function validate(data){
         (data.shortcuts.some(([id])=>id===g.id)||(galleryPost(parent)&&galleryPost(g))),
         '통합 공략 링크 확인 '+g.id);
     }
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline','added'].includes(k),'알 수 없는 항목 '+k);
   }
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);
@@ -237,6 +241,7 @@ function compare(old,data){
       const moved=g.id==='pick'&&g.url==='https://mediate1082.github.io/Trickal-Revive-Skill-Guide-Beta-0.8/'&&
         row.url==='https://mediate1082.github.io/trickcal-guide/';
       requireThat(row.url===g.url||moved,'기존 주소 변경 '+g[key]);
+      if(g.added)requireThat(row.added===g.added,'기존 등록일 변경 '+g[key]);
       requireThat(row.no===g.no,'기존 번호 변경 '+g[key]);
       if(g.imageX!=null)requireThat(row.imageX!=null,'기존 이미지 누락 '+g.id);
       if(g.section)requireThat(row.section===g.section,'입문 분류 변경 '+g[key]);
@@ -245,6 +250,7 @@ function compare(old,data){
 }
 function add(src,input){
   const g=JSON.parse(input);
+  g.added??=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
   const before=parse(src);
   validate(before);
   const end=src.indexOf('\n  ]',src.indexOf('"guides": ['));

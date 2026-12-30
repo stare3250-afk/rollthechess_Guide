@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {missing}=require('./guide-gaps.cjs');
+const {missing,review}=require('./guide-gaps.cjs');
 
 const post=no=>({url:'https://gall.dcinside.com/rollthechess/'+no});
 const data={
@@ -26,4 +26,11 @@ test('조회 실패나 다른 갤러리 주소를 신규 글 없음으로 처리
   for(const rows of [[],[''],['0'],['글번호'],['https://m.dcinside.com/board/other/4055467']]){
     assert.throws(()=>missing(data,[],rows));
   }
+});
+test('끌올된 글은 실제 노출 순서대로 재검토하며 영구 제외나 신규 등록과 분리한다',()=>{
+  const rows=[100,4049299,4057067,101,4053177,109,'https://m.dcinside.com/board/rollthechess/100',104];
+  assert.deepEqual(review(data,['104'],rows),{
+    missing:['4057067','109'],recheck:['100','4049299','4053177'],reserved:['101','104']
+  });
+  assert.throws(()=>review(data,[],[]));
 });

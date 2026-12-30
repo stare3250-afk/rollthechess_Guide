@@ -237,3 +237,60 @@ html[data-theme=dark] #content .guide-stamps .mark-aged{border-color:#896338;bac
   #content .guide-covers.compact:has(.directory-back) .directory-back{padding-right:6px}
   #content .compact a.cover-choice{min-width:0}
 }
+
+/* Guidebook additions share one Korean calendar window across all menus. */
+.arrival-slot:empty{display:none}
+.arrival-note{
+  --arrival-bg:#fff3dd;--arrival-accent:#9d4223;--arrival-edge:#e8c599;
+  margin:14px 0 0;color:var(--ink);background:var(--arrival-bg);
+  border:1px solid var(--arrival-edge);border-radius:12px;overflow:hidden
+}
+html[data-theme=dark] .arrival-note{--arrival-bg:#392f36;--arrival-accent:#ffd694;--arrival-edge:#775745}
+.arrival-note summary,.arrival-links a{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:10px;padding:9px 13px;min-height:44px;cursor:pointer;line-height:1.38
+}
+.arrival-note summary{list-style:none;font:620 .89rem/1.42 var(--body)}
+.arrival-note summary::-webkit-details-marker{display:none}
+.arrival-note summary strong{
+  display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--arrival-accent);
+  font:700 1rem/1.2 var(--title)
+}
+.arrival-note summary b,.expanded .arrival-mark{
+  font:800 12px/1.2 var(--body);border-radius:20px;color:white;background:#b63e2a;
+  padding:3px 7px;white-space:nowrap;letter-spacing:0
+}
+.arrival-note summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arrival-note .icon{width:15px;height:15px;color:var(--arrival-accent)}
+.arrival-note summary .icon{transform:rotate(90deg)}
+.arrival-note[open] summary .icon{transform:rotate(-90deg)}
+.arrival-links{max-height:min(50vh,400px);overflow:auto;overscroll-behavior:contain;background:var(--paper);border-top:1px solid var(--arrival-edge)}
+.arrival-links h3{
+  margin:0;color:var(--arrival-accent);font:750 .8rem/1.4 var(--body);
+  padding:9px 13px 3px
+}
+.arrival-links a{grid-template-columns:5em minmax(0,1fr) auto;font:630 .91rem/1.45 var(--body);color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.arrival-links small{font:650 .77rem/1.35 var(--body);color:var(--pencil)}
+.arrival-links a+a{border-top:1px dashed var(--arrival-edge)}
+.arrival-note :is(summary,a,.arrival-links):focus-visible{outline:2px solid var(--arrival-accent);outline-offset:-3px}
+@media(hover:hover){.arrival-note :is(summary,a):hover{background:color-mix(in srgb,var(--arrival-accent) 9%,transparent)}}
+@media(prefers-reduced-motion:no-preference){.arrival-note summary .icon{transition:transform .18s ease}}
+.arrival-mark{pointer-events:none;position:absolute;z-index:2}
+.expanded .arrival-mark{
+  top:calc(var(--dir-inset) + 6px);left:calc(var(--dir-inset) + 6px);
+  box-shadow:0 0 0 2px #fffefa,0 2px 6px #30170744
+}
+.compact .cover-choice,.activity-list .jump a{position:relative}
+.compact .arrival-mark,.activity-list .jump .arrival-mark{
+  width:7px;height:7px;font-size:0;line-height:0;overflow:hidden;border-radius:50%;
+  top:2px;right:2px;background:#e44635;box-shadow:0 0 0 1px var(--paper)
+}
+.boss-line .bydate time[data-revision]:not([hidden]){margin-top:0}
+@media(max-width:700px){
+  .arrival-note{margin-top:var(--home-gap,12px)}
+  .arrival-note summary,.arrival-links a{padding-inline:10px;gap:7px;font-size:.83rem}
+  .arrival-note summary strong{font-size:.91rem}
+  .arrival-links a{grid-template-columns:4.6em minmax(0,1fr) auto}
+  .arrival-links small{font-size:.72rem}
+  .compact .arrival-mark{width:6px;height:6px;right:0;top:0}
+}

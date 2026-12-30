@@ -34,12 +34,13 @@ for(const changes of [
   {url:'https://gall.dcinside.com/rollthechess/2569557'},
   {url:'https://gall.dcinside.com/mgallery/board/view/?page=3&no=2569557&id=rollthechess'},
   {url:'javascript:void(0)'},{id:'macro'},{topics:['none']},{topics:['hero','hero']},
-  {date:'2026.02.29'},{date:'2026-12-28'},{date:123},
+  {added:'2026-02-29'},{added:'2026.12.30'},{added:123},{date:'2026.02.29'},{date:'2026-12-28'},{date:123},
   {section:'bad'},{checked:'2025-02-30'},{no:15},{title:''},{imageX:50},{imageX:101}
 ])assert.throws(()=>add(src,JSON.stringify({...fake,...changes})));
 for(const mutate of [
   a=>a.retired.push(a.guides.pop().id),a=>a.retired.pop(),
   a=>a.guides.pop(), a=>a.official.pop(), a=>a.letters.pop(), a=>a.chapters.pop(), a=>a.bosses.pop(),a=>a.legacyBosses.pop(), a=>a.guides[0].url='https://example.org/',
+  a=>a.guides.find(g=>g.id==='adventure-4057067').added='2026-12-31',
   a=>a.guides[0].id='renamed',a=>a.guides[0].no=2,a=>delete a.guides[0].imageX
 ]){
   const a=parse(src);
@@ -61,7 +62,8 @@ for(const mutate of [
   a=>a.indexGroups[2].rows[0][2]='#topic/money/common',a=>a.indexGroups[0].rows[0][2]='abyss',
   a=>a.shortcuts[0][0]='missing',a=>a.letters[0].id=a.guides[0].id,
   a=>a.guides.find(g=>g.inline).inline=['리세 추천'],
-  a=>a.guides.find(g=>g.inline).parent='macro',
+  a=>a.guides.find(g=>g.id==='recommend').parent='macro',
+  a=>a.guides.find(g=>g.id==='macro-helper').parent='pick',
   a=>a.pveMenus.clash[0].art='missing',a=>a.pveMenus.frontier[1].art=a.pveMenus.clash[1].art,
   a=>delete a.pveCover,a=>a.pveMenus.frontier[0].ids.pop(),a=>a.pveMenus.frontier[1].ids.push('pve-4041280'),
   a=>a.pveMenus.clash[0].ids.push('missing'),a=>a.pveMenus.frontier[1].id='common',

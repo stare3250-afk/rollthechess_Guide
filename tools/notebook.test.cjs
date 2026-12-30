@@ -298,7 +298,7 @@ const byPublication=ids=>{
 const activities=run('all("","contents")');
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','lab-gold','headquarters','clone-4036194','garden','upgrade','farm']);
+assert.deepEqual(linked(activities),['adventure-4057067','adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','lab-gold','headquarters','clone-4036194','garden','upgrade','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
@@ -691,6 +691,27 @@ async function feedback(){
   assert.equal(ui('renders.length'),0);
   ui('stopTurn()');await last.done;
   assert.deepEqual(Array.from(ui('renders')),['#all/advanced']);
+}
+// A new catalogue link may point to a much older DC post. Refreshing it
+// or bumping it again must never make it a new arrival a second time.
+{
+  const check=setup(store);
+  check('Date.now=()=>Date.parse("2026-12-30T03:00:00Z")');
+  const arrivals=check('newGuides()');
+  assert.equal(arrivals[0].id,'adventure-4057067');
+  assert.equal(arrivals.length,new Set(arrivals.map(g=>g.id)).size);
+  assert.ok(arrivals.some(g=>g.id==='macro-helper'&&g.date==='2026.09.10'));
+  assert.match(check('stamps(byId.get("macro-helper"))'),/신규 · 12.30/);
+  assert.match(check('home()'),/class="arrival-note"[\s\S]*?data-guide="adventure-4057067"/);
+  assert.match(check('all("")'),/data-arrival="contents"/);
+  assert.match(check('all("","contents")'),/data-arrival="activity-adventure"/);
+  assert.match(check('all("","pve")'),/data-revision="pve-4056447"[^>]*>신규 · 12.30/);
+  check('Date.now=()=>Date.parse("2027-01-01T15:00:00Z")');
+  assert.ok(!check('newGuides().some(g=>g.id==="macro-helper")'));
+  check('updateEntry(byId.get("macro-helper"),{date:"2026.09.10",revised:"2027-01-02"})');
+  assert.match(check('stamps(byId.get("macro-helper"))'),/수정 · 01.02/);
+  check('Date.now=()=>Date.parse("2027-01-08T15:00:00Z")');
+  assert.ok(!check('currentEntry("macro-helper")'));
 }
 // Korean date boundaries, stale posts and apostle search.
 {

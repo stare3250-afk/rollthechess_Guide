@@ -248,41 +248,40 @@ async function collectPages(queue,posts,{read=get,parsePage=extract,wait=sleep,w
   }
   return {ready,failed,deferred,stopped};
 }
-// Use the same stock Chrome as the news collector for public documents.
-// No user profile, scripts, frames, external resources or challenge solving.
-async function chromeDocuments(chromium,queue,posts){
-  const browser=await chromium.launch({channel:'chrome',headless:true});
-  try{
-    const page=await browser.newPage({locale:'ko-KR',javaScriptEnabled:false,
-      serviceWorkers:'block',acceptDownloads:false});
-    let active='';
-    await page.route('**/*',route=>{
-      const req=route.request();
-      if(req.url()!==active||req.method()!=='GET'||req.redirectedFrom()||
-          !req.isNavigationRequest()||req.frame()!==page.mainFrame())return route.abort();
-      return route.continue();
+// The catalogue reviewer can supply a public page it has already read.
+// Rebuild the data from allowlisted fields only. Never trust file names,
+// checked dates in the future, or a request to read another gallery.
+function reviewedPages(bundle,allowed,posts,today=stamp()){
+  if(bundle.version!==1||!bundle.posts||Array.isArray(bundle.posts)||typeof bundle.posts!=='object')throw Error('검토 자료 형식 오류');
+  const ready=[];
+  for(const [no,p] of Object.entries(bundle.posts)){
+    if(!allowed.has(no)||posts[no]?.checked>=p?.checked)continue;
+    const fail=()=>{throw Error(no+' 검토 자료 형식 오류')};
+    if(p?.no!==no||typeof p.checked!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.checked)||
+       !(Date.parse(p.checked)<=Date.parse(today))||new Date(p.checked).toISOString().slice(0,10)!==p.checked)fail();
+    if(Date.parse(p.checked)<=Date.parse(today)-7*86400000)continue;
+    const {title,author,date,checked}=p;
+    if(![title,author,date].every(x=>typeof x==='string'&&x.trim()&&x.length<=500)||
+       !/^\d{4}\.\d{2}\.\d{2}$/.test(date)||!Array.isArray(p.blocks)||p.blocks.length>6000)fail();
+    const link=x=>x?{href:safe(x,article(no))||fail()}:{};
+    const blocks=p.blocks.map(b=>{
+      if(b?.src){
+        const src=safe(b.src,article(no),true)||fail();
+        const q=new URL(src).searchParams;
+        if(!q.get('id')||!q.get('no')||[...q.keys()].some(k=>!['id','no'].includes(k)))fail();
+        return {src,...link(b.href)};
+      }
+      if(b?.original===true)return b.movie===true?{original:true,movie:true}:{original:true};
+      if(!Array.isArray(b?.line)||!b.line.length)fail();
+      return {line:b.line.map(s=>{
+        if(typeof s?.text!=='string')fail();
+        return {text:s.text,...link(s.href),...(s.bold===true?{bold:true}:{})};
+      })};
     });
-    const read=async url=>{
-      active=url;
-      try{
-        const doc=await page.goto(url,{waitUntil:'domcontentloaded',timeout:18000});
-        if(!doc||doc.url()!==url)throw Error('원문 주소 확인 실패');
-        const headers=doc.headers();
-        if(!doc.ok()){
-          const body=doc.status()===403?await doc.body().catch(()=>null):null;
-          throw await httpError(new Response(body,{status:doc.status(),headers}));
-        }
-        if(!/^text\/html\b/i.test(headers['content-type']||''))throw Error('HTML이 아닌 응답');
-        const html=await doc.body();
-        if(html.length>4*1024*1024)throw Error('본문 크기 초과');
-        if(headers['cf-mitigated']==='challenge'||/^\s*just a moment/i.test(await page.title())){
-          throw Object.assign(Error('접속 확인 요구'),{stop:true});
-        }
-        return html;
-      }finally{active=''}
-    };
-    return await collectPages(queue,posts,{read});
-  }finally{await browser.close()}
+    if(!blocks.some(b=>b.src||b.movie||b.line?.some(s=>s.text.trim())))fail();
+    ready.push([no,allowed.get(no),{no,title,author,date,checked,blocks}]);
+  }
+  return ready;
 }
 async function run(dir){
   if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
@@ -295,30 +294,51 @@ async function run(dir){
   const previous=book.posts;
   const posts=Object.fromEntries(Object.entries(previous).filter(([no,p])=>allowed.has(no)&&p.no===no));
   let good=0,blocked=0;
-  // First collect the small pages in order, then do slow image work. This
-  // prevents a long conversion from holding up every other article.
-  const queue=collectionQueue(allowed,posts,process.env.ONLY_MISSING==='true');
-  const {ready,failed,deferred,stopped}=process.env.READER_DOCUMENTS==='chrome'&&queue.length
-    ?await chromeDocuments(require('playwright-core').chromium,queue,posts)
-    :await collectPages(queue,posts);
-  let pauseMedia=stopped;
+  const pending=path.join(dir,'pending.json');
+  const bundle=fs.existsSync(pending)?JSON.parse(fs.readFileSync(pending,'utf8')):{version:1,posts:{}};
+  const reviewed=reviewedPages(bundle,allowed,posts);
+  const pendingPosts=Object.fromEntries(reviewed.map(([no])=>[no,bundle.posts[no]]));
+  let pauseMedia=false,stopped=false;
+  const failed=[],deferred=[];
   // Even after a refusal, finish text, video references and cached images
   // without sending another request. Never publish half of a gallery.
   const paused=Object.assign(Error('이미지 요청 보류'),{stop:true,deferred:true});
-  for(const [no,id,post] of ready){
-    try{
-      await images(post,posts[no],media,pauseMedia?async()=>{throw paused}:get);
-      if(post.blocks.some(b=>b.large)&&!post.blocks.some(b=>b.file||b.line))throw Error('원문에서만 열리는 그림');
-      posts[no]={...post,checked:stamp(),revised:revisionDay(posts[no],post)};
-      console.log(no,id,post.blocks.filter(b=>b.file).length+'장');
-      good++;
-      if(post.blocks.some(b=>b.file))blocked=0;
-    }catch(err){
-      if(err.deferred){deferred.push(no);continue}
-      failed.push(no);console.warn(no,id,'그림',err.message);
-      if(err.stop||[401,429].includes(err.status)||(err.status===403&&++blocked>=2))pauseMedia=true;
+  async function publish(ready){
+    for(const [no,id,post] of ready){
+      try{
+        await images(post,posts[no],media,pauseMedia?async()=>{throw paused}:get);
+        if(post.blocks.some(b=>b.large)&&!post.blocks.some(b=>b.file||b.line))throw Error('원문에서만 열리는 그림');
+        posts[no]={...post,checked:post.checked||stamp(),revised:revisionDay(posts[no],post)};
+        delete pendingPosts[no];
+        console.log(no,id,post.blocks.filter(b=>b.file).length+'장');
+        good++;
+        if(post.blocks.some(b=>b.file))blocked=0;
+      }catch(err){
+        if(err.deferred){deferred.push(no);continue}
+        failed.push(no);console.warn(no,id,'그림',err.message);
+        if(err.stop||[401,429].includes(err.status)||(err.status===403&&++blocked>=2))pauseMedia=true;
+      }
     }
   }
+  // Import before scheduled checks. A refusal on the gallery must not lose
+  // previously reviewed pages or refresh the date of an older copy.
+  if(reviewed.length){
+    console.log('공개 원문 검토 자료',reviewed.length+'편');
+    await publish(reviewed);
+  }
+  const imported=new Set(reviewed.map(([no])=>no));
+  const onlyMissing=process.env.ONLY_MISSING==='true';
+  const queue=collectionQueue(allowed,posts,onlyMissing).filter(([no])=>!imported.has(no));
+  if(pauseMedia||(reviewed.length&&onlyMissing)){
+    deferred.push(...queue.map(([no])=>no));
+  }else{
+    const pages=await collectPages(queue,posts);
+    failed.push(...pages.failed);deferred.push(...pages.deferred);
+    stopped=pauseMedia=pages.stopped;
+    await publish(pages.ready);
+  }
+  if(Object.keys(pendingPosts).length)fs.writeFileSync(pending,JSON.stringify({version:1,posts:pendingPosts})+'\n');
+  else if(fs.existsSync(pending))fs.unlinkSync(pending);
   for(const [no,p] of Object.entries(posts))if(!(Date.parse(p.checked)>Date.now()-7*86400000))delete posts[no];
   const used=new Set(Object.values(posts).flatMap(p=>p.blocks.map(b=>b.file).filter(Boolean)));
   for(const name of fs.readdirSync(media))if(pic.test(name)&&!used.has(name))fs.unlinkSync(path.join(media,name));
@@ -330,7 +350,7 @@ async function run(dir){
     missing.length&&'빠른 보기 미수록 '+missing.join(', ')].filter(Boolean).join('\n\n');
   console.log(report);
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n');
-  if(stopped||pauseMedia||failed.some(no=>!posts[no])||(failed.length&&!good))process.exitCode=2;
+  if(stopped||pauseMedia||missing.length||Object.keys(pendingPosts).length||(failed.length&&!good))process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,chromeDocuments};
+module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,reviewedPages};

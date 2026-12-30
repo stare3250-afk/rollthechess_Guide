@@ -4,6 +4,39 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 const {extract,encode,images,records,collectionQueue,safe,revisionDay,httpError,collectPages}=require('./dc-book.cjs');
 const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
 const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
+const {reviewedPages}=require('./dc-book.cjs');
+test('공개 검토 자료는 수록 번호만 허용하고 원격 파일명이나 임의 주소를 거부한다',()=>{
+  const allowed=new Map([['17','guide']]);
+  const p={no:'17',checked:'2026-12-29',date:'2026.12.28',title:'가이드',author:'글쓴이',
+    blocks:[{src:source},{line:[{text:'링크',href:'https://example.org/'}]},{original:true,movie:true}]};
+  const read=(post,existing={})=>reviewedPages({version:1,posts:{17:post,23:p}},allowed,existing,'2026-12-30');
+  const copy=read({...p,html:'discard'})[0][2];
+  assert.deepEqual(copy,p);
+  delete copy.blocks[0].src;
+  assert.equal(p.blocks[0].src,source);
+  assert.deepEqual(read(p,{17:{checked:'2026-12-30'}}),[]);
+  assert.deepEqual(read({...p,checked:'2026-12-23'}),[]);
+  for(const bad of [{no:'11'},{checked:'2027-01-01'},{blocks:[]},{blocks:[{file:'../../name.webp'}]},
+    {blocks:[{src:'https://example.org/viewimage.php'}]},{blocks:[{src:source+'&token=1'}]},
+    {blocks:[{line:[{text:'글',href:'javascript:alert(1)'}]}]}])assert.throws(()=>read({...p,...bad}));
+});
+test('검토한 글을 추가할 때 원문 재요청 없이 기존 본문을 유지하고 검토일을 보존한다',t=>{
+  const {spawnSync}=require('node:child_process');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'reviewed-')),dir=path.join(root,'reader-data');
+  fs.mkdirSync(dir);t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const today=new Date().toISOString().slice(0,10),checked=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const post=no=>({no,checked:today,title:'이전',author:'작가',date:'2026.12.19',blocks:[{line:[{text:no}]}]});
+  const posts=Object.fromEntries([...records(cat,require('./dc-exclude.json')).keys()].map(no=>[no,post(no)]));
+  const no='3687730',next={...posts[no],title:'검토',checked};delete posts[no];
+  const target=path.join(dir,'book.json'),pending=path.join(dir,'pending.json');
+  fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:2,posts}));
+  fs.writeFileSync(pending,JSON.stringify({version:1,posts:{[no]:next}}));
+  const code="global.fetch=()=>{process.exit(91)};process.argv=['node',require.resolve('./dc-book.cjs'),process.argv[1]];require('node:module').runMain()";
+  const result=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',env:{...process.env,GITHUB_STEP_SUMMARY:'',ONLY_MISSING:'true'}});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(fs.existsSync(pending),false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(target)).posts,{...posts,[no]:next});
+});
 test('갱신일은 원문 제목·본문·그림이 달라진 한국 날짜만 기록',()=>{
   const now=Date.parse('2026-12-24T15:01:00Z');
   const old={title:'기초',blocks:[{line:'공략'},{file:'a.webp',key:'1'}],revised:'2026-12-21'};
@@ -87,25 +120,6 @@ test('인증과 속도 제한은 즉시 중단해도 먼저 읽은 본문은 보
     assert.deepEqual(r.seen,['100','101']);
     assert.deepEqual(r.deferred,['102']);
   }
-});
-test('공개 문서만 열고 접속 확인 화면이면 추가 요청 없이 브라우저 종료',async()=>{
-  let gate,closed=false,opened=0;
-  const frame={};
-  const page={mainFrame:()=>frame,async route(pattern,handler){gate=handler},
-    async goto(url){
-      opened++;
-      const route=async changes=>gate({request:()=>({url:()=>url,method:()=>'GET',redirectedFrom:()=>null,
-        isNavigationRequest:()=>true,frame:()=>frame,...changes}),abort:()=>false,continue:()=>true});
-      assert.equal(await route({}),true);
-      assert.equal(await route({url:()=>'https://example.org/'}),false);
-      assert.equal(await route({frame:()=>({})}),false);
-      assert.equal(await route({redirectedFrom:()=>({})}),false);
-      return {url:()=>url,headers:()=>({'cf-mitigated':'challenge'}),ok:()=>false,status:()=>403,body:async()=>Buffer.from('')};
-    }};
-  const browser={async newPage(options){assert.equal(options.javaScriptEnabled,false);return page},async close(){closed=true}};
-  const r=await require('./dc-book.cjs').chromeDocuments({launch:async()=>browser},[['17','a'],['18','b']],{});
-  assert.deepEqual(r.failed,['17']);assert.deepEqual(r.deferred,['18']);
-  assert.ok(closed&&opened===1);
 });
 test('본문 밖 댓글, 로딩 GIF, 그림 안내와 실행 코드 제외',()=>{
   const html='<div class="gallview_head"><span class="title_subject">공략</span><span class="nickname">작성자</span><span class="gall_date">2026.12.24</span></div>'+

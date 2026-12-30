@@ -171,7 +171,7 @@ for(const g of run('catalog.held')){
 }
 assert.ok(linked(run('results("패키지 계산기")')).includes('package'));
 assert.deepEqual(linked(run('results("에르핀 편지")')),Array.from(run('catalog.letters.filter(g=>g.title.startsWith("에르핀")).map(g=>g.id)')));
-assert.equal(linked(run('results("에르핀*")')).length,1);
+assert.equal(linked(run('results("에르핀*")')).length,3);
 assert.ok(linked(run('results("성장 40지")')).includes('level-2974883'));
 assert.ok(linked(run('results("왕사탕 빙고")')).includes('lunch'));
 assert.ok(linked(run('results("구글 플레이 엔비디아")')).includes('pc-freeze'));
@@ -288,7 +288,7 @@ const byPublication=ids=>{
 const activities=run('all("","contents")');
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['adventure-4054929','adventure-materials','adventure','lab-gold','headquarters','garden','upgrade','farm']);
+assert.deepEqual(linked(activities),['adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','lab-gold','headquarters','clone-4036194','garden','upgrade','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
@@ -363,7 +363,7 @@ assert.match(crayon,/<strong>프론티어 크레용사용 패턴 정리<\/strong
 assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
 assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);
 assert.ok(linked(pvePage('frontier','nipel')).includes('pve-3933378'));
-assert.deepEqual(linked(pvePage('constructor','toString')),['pve-3884893','frontier','spell','pve-1246579']);
+assert.deepEqual(linked(pvePage('constructor','toString')),['pve-4056447','pve-3884893','frontier','spell','pve-1246579']);
 assert.deepEqual(linked(pveResults('frontier','common','크브')),[]);
 assert.ok(linked(pveResults('clash','lily','크브 30지')).includes('pve-4002893'));
 assert.equal(linked(pveResults('clash','','크레용사용')).length,4);

@@ -88,6 +88,25 @@ test('인증과 속도 제한은 즉시 중단해도 먼저 읽은 본문은 보
     assert.deepEqual(r.deferred,['102']);
   }
 });
+test('공개 문서만 열고 접속 확인 화면이면 추가 요청 없이 브라우저 종료',async()=>{
+  let gate,closed=false,opened=0;
+  const frame={};
+  const page={mainFrame:()=>frame,async route(pattern,handler){gate=handler},
+    async goto(url){
+      opened++;
+      const route=async changes=>gate({request:()=>({url:()=>url,method:()=>'GET',redirectedFrom:()=>null,
+        isNavigationRequest:()=>true,frame:()=>frame,...changes}),abort:()=>false,continue:()=>true});
+      assert.equal(await route({}),true);
+      assert.equal(await route({url:()=>'https://example.org/'}),false);
+      assert.equal(await route({frame:()=>({})}),false);
+      assert.equal(await route({redirectedFrom:()=>({})}),false);
+      return {url:()=>url,headers:()=>({'cf-mitigated':'challenge'}),ok:()=>false,status:()=>403,body:async()=>Buffer.from('')};
+    }};
+  const browser={async newPage(options){assert.equal(options.javaScriptEnabled,false);return page},async close(){closed=true}};
+  const r=await require('./dc-book.cjs').chromeDocuments({launch:async()=>browser},[['17','a'],['18','b']],{});
+  assert.deepEqual(r.failed,['17']);assert.deepEqual(r.deferred,['18']);
+  assert.ok(closed&&opened===1);
+});
 test('본문 밖 댓글, 로딩 GIF, 그림 안내와 실행 코드 제외',()=>{
   const html='<div class="gallview_head"><span class="title_subject">공략</span><span class="nickname">작성자</span><span class="gall_date">2026.12.24</span></div>'+
     '<div class="writing_view_box"><div class="write_div"><p>시작 <b>굵게</b></p><div><img data-original="'+source+'" src="loading.gif"><span class="num img">1</span><div class="tip_box2">안내</div></div>'+

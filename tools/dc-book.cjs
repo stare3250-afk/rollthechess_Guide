@@ -248,6 +248,42 @@ async function collectPages(queue,posts,{read=get,parsePage=extract,wait=sleep,w
   }
   return {ready,failed,deferred,stopped};
 }
+// Use the same stock Chrome as the news collector for public documents.
+// No user profile, scripts, frames, external resources or challenge solving.
+async function chromeDocuments(chromium,queue,posts){
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try{
+    const page=await browser.newPage({locale:'ko-KR',javaScriptEnabled:false,
+      serviceWorkers:'block',acceptDownloads:false});
+    let active='';
+    await page.route('**/*',route=>{
+      const req=route.request();
+      if(req.url()!==active||req.method()!=='GET'||req.redirectedFrom()||
+          !req.isNavigationRequest()||req.frame()!==page.mainFrame())return route.abort();
+      return route.continue();
+    });
+    const read=async url=>{
+      active=url;
+      try{
+        const doc=await page.goto(url,{waitUntil:'domcontentloaded',timeout:18000});
+        if(!doc||doc.url()!==url)throw Error('원문 주소 확인 실패');
+        const headers=doc.headers();
+        if(!doc.ok()){
+          const body=doc.status()===403?await doc.body().catch(()=>null):null;
+          throw await httpError(new Response(body,{status:doc.status(),headers}));
+        }
+        if(!/^text\/html\b/i.test(headers['content-type']||''))throw Error('HTML이 아닌 응답');
+        const html=await doc.body();
+        if(html.length>4*1024*1024)throw Error('본문 크기 초과');
+        if(headers['cf-mitigated']==='challenge'||/^\s*just a moment/i.test(await page.title())){
+          throw Object.assign(Error('접속 확인 요구'),{stop:true});
+        }
+        return html;
+      }finally{active=''}
+    };
+    return await collectPages(queue,posts,{read});
+  }finally{await browser.close()}
+}
 async function run(dir){
   if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
   const media=path.join(dir,'media'),target=path.join(dir,'book.json');
@@ -262,7 +298,9 @@ async function run(dir){
   // First collect the small pages in order, then do slow image work. This
   // prevents a long conversion from holding up every other article.
   const queue=collectionQueue(allowed,posts,process.env.ONLY_MISSING==='true');
-  const {ready,failed,deferred,stopped}=await collectPages(queue,posts);
+  const {ready,failed,deferred,stopped}=process.env.READER_DOCUMENTS==='chrome'&&queue.length
+    ?await chromeDocuments(require('playwright-core').chromium,queue,posts)
+    :await collectPages(queue,posts);
   let pauseMedia=stopped;
   // Even after a refusal, finish text, video references and cached images
   // without sending another request. Never publish half of a gallery.
@@ -295,4 +333,4 @@ async function run(dir){
   if(stopped||pauseMedia||failed.some(no=>!posts[no])||(failed.length&&!good))process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages};
+module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,chromeDocuments};

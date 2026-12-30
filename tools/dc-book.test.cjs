@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
-const {extract,encode,images,records,collectionQueue,safe,revisionDay}=require('./dc-book.cjs');
+const {extract,encode,images,records,collectionQueue,safe,revisionDay,httpError,collectPages}=require('./dc-book.cjs');
 const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
 const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
 test('갱신일은 원문 제목·본문·그림이 달라진 한국 날짜만 기록',()=>{
@@ -37,6 +37,56 @@ test('추가분만 수집할 때도 편지 모음집은 갱신하고, 두 매크
   assert.deepEqual(collectionQueue(allowed,posts,true),[['3877086','treasure'],['3687730','macro-helper']]);
   assert.equal(collectionQueue(allowed,posts,false).length,allowed.size);
   assert.deepEqual(collectionQueue(records(cat,['3877086']),posts,true),[['3687730','macro-helper']]);
+});
+test('거부 사유와 지연 신호만 진단하고 응답 원문은 남기지 않는다',async()=>{
+  const error=await httpError(new Response('private IP trace',{status:403,headers:{'cf-mitigated':'challenge','retry-after':'900'}}));
+  assert.equal(error.stop,true);
+  assert.match(error.message,/HTTP 403.*접속 확인 요구.*900초/);
+  assert.doesNotMatch(error.message,/private|trace/);
+  const unknown=await httpError(new Response('Forbidden: private IP',{status:403}));
+  assert.equal(unknown.stop,false);
+  assert.equal(unknown.message,'HTTP 403 · 거부 사유 미확인');
+  assert.equal((await httpError(new Response('Too many requests',{status:403}))).stop,true);
+});
+async function simulate(statuses){
+  const queue=statuses.map((_,i)=>[String(100+i),'article-'+i]);
+  const posts=Object.fromEntries(queue.map(([no])=>[no,{no,blocks:[]}]));
+  const seen=[],warnings=[],waits=[];
+  const result=await collectPages(queue,posts,{
+    async read(url){
+      const no=new URL(url).searchParams.get('no');
+      const status=statuses[seen.length];seen.push(no);
+      if(status!==200)throw await httpError(new Response('HTTP error',{status}));
+      return Buffer.from(no);
+    },parsePage:(text,no)=>({no,blocks:[{line:[{text}]}]}),
+    wait:async ms=>waits.push(ms),warn:(...args)=>warnings.push(args)
+  });
+  return {...result,seen,posts,warnings,waits};
+}
+test('연속 403은 첫 거부부터 집계하고 남은 번호는 미시도로 기록한다',async()=>{
+  const r=await simulate([403,403,200,200]);
+  assert.deepEqual(r.failed,['100','101']);
+  assert.deepEqual(r.deferred,['102','103']);
+  assert.deepEqual(r.seen,['100','101']);
+  assert.equal(r.warnings.length,2);
+  assert.equal(r.stopped,true);
+  assert.ok(r.waits[0]>=15000);
+  assert.equal(Object.keys(r.posts).length,4);
+});
+test('개별 거부는 기존 자료를 유지하고 다른 공개 글은 수집한다',async()=>{
+  const r=await simulate([403,200,403,404,200]);
+  assert.deepEqual(r.ready.map(x=>x[0]),['101','104']);
+  assert.deepEqual(r.failed,['100','102']);
+  assert.equal(r.stopped,false);
+  assert.ok(r.posts['100']&&!r.posts['103']);
+});
+test('인증과 속도 제한은 즉시 중단해도 먼저 읽은 본문은 보존한다',async()=>{
+  for(const status of [401,429]){
+    const r=await simulate([200,status,200]);
+    assert.deepEqual(r.ready.map(x=>x[0]),['100']);
+    assert.deepEqual(r.seen,['100','101']);
+    assert.deepEqual(r.deferred,['102']);
+  }
 });
 test('본문 밖 댓글, 로딩 GIF, 그림 안내와 실행 코드 제외',()=>{
   const html='<div class="gallview_head"><span class="title_subject">공략</span><span class="nickname">작성자</span><span class="gall_date">2026.12.24</span></div>'+

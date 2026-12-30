@@ -87,13 +87,43 @@ function extract(html,no){
   if(!blocks.some(b=>b.line||b.src||b.movie)||blocks.length>6000)throw Error('본문 분량 확인 필요');
   return {no,title,author,date,blocks};
 }
+// Keep only allowlisted diagnostics. An error page can echo a visitor IP,
+// a request ID or cookies. Never publish it in the Actions log.
+async function httpError(res){
+  const status=res.status,after=res.headers.get('retry-after');
+  const delay=after&&(/^\d+$/.test(after)?Number(after):Math.ceil((Date.parse(after)-Date.now())/1000));
+  const retry=Number.isSafeInteger(delay)&&delay>=0?delay:null;
+  const challenge=res.headers.get('cf-mitigated')==='challenge';
+  let clue='',sample='';
+  if(status===403&&!challenge){
+    try{
+      const reader=res.body?.getReader();
+      if(reader){
+        const {value}=await reader.read();
+        sample=new TextDecoder().decode(value?.subarray(0,8192));
+        await reader.cancel();
+      }
+    }catch{/* Keep the HTTP status even when the error body is unavailable. */}
+  }else await res.body?.cancel().catch(()=>{});
+  if(challenge||/captcha|challenge-platform|just a moment\.\.\./i.test(sample))clue='접속 확인 요구';
+  else if(/해외.{0,12}(접속|차단)|country.{0,25}blocked|geo.?block/i.test(sample))clue='지역 제한 안내';
+  else if(/robots\.txt|자동화된 접근|automated requests/i.test(sample))clue='자동 수집 제한 안내';
+  else if(status===429||/too many requests|rate limit|과도한 요청|비정상적인 접근이 반복/i.test(sample))clue='요청량 제한';
+  else if(status===401||/로그인 후 이용|로그인이 필요/i.test(sample))clue='인증 필요';
+  else if(status===403)clue='거부 사유 미확인';
+  const stop=challenge||[401,429].includes(status)||retry!==null||
+    (status===403&&clue!=='거부 사유 미확인');
+  const details=[clue,retry===null?'':'Retry-After '+retry+'초'].filter(Boolean);
+  return Object.assign(Error(['HTTP '+status,...details].join(' · ')),{status,stop});
+}
 // No external link is followed. Only the constructed article URL and vetted
 // gallery image hosts are fetched. Bound both download and decoded size.
 async function get(url,referer){
   const res=await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'manual',
     headers:{'user-agent':'RollthechessGuide/1.0 (+https://stare3250-afk.github.io/rollthechess_Guide/)',
+      accept:referer?'image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8':'text/html,application/xhtml+xml;q=0.9',
       'accept-language':'ko-KR,ko;q=0.9',...(referer?{referer}:{})}});
-  if(!res.ok){await res.body?.cancel();throw Object.assign(Error('HTTP '+res.status),{status:res.status})}
+  if(!res.ok)throw await httpError(res);
   const chunks=[];let size=0;
   for await(const chunk of res.body){
     if((size+=chunk.length)>(referer?limit:4*1024*1024))throw Error('파일 크기 초과');
@@ -148,12 +178,12 @@ async function images(post,old,dir,read=get){
     let saved=reusable.get(key);
     if(!saved){
       try{
-        await sleep(180);
+        await sleep(450);
         const {data,...out}=await encode(await read(src,article(post.no)));
         fs.writeFileSync(path.join(dir,out.file),data);
         saved=out;reusable.set(key,out);
       }catch(err){
-        if([403,429].includes(err.status))throw err;
+        if(err.stop||[401,403,429].includes(err.status))throw err;
         if(/pixel limit|그림 크기 초과|변환 크기 초과|WebP.*limit/i.test(err.message)){
           console.warn(post.no,'큰 그림은 원문 연결',err.message);
           block.original=true;block.large=true;continue;
@@ -194,6 +224,30 @@ function collectionQueue(allowed,posts,onlyMissing){
   return [...allowed].filter(([no,id])=>!onlyMissing||id==='treasure'||!posts[no]||posts[no].blocks.some(b=>b.large))
     .sort((a,b)=>order(a[1])-order(b[1]));
 }
+// Keep refused and unattempted IDs separate. A 403 is not proof of deletion.
+// When a single public page is unavailable, let independent entries proceed.
+async function collectPages(queue,posts,{read=get,parsePage=extract,wait=sleep,warn=console.warn}={}){
+  const ready=[],failed=[],deferred=[];
+  let denied=0,stopped=false;
+  for(const [i,[no,id]] of queue.entries()){
+    if(stopped){deferred.push(no);continue}
+    if(i)await wait(denied?15000:2200);
+    try{
+      const html=await read(article(no));
+      denied=0;
+      const post=parsePage(html.toString('utf8'),no);
+      if(!post){delete posts[no];console.log(no,'삭제');continue}
+      ready.push([no,id,post]);
+    }catch(err){
+      denied=err.status===403?denied+1:0;
+      if([404,410].includes(err.status)){delete posts[no];console.log(no,'삭제');continue}
+      failed.push(no);
+      warn(no,id,'본문',err.message);
+      stopped=!!err.stop||[401,429].includes(err.status)||denied>=2||(!ready.length&&failed.length>=5);
+    }
+  }
+  return {ready,failed,deferred,stopped};
+}
 async function run(dir){
   if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
   const media=path.join(dir,'media'),target=path.join(dir,'book.json');
@@ -204,51 +258,41 @@ async function run(dir){
   migrateVideoLabels(book);
   const previous=book.posts;
   const posts=Object.fromEntries(Object.entries(previous).filter(([no,p])=>allowed.has(no)&&p.no===no));
-  let good=0,bad=0,blocked=0;
+  let good=0,blocked=0;
   // First collect the small pages in order, then do slow image work. This
   // prevents a long conversion from holding up every other article.
   const queue=collectionQueue(allowed,posts,process.env.ONLY_MISSING==='true');
-  const ready=[];
-  for(const [i,[no,id]] of queue.entries()){
-    if(i)await sleep(1350);
-    try{
-      const html=await get(article(no));
-      const post=extract(html.toString('utf8'),no);
-      blocked=0;
-      if(!post){delete posts[no];console.log(no,'삭제');continue}
-      ready.push([no,id,post]);
-    }catch(err){
-      if([404,410].includes(err.status)){delete posts[no];console.log(no,'삭제');continue}
-      // Give a transient first connection failure one later attempt, after
-      // other public pages have succeeded. Stop on a persistent refusal.
-      if(err.status===403&&i===0){
-        if(queue.length<5)await sleep(2300);
-        queue.push([no,id]);blocked++;continue;
-      }
-      bad++;console.warn(no,id,'본문',err.message);
-      if(err.status===429||([401,403].includes(err.status)&&++blocked>=2)||(!ready.length&&bad>=5))break;
-    }
-  }
+  const {ready,failed,deferred,stopped}=await collectPages(queue,posts);
+  let pauseMedia=stopped;
+  // Even after a refusal, finish text, video references and cached images
+  // without sending another request. Never publish half of a gallery.
+  const paused=Object.assign(Error('이미지 요청 보류'),{stop:true,deferred:true});
   for(const [no,id,post] of ready){
     try{
-      await images(post,posts[no],media);
+      await images(post,posts[no],media,pauseMedia?async()=>{throw paused}:get);
       if(post.blocks.some(b=>b.large)&&!post.blocks.some(b=>b.file||b.line))throw Error('원문에서만 열리는 그림');
       posts[no]={...post,checked:stamp(),revised:revisionDay(posts[no],post)};
       console.log(no,id,post.blocks.filter(b=>b.file).length+'장');
-      good++;blocked=0;
+      good++;
+      if(post.blocks.some(b=>b.file))blocked=0;
     }catch(err){
-      bad++;console.warn(no,id,'그림',err.message);
-      if(err.status===429||([401,403].includes(err.status)&&++blocked>=2))break;
+      if(err.deferred){deferred.push(no);continue}
+      failed.push(no);console.warn(no,id,'그림',err.message);
+      if(err.stop||[401,429].includes(err.status)||(err.status===403&&++blocked>=2))pauseMedia=true;
     }
   }
   for(const [no,p] of Object.entries(posts))if(!(Date.parse(p.checked)>Date.now()-7*86400000))delete posts[no];
   const used=new Set(Object.values(posts).flatMap(p=>p.blocks.map(b=>b.file).filter(Boolean)));
   for(const name of fs.readdirSync(media))if(pic.test(name)&&!used.has(name))fs.unlinkSync(path.join(media,name));
   fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:book.revisionPolicy,posts})+'\n');
-  const report='빠른 보기 '+Object.keys(posts).length+'/'+allowed.size+'편 · 이미지 '+used.size+'장 · 이번 확인 '+good+'편 · 실패 '+bad+'편';
+  const missing=[...allowed.keys()].filter(no=>!posts[no]);
+  const report=['빠른 보기 '+Object.keys(posts).length+'/'+allowed.size+'편 · 이미지 '+used.size+'장 · 이번 확인 '+good+'편 · 실패 '+failed.length+'편 · 보류 '+deferred.length+'편',
+    failed.length&&'실패 글번호 '+failed.join(', '),
+    deferred.length&&'요청 보류 글번호 '+deferred.join(', '),
+    missing.length&&'빠른 보기 미수록 '+missing.join(', ')].filter(Boolean).join('\n\n');
   console.log(report);
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n');
-  if(bad&&!good)process.exitCode=2;
+  if(stopped||pauseMedia||failed.some(no=>!posts[no])||(failed.length&&!good))process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels};
+module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages};

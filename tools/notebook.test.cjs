@@ -114,7 +114,7 @@ const cardIds=html=>Array.from(html.matchAll(/class="save" type="button" data-id
 // The party builder runs on its own page, outside the article viewer.
 for(const html of [front,mobileHome,run('beginner()'),run('mobileStudy()'),run('all("battle","newbie")'),run('results("침략 파티")'),run('results("덱추천")'),run('results("6인팟")')]){
   assert.equal(linked(html).filter(id=>id==='invasion-party').length,1);
-  assert.ok(html.includes('data-guide="invasion-party" href="./party/?v=4" data-original'));
+  assert.ok(html.includes('data-guide="invasion-party" href="./party/" data-original'));
 }
 for(const html of [front,mobileHome]){
   const party=html.indexOf('class="party-shortcut"');
@@ -123,7 +123,11 @@ for(const html of [front,mobileHome]){
   assert.ok(html.indexOf('class="starter"')<party&&party<html.indexOf('class="quick-links"'));
 }
 assert.ok(!linked(run('all("external")')).includes('invasion-party'));
-assert.ok(fs.existsSync(path.resolve(__dirname,'../party/index.html')));
+const partyUrl=run("byId.get('invasion-party').url");
+const partyPage=read('party/index.html');
+assert.match(partyPage,/<title>트릭컬 덱추천/);
+assert.ok(partyPage.includes('<link rel="canonical" href="'+partyUrl+'">'));
+assert.ok(read('sitemap.xml').includes('<loc>'+partyUrl+'</loc>'));
 for(const view of ['beginner()','all("start","newbie")','all("hero")','all("tools")','results("사도 추천")','results("스킬표")','results("손리세 추천표")']){
   const html=run(view);
   assert.deepEqual(cardIds(html).filter(id=>['pick','recommend'].includes(id)),['pick']);

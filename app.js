@@ -282,7 +282,7 @@ content.addEventListener('click',recordVisit);
 content.addEventListener('auxclick',recordVisit);
 const guideLink=(g,inPhone=false)=>{
   // Local tools need the full page, including when launched from bookmarked rows.
-  if(g.id==='invasion-party')return 'data-guide="invasion-party" href="./party/?v=4" data-original';
+  if(g.id==='invasion-party')return 'data-guide="invasion-party" href="./party/" data-original';
   return `data-guide="${g.id}" ${g.id==='pve'&&!inPhone?'href="#all/pve"':ext(g.edition||g.url)}`;
 };
 // Show the publisher, including the account for independently run GitHub Pages.
@@ -819,7 +819,7 @@ function quickLinks(){
 function partyShortcut(){
   const g=byId.get('invasion-party');
   if(!g)return '';
-  return `<a class="party-shortcut" ${guideLink(g)} title="보유 사도로 6인 파티 추천">
+  return `<a class="party-shortcut" ${guideLink(g)} title="트릭컬 덱추천 · 보유 사도로 침략 6인 파티 짜기">
     <span class="party-art"><img src="./art/invasion-party.webp" alt="" width="1536" height="768" decoding="async"></span>
     <strong class="party-title">첫 침략 <em>6인팟</em> 짜기</strong>
     ${svg('next')}

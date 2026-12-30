@@ -39,8 +39,14 @@
  });
 })();
 </script>
-<title>첫 침략 파티 짜기 · 트릭컬 갤러리 공략 모음</title>
-<meta name="description" content="보유 사도를 고르면 어사이드 미개방 기준으로 성격과 역할을 맞춘 초반 침략 파티를 추천해요.">
+<title>트릭컬 덱추천 | 보유 사도 기반 6인 파티 자동 추천</title>
+<meta name="description" content="트릭컬 리바이브 뉴비를 위한 침략 덱 추천기. 보유 사도 이름을 입력하거나 스크린샷을 올리면 어사이드 미개방 기준으로 성격과 역할, 배치를 고려해 6인 파티를 추천해요.">
+<link rel="canonical" href="https://stare3250-afk.github.io/rollthechess_Guide/party/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://stare3250-afk.github.io/rollthechess_Guide/party/">
+<meta property="og:title" content="트릭컬 덱추천 | 보유 사도 기반 6인 파티 자동 추천">
+<meta property="og:description" content="트릭컬 리바이브 뉴비를 위한 침략 덱 추천기. 보유 사도 이름을 입력하거나 스크린샷을 올리면 어사이드 미개방 기준으로 성격과 역할, 배치를 고려해 6인 파티를 추천해요.">
+<meta property="og:image" content="https://stare3250-afk.github.io/rollthechess_Guide/art/invasion-party.webp">
 <link rel="stylesheet" href="style.css?v=30">
 <script defer src="apostles.js?v=39"></script><script defer src="engine.js?v=37"></script><script defer src="ui.js?v=41"></script>
 <link rel="stylesheet" href="scan.css?v=4">
@@ -65,7 +71,7 @@
  <img src="art/guide.webp" width="138" height="76" alt="">
  <div>
   <a class="guide-home" href="../#home">← 공략집 홈</a>
-  <h1>첫 침략 파티 짜기</h1>
+  <h1>트릭컬 덱추천</h1>
  </div>
  <button id="theme-toggle" type="button" aria-label="다크 모드로 전환">
   <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.7 4.7l1.9 1.9m10.8 10.8 1.9 1.9M4.7 19.3l1.9-1.9M17.4 6.6l1.9-1.9"/></svg>
@@ -75,7 +81,7 @@
 <main>
 <section class="paper pick" id="picker">
  <div class="line"><h2><svg><use href="#group"/></svg>내 사도 <b id="num">0명</b></h2><button class="light" type="button" id="reset" hidden>비우기</button></div>
- <p class="help">사도 이름을 적거나 게임 스샷을 올려 봐.</p>
+ <p class="help">사도 이름이나 스샷으로 침략 6인 파티를 짜 봐.</p>
  <form id="form"><div class="field"><svg><use href="#search"/></svg><input autocomplete="off" id="q" aria-label="사도 이름 또는 별명" placeholder="예) 벨라 우이 시온 왕르핀" enterkeyhint="done" maxlength="3500"><button hidden id="wipe" type="button" aria-label="검색어 지우기"><svg><use href="#close"/></svg></button></div><button class="primary">추가</button></form>
 <section id="scArea" aria-label="스크린샷으로 사도 찾기">
  <input type="file" id="scFiles" accept="image/*" multiple hidden>

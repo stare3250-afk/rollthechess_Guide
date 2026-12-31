@@ -370,7 +370,7 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
   for(const [key,note] of Object.entries(notes)){
     const group=groups.find(g=>g.id===key);
     assert.ok(group&&note.steps.length>=4);
-    for(const {cue,skill,tip,pics=[],actions=[],warn,authority} of note.steps){
+    for(const {cue,skill,tip,pics=[],actions=[],warn,authority,immunity} of note.steps){
       assert.ok([cue,skill,tip].every(t=>t.trim()));
       assert.ok(pics.length||actions.length,skill);
       for(const [slug,alt,w,h] of pics){
@@ -382,6 +382,13 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
       for(const [slug,trigger,advice] of actions){
         assert.ok(trigger&&advice&&run('heroList').some(h=>h.slug===slug),slug);
         assert.ok(fs.existsSync(path.resolve(__dirname,'../party/portraits',slug+'.webp')));
+      }
+      if(immunity){
+        assert.ok(immunity.blocked&&immunity.effective&&actions.length&&immunity.examples.length);
+        for(const [slug,...skills] of immunity.examples){
+          assert.ok(skills.length&&skills.every(s=>s.trim())&&run('heroList').some(h=>h.slug===slug),slug);
+          assert.ok(fs.existsSync(path.resolve(__dirname,'../party/portraits',slug+'.webp')));
+        }
       }
       // A boss can return with a different set of authorities.
       assert.doesNotMatch([cue,skill,tip,actions.flat().join(' '),warn].join(' '),/명치 꽂기|날먹 보호막|단체 건강검진/);
@@ -399,6 +406,7 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
     }
     assert.equal((html.match(/class="pattern-photo"/g)||[]).length,note.steps.flatMap(s=>s.pics||[]).length);
     assert.equal((html.match(/class="pattern-counter"/g)||[]).length,note.steps.flatMap(s=>s.actions||[]).length);
+    assert.equal((html.match(/class="pattern-cross"/g)||[]).length,key==='nipel'?3:0);
     assert.match(html,/loading="lazy" decoding="async"/);
     assert.ok(html.includes('data-banner="'+key+'"')&&html.includes('data-notes="'+key+'"'));
     assert.doesNotMatch(html,/data-pattern="/);
@@ -408,6 +416,13 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
   }
   assert.match(pvePage('frontier','r41'),/recommend\.html#content\/frontier_r41"/);
   assert.match(pvePage('frontier','nipel'),/recommend\.html#content\/frontier"/);
+  const immuneStep=run('frontierStep(catalog.frontierPatterns.nipel.steps.find(s=>s.immunity),0)');
+  const [blocked,effective]=immuneStep.split('class="pattern-counters"');
+  assert.match(blocked,/안 통함<\/span>직접 SP 감소/);
+  assert.match(blocked,/에스피 고학년.*안 통함.*비비 강화 평타 · A2 기본 공격.*안 통함.*스키아 A2 강화 매듭.*안 통함/s);
+  assert.doesNotMatch(blocked,/opal\.webp/);
+  assert.match(effective,/통함<\/span>침묵 · SP 회복 중단.*espi\.webp.*저학년 · 침묵.*skea\.webp.*저학년 · 매듭 재소환.*opal\.webp.*고학년 · 두 번째 가루/s);
+  assert.doesNotMatch(effective,/pattern-cross/);
   assert.match(pvePage('frontier','meow'),/빨간 느낌표/);
   assert.match(pvePage('frontier','crayon'),/각성 무적/);
   for(const other of ['all','clash','clash2','abyss'])assert.doesNotMatch(pvePage(other),/frontier-guide/);

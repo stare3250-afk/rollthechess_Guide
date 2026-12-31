@@ -1224,12 +1224,25 @@ content.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&e.target.matches('.pve-find input')){e.preventDefault();e.target.closest('.pve-page').querySelector('[data-seek]').click();}
 });
 // The pattern guide is separate from the post list, its filters and its unread counts.
-function frontierCounter([slug,trigger,advice]){
+function frontierHero(slug,blockedSkills=[],blocked=''){
   const name=heroList.find(hero=>hero.slug===slug)?.name||slug;
   const base=byId.get('pick')?.url;
-  const person=`<img src="./party/portraits/${esc(slug)}.webp" alt="" width="35" height="35" loading="lazy" decoding="async">${esc(name)}`;
-  const link=base?`<a ${ext(base+'apostle/'+slug+'.html')} aria-label="${esc(name)} 스킬 가이드 새 탭 열기">${person}${svg('out')}</a>`:`<span>${person}</span>`;
-  return `<div class="pattern-counter">${link}<div><em>${esc(trigger)}</em><p>${esc(advice)}</p></div></div>`;
+  const image=`<img src="./party/portraits/${esc(slug)}.webp" alt="" width="35" height="35" loading="lazy" decoding="async">`;
+  const person=blockedSkills.length
+    ?`<span class="pattern-cross">${image}</span><strong>${esc(name)}</strong><small>${blockedSkills.map(esc).join('<br>')}</small>`
+    :image+esc(name);
+  if(!base)return `<span>${person}</span>`;
+  const label=blockedSkills.length?name+' '+blockedSkills.join(' · ')+' '+blocked+' 안 통함':name;
+  return `<a ${ext(base+'apostle/'+slug+'.html')} aria-label="${esc(label)} 스킬 가이드 새 탭 열기">${person}${blockedSkills.length?'':svg('out')}</a>`;
+}
+function frontierCounter([slug,trigger,advice]){
+  return `<div class="pattern-counter">${frontierHero(slug)}<div><em>${esc(trigger)}</em><p>${esc(advice)}</p></div></div>`;
+}
+function frontierImmunity({blocked,examples}){
+  return `<div class="pattern-immunity">
+    <div class="pattern-verdict"><span>안 통함</span>${esc(blocked)}</div>
+    <div class="pattern-blocked">${examples.map(([slug,...skills])=>frontierHero(slug,skills,blocked)).join('')}</div>
+  </div>`;
 }
 function frontierPicture([slug,alt,w,h]){
   return `<button type="button" class="pattern-photo" aria-haspopup="dialog" aria-label="${esc(alt)} 확대">
@@ -1243,12 +1256,16 @@ function frontierAuthority({season,name,tips}){
   </aside>`;
 }
 function frontierStep(step,i){
-  const {cue,skill,tip,pics=[],actions=[],warn,authority}=step;
+  const {cue,skill,tip,pics=[],actions=[],warn,authority,immunity}=step;
   const photos=pics.length?`<div class="pattern-photos">${pics.map(frontierPicture).join('')}</div>`:'';
   return `<li data-step="${i}" tabindex="-1">
     <h5><b>${esc(cue)}</b>${esc(skill)}</h5>
     <div class="pattern-example">${photos}<p>${esc(tip)}</p></div>
-    ${actions.length?`<div class="pattern-counters">${actions.map(frontierCounter).join('')}</div>`:''}
+    ${immunity?frontierImmunity(immunity):''}
+    ${actions.length?`<div class="pattern-counters">
+      ${immunity?`<div class="pattern-verdict"><span>통함</span>${esc(immunity.effective)}</div>`:''}
+      ${actions.map(frontierCounter).join('')}
+    </div>`:''}
     ${warn?`<p class="pattern-warning">${esc(warn)}</p>`:''}
     ${authority?frontierAuthority(authority):''}
   </li>`;

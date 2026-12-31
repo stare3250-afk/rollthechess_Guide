@@ -52,6 +52,25 @@ test('픽업 공지의 사도명과 점검 이후 일정 추출',()=>{
   assert.deepEqual(parseEvent(schedule,article,calendar),
     {id:'43',pick:true,title:'크레페(맛들림)',members:['크레페(맛들림)'],start:'2026-12-18T00:00',end:'2026-12-31T10:59'});
 });
+test('정기점검 완료가 확인된 날짜에만 픽업을 열고 재수집해도 시작 시각을 유지한다',async()=>{
+  const pickup=articleFor('신규 픽업 엘다인 사도 모집','◈ 엘다인 사도 "아르엘" 픽업 모집 ◈\n1. 이벤트 기간\n12/31(목) 정기점검 이후 ~ 01/28(목) 10:59');
+  const login=articleFor('1월 출석','기간\n01/01(금) 04:00 ~ 02/01(월) 03:59');
+  const page={request:{get:async()=>({ok:()=>true,json:async()=>({events:saved})})}};
+  const boardRows=async()=>[{id:'1',title:'아르엘 픽업',date:'12.29'},{id:'2',title:'출석',date:'12.29'}];
+  const readArticle=async(_,row)=>row.id==='3'?{text:'점검 일시\n12월 31일(목) 11:00 ~ 17:00'}:row.id==='1'?pickup:login;
+  const load=(title,when='2026-12-31T17:03')=>collectEvents(page,{boardRows,readArticle,posted:()=> '2026-12-29',
+    calendar,tidy:s=>s,notices:[{id:'3',title}]},Date.parse(when+'+09:00'));
+  let saved=[];
+  const notice='[점검] 12월 31일(목) 정기점검 예정 안내';
+  for(const title of [notice,notice+'(연장)',notice.replace('31일','24일')+'(완료)']){
+    saved=await load(title);
+    assert.equal(saved[0].start,'2027-01-01T00:00');
+  }
+  saved=await load(notice+'(완료)');
+  assert.deepEqual(saved[0],{id:'1',title:'아르엘',pick:true,members:['아르엘'],start:'2026-12-31T17:00',end:'2027-01-28T10:59'});
+  assert.equal(saved[1].start,'2027-01-01T04:00');
+  assert.deepEqual(await load('','2027-01-01T05:00'),saved);
+});
 test('더블과 선택 픽업은 같은 공지의 사도만 묶고, 중복과 제외 조건은 건너뛴다',()=>{
   const parse=(title,body)=>parseEvent(schedule,articleFor(title,body+'\n기간\n12/17 11:00 ~ 12/31 10:59'),calendar);
   const pair=parse('더블 픽업 사도 모집','사도 “스패럿” & “로네(시장)” 더블 픽업\n픽업 대상 사도 : 스패럿, 로네(시장)\n사도 "미로" 픽업 제외');

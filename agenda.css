@@ -48,7 +48,7 @@
 .ag-perf .ag-date{position:absolute;right:15%;top:calc(50% - 20px);transform:rotate(8deg) scale(1.4)}
 .ticket-art{position:absolute;right:0;bottom:0;width:min(47cqw,170px);z-index:-1;filter:drop-shadow(0 -2px #fff) drop-shadow(-1px 0 #fff)}
 .ticket-art img{width:100%;display:block}
-:is(.lobby-art,.ticket-art) img:is([data-portrait=guest],[data-portrait=vivi-divine],[data-portrait=yomi]){border-radius:48% 48% 0 47%}
+:is(.lobby-art,.ticket-art) img:is([data-portrait=guest],[data-portrait=vivi-divine],[data-portrait=yomi],[data-portrait=arel]){border-radius:48% 48% 0 47%}
 .ticket-art img[data-portrait=chloe]{border-radius:50% 50% 0 0 / 34% 51% 0 0}
 .ticket-art img[data-portrait=miro],.ticket-art img[data-portrait=sparrow]{border-radius:50% 50% 20% 20%}
 .ag-perf[data-mode=single] .ticket-art{width:min(45cqw,116px);bottom:-8px}

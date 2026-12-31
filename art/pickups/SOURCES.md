@@ -13,6 +13,8 @@
 | 정령 | 정령산 정상 | [spirit.png](https://assets.st-note.com/img/1770813674-cv8r9CaobuRGS2O0ZJzlhPyp.png?width=1200) |
 | 미스틱 | 달바라기 꽃밭 | [moon.jpg](https://assets.st-note.com/img/1779023248-BZQd6kfYTD8hmU1wnXpxIeM5.png?width=1200) |
 
-미스틱 사도 세 명에게 공통으로 쓰는 달바라기 꽃밭은 요미 테마극장에 나오는 장소입니다. [사도 데이터](https://github.com/mediate1082/trickcal-guide/blob/2da8be269f06c9f2d29c8111ffe20a5f49f52d11/data/DB.csv)에 맞춰 [종족 목록](../../pickup-races.js)을 관리합니다. 이명까지 일치하는 대표 사도로 배경을 정하며, 미등록 사도나 일반 이벤트는 기존 기본 배경을 유지합니다.
+미스틱 사도에게 공통으로 쓰는 달바라기 꽃밭은 요미 테마극장에 나오는 장소입니다. [사도 데이터](https://github.com/mediate1082/trickcal-guide/blob/2da8be269f06c9f2d29c8111ffe20a5f49f52d11/data/DB.csv)에 맞춰 [종족 목록](../../pickup-races.js)을 관리합니다. 이명까지 일치하는 대표 사도로 배경을 정하며, 미등록 사도나 일반 이벤트는 기존 기본 배경을 유지합니다.
 
 미스틱 초상화 [요미](https://github.com/mediate1082/trickcal-guide/blob/2da8be269f06c9f2d29c8111ffe20a5f49f52d11/assets/icons/chara_image/초상화_요미.webp)와 [비비(신성)](https://github.com/mediate1082/trickcal-guide/blob/2da8be269f06c9f2d29c8111ffe20a5f49f52d11/assets/icons/chara_image/초상화_비비%28신성%29.webp)는 각각 [yomi.webp](../shortcuts/yomi.webp), [vivi-divine.webp](../shortcuts/vivi-divine.webp)로 저장했습니다.
+
+[아르엘 픽업 공지](https://game.naver.com/lounge/Trickcal/board/detail/8638594)의 사도는 미스틱입니다. [음식 취향표의 아르엘 초상화](https://lsbim.github.io/foods/images/character/profile/아르엘.webp)를 [arel.webp](../shortcuts/arel.webp)로 저장했습니다.

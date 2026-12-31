@@ -194,11 +194,11 @@ async function main(file){
     page.setDefaultTimeout(8500);
     const prior={};
     const eventsBoard=async(p,n)=>lists.event=await boardRows(p,n);
-    data.events=await collectEvents(page,{boardRows:eventsBoard,readArticle,posted,calendar,tidy},Date.now(),prior);
     for(const [key,number] of Object.entries({notice:3,winner:14,pv:22})){
       try{lists[key]=await boardRows(page,number);}
       catch(e){console.warn('소식 목록 조회 실패',key,e.message);}
     }
+    data.events=await collectEvents(page,{boardRows:eventsBoard,readArticle,posted,calendar,tidy,notices:lists.notice},Date.now(),prior);
     data.updates=updatesFrom(lists,prior.updates);
     if(!data.updates.some(post=>post.source==='notice'))throw Error('공식 공지사항을 확인할 수 없습니다');
     console.log('공식 소식',data.updates.length+'개',data.updates[0].date,data.updates[0].id);

@@ -5,7 +5,7 @@ window.guideAgenda=(()=>{
   // The initial list also covers coupon notices, update posts and image-only selections.
   const maintenance='2026-12-31T10:59';
   const artByName=new Map([
-    ['요미','yomi'],['비비(신성)','vivi-divine'],
+    ['아르엘','arel'],['요미','yomi'],['비비(신성)','vivi-divine'],
     ['크레페(맛들림)','crepe'],['클로에','chloe'],['스패럿','sparrow'],
     ['바롱','barong'],['미로','miro'],['로네(시장)','rone-mayor']
   ]);
@@ -23,6 +23,7 @@ window.guideAgenda=(()=>{
       art:artByName.get(featured)||'guest',race:raceByName.get(featured)||''};
   }
   const seed=[
+    pickup({id:'8638594',start:'2026-12-31T17:00',end:'2027-01-28T10:59'},['아르엘']),
     {id:'8616987',title:'엘리아스 프론티어 12월 정규 시즌',short:'프론티어',label:'엘리아스 프론티어',end:maintenance},
     pickup({id:'8586653',end:maintenance},['크레페(맛들림)']),
     pickup({id:'8613173',end:maintenance,choice:true},['스패럿','바롱','클로에','미로','로네(시장)'],'클로에'),

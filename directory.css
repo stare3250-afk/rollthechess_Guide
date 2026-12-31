@@ -539,14 +539,39 @@ html[data-guide-layout=compact][data-theme=dark]{
   --scan-rule:#3f5572;--scan-paper:#162239c4;--scan-hover:#283d5a
 }
 html[data-guide-layout=compact] .result[data-labelled]{
-  --row-pad:13px;--tab-h:26px;--rail:66px;--space:13px;background:var(--scan-paper);
+  --row-pad:13px;--tab-h:24px;--rail:64px;--space:13px;background:var(--scan-paper);
   border-color:var(--scan-rule)
 }
 html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div>small,
-html[data-guide-layout=compact] .activity-set>.result>a[data-guide]>.thumb,
-html[data-guide-layout=compact] .result[data-labelled] :is(.list-side>*,.paired-body>small),
-html[data-guide-layout=compact] .guide-list .guide-notes :is(.guide-photo,.note-summary){display:none}
-html[data-guide-layout=compact] .result[data-labelled] .list-side{padding:0}
+html[data-guide-layout=compact] .result[data-labelled] .paired-body>small,
+html[data-guide-layout=compact] .guide-list .guide-notes .note-summary{display:none}
+/* Share the label column on phones. Wider lists keep a separate image column. */
+html[data-guide-layout=compact] .result[data-labelled] .list-side:not(:empty){
+  margin-block:calc(5px - var(--row-pad));padding-top:calc(var(--tab-h) + 7px)
+}
+@media(max-width:700px){
+  html[data-guide-layout=compact] :is(#content,.paper-turn,.leaving-list) .result[data-labelled]:has(.list-side:not(:empty))>.list-chip{top:0}
+}
+@media(min-width:701px){
+  html[data-guide-layout=compact] :is(#content,.paper-turn,.leaving-list) :is(.result[data-labelled]>a[data-guide],.result.paired-guide[data-labelled]){
+    padding-left:calc(var(--inset) + var(--rail) + var(--space))
+  }
+  html[data-guide-layout=compact] .result[data-labelled] :is(a[data-guide]>div,.paired-body){order:-1}
+  html[data-guide-layout=compact] .result[data-labelled] .list-side:empty{display:none}
+  html[data-guide-layout=compact] .result[data-labelled] .list-side:not(:empty){
+    align-self:center;margin-block:-9px;padding:0;width:72px
+  }
+}
+html[data-guide-layout=compact] :is(#content,.leaving-list,.paper-turn) .result[data-labelled] .list-side :is(.thumb>.guide-art,.guide-photo){
+  height:clamp(28px,calc(var(--rail) * .6),35px)
+}
+html[data-guide-layout=compact] .result[data-labelled] .list-side .quick-art{width:33px;height:33px}
+html[data-guide-layout=compact] .guide-list .guide-notes .guide-photo{
+  width:clamp(35px,10vw,49px);height:30px;margin:0;border-radius:5px
+}
+html[data-guide-layout=compact] #content .activity-set>.result .thumb>.guide-art{
+  width:clamp(49px,13vw,72px);height:clamp(34px,9vw,43px)
+}
 html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div{
   display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px
 }
@@ -567,12 +592,12 @@ html[data-guide-layout=compact] .result[data-labelled]>.reading summary{
   min-height:38px;padding:5px 12px;font-size:.92rem
 }
 html[data-guide-layout=compact] .guide-list .guide-notes{
-  margin:0 0 9px 38px;border-radius:7px
+  margin:0 0 7px 38px;border-radius:7px
 }
 html[data-guide-layout=compact] .guide-list .guide-bundle>.guide-notes:before{
   left:-23px;width:15px;height:21px;border-width:0 0 2px 2px
 }
-html[data-guide-layout=compact] .guide-list .guide-notes .note-row>a{padding:5px 0}
+html[data-guide-layout=compact] .guide-list .guide-notes .note-row>a{padding:5px 0;gap:7px}
 html[data-guide-layout=compact] .guide-list .guide-notes .note-row{margin-left:10px}
 html[data-guide-layout=compact] .guide-list .guide-notes .note-title{font-size:.95rem}
 html[data-guide-layout=compact] .guide-list .guide-notes .note-row>a .note-title::before{
@@ -584,7 +609,7 @@ html[data-guide-layout=compact] .guide-list .guide-notes .note-row>a .note-title
 @media(max-width:700px){
   html[data-guide-layout=compact]{--scan-font:clamp(16px,4.37vw,18.5px)}
   html[data-guide-layout=compact] .result[data-labelled]{
-    --rail:clamp(45px,12.5vw,58px);--tab-h:23px;--space:clamp(7px,2.4vw,12px);--row-pad:13px
+    --rail:clamp(45px,12.5vw,58px);--tab-h:23px;--space:clamp(7px,2.4vw,12px);--row-pad:10px
   }
   html[data-guide-layout=compact] #content .activity-list .result[data-labelled]{--rail:clamp(55px,15.6vw,66px)}
   html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div{gap:4px 7px}
@@ -593,4 +618,109 @@ html[data-guide-layout=compact] .guide-list .guide-notes .note-row>a .note-title
   html[data-guide-layout=compact] .guide-list .guide-notes .note-title{font-size:clamp(14px,3.85vw,16px)}
   html[data-guide-layout=compact] #content .result[data-labelled]>.save{margin-top:3px}
   html[data-guide-layout=compact] #content .result[data-labelled].paired-guide>.save{margin-top:-10px}
+}
+
+/* A short illustrated index before each non-beginner list. */
+.menu-page{--menu-ink:var(--ink);--menu-muted:var(--pencil);--menu-accent:#b84322}
+html[data-theme=dark] .menu-page{--menu-accent:#ff987e}
+.menu-page.pve-page{--menu-ink:var(--r-fg);--menu-muted:var(--r-low);--menu-accent:var(--r-hi)}
+.menu-heading,.menu-heading h3,.menu-heading a,.menu-back,.menu-entry{display:flex;align-items:center}
+.menu-heading{gap:12px;justify-content:space-between;margin:4px 0 12px}
+.menu-heading h3{gap:7px;font:700 clamp(18px,1.47vw,22px)/1.3 var(--title);color:var(--menu-ink);letter-spacing:-.04em}
+.menu-heading h3 .icon{width:18px;height:22px;fill:var(--menu-accent);color:var(--menu-accent)}
+.menu-heading::after{content:'';flex:1;border-top:1px dashed var(--dir-seam)}
+.menu-heading a,.menu-back{
+  padding:5px 10px 5px 12px;min-height:40px;gap:4px;flex:none;white-space:nowrap;
+  color:var(--ink);font:700 14px/1.2 var(--body);border:1px solid var(--dir-edge);border-radius:9px;background:var(--dir-card)
+}
+.menu-heading a{order:1;color:var(--menu-ink)}
+.menu-heading a .icon,.menu-back .icon{width:15px;height:15px}
+.menu-back{padding-inline:7px 12px}
+.menu-back .icon{transform:rotate(180deg)}
+.menu-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.menu-entry{
+  min-width:0;position:relative;gap:12px;padding:9px 13px 9px 9px;
+  background:var(--dir-card);border:1px solid var(--dir-edge);border-radius:12px;
+  box-shadow:0 2px 0 var(--dir-shadow);color:var(--menu-ink);
+  transition:transform .15s,border-color .15s,box-shadow .15s
+}
+.menu-entry img{
+  flex:none;width:clamp(74px,7vw,104px);height:clamp(56px,4.8vw,70px);
+  object-fit:cover;object-position:50% 40%;border-radius:7px;background:var(--paper)
+}
+.menu-entry[data-section=theater] img{object-position:68% 35%}
+.menu-entry strong{min-width:0;font:700 clamp(17px,1.38vw,21px)/1.4 var(--title);letter-spacing:-.035em;word-break:keep-all}
+.menu-entry small{flex:none;color:var(--menu-muted);font:650 14px/1.3 var(--body);margin-left:2px}
+.menu-entry .icon{width:18px;flex:none;height:18px;margin-left:auto;color:var(--menu-muted)}
+.menu-entry .arrival-mark{
+  position:static;white-space:nowrap;flex:none;background:#bf3929;color:white;border-radius:6px;
+  padding:4px 7px;font:700 12px/1.15 var(--body);margin-left:auto
+}
+.menu-entry .arrival-mark:not([hidden])+.icon{margin-left:0}
+@media(hover:hover){
+  .menu-entry:hover{border-color:var(--menu-accent);box-shadow:0 3px 0 var(--dir-shadow);transform:translateY(-2px)}
+  .menu-heading a:hover,.menu-back:hover{border-color:var(--pencil)}
+}
+.menu-entry:active,.menu-entry.pressed{transform:translateY(1px);box-shadow:none}
+#content .pve-modes .menu-back{display:flex;align-items:center}
+@media(max-width:1240px){
+  .menu-entry{gap:8px;padding:7px 9px 7px 7px}
+  .menu-entry img{width:66px;height:51px}
+
+  .menu-entry .arrival-mark{padding:4px 5px}
+}
+@media(min-width:1101px) and (max-width:1280px){
+  #content .list-bar:has(.menu-back) .layout-switch .icon{display:none}
+}
+@media(max-width:880px){
+  .menu-items{grid-template-columns:minmax(0,1fr);gap:9px}
+  .menu-entry img{width:80px;height:52px}
+  .menu-entry{gap:12px}
+}
+@media(max-width:700px){
+  .menu-heading{margin:0 0 9px;gap:9px}
+  .menu-heading h3{font-size:17px;gap:5px}
+  .menu-heading h3 .icon{width:16px;height:19px}
+  .menu-heading a,.menu-back{font-size:13px;min-height:40px;padding-inline:8px}
+  .menu-back{gap:2px;padding:5px 9px 5px 5px}
+  .menu-items{gap:8px}
+  .menu-entry{gap:9px;padding:6px 9px 6px 6px;border-radius:10px}
+  .menu-entry img{width:clamp(58px,18.9vw,86px);height:clamp(41px,12vw,56px)}
+  .menu-entry strong{font-size:clamp(16px,4.4vw,19px)}
+  .menu-entry small{font-size:13px;margin-left:0}
+  .menu-entry .icon{width:16px}
+  .menu-entry .arrival-mark{font-size:11.5px}
+  #content .pve-modes a{font-size:clamp(11.5px,3.5vw,15px)}
+  .menu-back+.topic-toggle{gap:4px;padding-inline:7px}
+}
+@media(max-width:370px){
+  .menu-entry{gap:6px;padding-right:6px}
+  .menu-entry small{font-size:12px;margin-left:0}
+  .menu-entry .arrival-mark{font-size:11px;padding:3px 4px}
+  .menu-entry .arrival-mark:not([hidden])+.icon{display:none}
+  .list-bar:has(.menu-back+.topic-toggle) .layout-switch .icon{display:none}
+  .menu-back+.topic-toggle,.menu-back{padding-inline:5px}
+  #content .pve-modes a{padding-inline:0}
+}
+.menu-text{min-width:0;line-height:1.28;letter-spacing:-.025em;text-wrap:balance}
+.menu-text small{white-space:nowrap}
+.menu-text>span{display:block;margin-top:4px;font:550 clamp(13px,1.05vw,15px)/1.35 var(--body);color:var(--menu-muted);word-break:keep-all}
+#content .menu-page.pve-page .film-banner{margin-bottom:12px}
+@media(min-width:1101px){
+  .menu-items[data-menu=advanced]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .menu-items[data-menu=advanced] .menu-entry{
+    display:grid;grid-template-columns:1fr auto;gap:12px 5px;padding:8px 8px 15px
+  }
+  .menu-items[data-menu=advanced] img{grid-column:1/-1;width:100%;height:clamp(98px,9vw,140px)}
+  .menu-items[data-menu=advanced] .menu-text{margin-left:8px}
+  .menu-items[data-menu=advanced] .arrival-mark{position:absolute;top:15px;left:15px;box-shadow:0 0 0 2px white}
+  .menu-items[data-menu=advanced] .icon{margin-right:8px}
+}
+@media(max-width:700px){
+  .menu-text>span{margin-top:2px;font-size:clamp(12px,3.35vw,14px)}
+  .menu-entry:has(.menu-text>span){padding-block:9px}
+  .menu-entry:has(.menu-text>span) img{height:clamp(48px,14vw,64px)}
+  .menu-items[data-menu=contents]{gap:6px}
+  .menu-items[data-menu=contents] .menu-entry{padding-block:5px}
+  .menu-items[data-menu=contents] img{height:clamp(37px,10.5vw,50px)}
 }

@@ -63,7 +63,7 @@ const catalog = {
       "id": "advanced",
       "label": "심화",
       "name": "심화 공략",
-      "caption": "성장 효율 · 고난도 전투",
+      "caption": "보드 · 육성 · 사도 분석",
       "cover": "lab",
       "picture": "lab",
       "rows": [
@@ -74,10 +74,10 @@ const catalog = {
           "rank"
         ],
         [
-          "전투 콘텐츠",
-          "사도 배분 · 심해 대격돌",
-          "#topic/battle/advanced",
-          "frontier"
+          "육성 · 재화",
+          "왕사탕 도시락",
+          "#topic/money/advanced",
+          "lunch"
         ]
       ]
     },
@@ -91,7 +91,7 @@ const catalog = {
       "rows": [
         [
           "매일 할 일",
-          "숙제 · 일일 상점 · 음식 취향",
+          "숙제 · 일일 상점",
           "#topic/daily/common",
           "tasks"
         ],
@@ -109,7 +109,7 @@ const catalog = {
         ],
         [
           "스토리",
-          "가이드맵 · 감상 순서",
+          "스토리맵 제작자 안내",
           "#topic/story/common",
           "story"
         ]
@@ -132,28 +132,28 @@ const catalog = {
     {"id":"currency","audience":"newbie","imageX":51,"title":"트릭컬 재화 공략","topics":["money"],"summary":"기본 재화의 종류와 사용처","tags":"돈 골드 왕사탕 별사탕","url":"https://m.dcinside.com/board/rollthechess/2677441","section":"basics","no":7,"basis":"2025.11.09","date":"2025.11.09"},
     {"id":"lunch","audience":"advanced","imageX":87,"title":"왕사탕 도시락 싸기","topics":["growth","money"],"summary":"빙고를 앞두고 우편함에 왕사탕을 모으는 법","tags":"도시락 싸기 공략 왕사탕 빙고 우편함 보관","url":"https://gall.dcinside.com/rollthechess/2695387","section":"basics","no":8,"date":"2025.11.15"},
     {"id":"tasks","audience":"common","imageX":47,"title":"일일 숙제","topics":["daily"],"summary":"성물함 수령부터 모험회 파견까지 하루 루틴","tags":"일퀘 루틴 숙제 일일퀘스트 데일리 일숙 성물함 모험회","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2636403","section":"routine","no":9,"date":"2025.10.28"},
-    {"id":"food-web","parent":"tasks","audience":"common","title":"연회장 음식 검색","topics":["daily","hero","tools"],"summary":"사도 한 명의 음식별 호감도 찾기","tags":"사도별 음식 취향표 사도 음식 선호도 음식선호표 연회장 요리 선물 식성 음취표 선호표 사도 선호 음식표 트릭컬 연회장","url":"https://lsbim.github.io/foods/"},
+    {"id":"food-web","parent":"tasks","audience":"external","title":"연회장 음식 검색","topics":["daily","hero","tools"],"summary":"사도 한 명의 음식별 호감도 찾기","tags":"사도별 음식 취향표 사도 음식 선호도 음식선호표 연회장 요리 선물 식성 음취표 선호표 사도 선호 음식표 트릭컬 연회장","url":"https://lsbim.github.io/foods/"},
     {"id":"daily-shop","audience":"common","imageX":51,"title":"일일 상점 구매 가이드","topics":["daily","money"],"summary":"데일리·캐시 상점 구매 예시와 무료 품목","tags":"구매 일상 루틴 상점 리셋 데일리 상점 캐시 상점","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=2630189","section":"routine","no":10,"basis":"2025.10.26","date":"2025.10.26"},
     {"id":"tips","audience":"newbie","imageX":53,"title":"뉴비 주의사항","topics":["start"],"summary":"모카롱·골드 던전과 보드 개방 시 주의점","tags":"실수 주의사항 초보 모카롱 골드던전 2관 3관","url":"https://gall.dcinside.com/rollthechess/2416083","section":"tips","no":11,"basis":"2025.09.21","date":"2025.09.21"},
     {"id":"adventure","audience":"contents","imageX":25,"title":"모험회 뉴비 가이드","topics":["base"],"summary":"본부·생산 랩에 필요한 재료와 파견 사도","tags":"뉴비 파견 연구 생산랩 본부 재료 일일 숙제","url":"https://gall.dcinside.com/rollthechess/2340920","section":"tips","no":12,"date":"2025.09.07"},
-    {"id":"spell","audience":"newbie","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle"],"summary":"프론티어 스펠 구매와 밴 설정","tags":"프티 아티팩트 카드 밴 카드관리","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13,"basis":"2025.10.12"},
-    {"id":"artifact","audience":"advanced","imageX":39,"title":"심해 탐사 감투·단도 세팅","topics":["battle"],"summary":"심해 탐사에서 사용한 카드 밴 설정 예시","tags":"감투 단도 카드 밴 카드관리 아티팩트 풍갑 감투·단도 잘 뽑는 법","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
+    {"id":"spell","audience":"pve","imageX":79,"title":"뉴비용 프론티어 스펠 가이드","topics":["battle"],"summary":"프론티어 스펠 구매와 밴 설정","tags":"프티 아티팩트 카드 밴 카드관리","url":"https://gall.dcinside.com/rollthechess/2567141","section":"spells","no":13,"basis":"2025.10.12"},
+    {"id":"artifact","audience":"pve","imageX":39,"title":"심해 탐사 감투·단도 세팅","topics":["battle"],"summary":"심해 탐사에서 사용한 카드 밴 설정 예시","tags":"감투 단도 카드 밴 카드관리 아티팩트 풍갑 감투·단도 잘 뽑는 법","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3680229","section":"spells","no":14},
     {"id":"card-level","audience":"newbie","title":"카드 강화 우선순위","topics":["growth","battle"],"section":"spells","summary":"와일드카드 사용 예시 · 공속 추천은 덱에 따라 달라요","tags":"카드 뭐 업글 카드업글 카드강화 카드업그레이드 카드레벨업 카드렙작 카드작 카드추천 카드 우선순위 아티작 스펠작 와카 와일드카드 아티팩트 스펠 프티 프론티어 멋진선배님 사기진작 블랑셰의유리파랑새 카드 뭐부터 올려","basis":"2026.10.11","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3828929","date":"2026.10.11"},
     {"id":"garden","audience":"contents","imageX":51,"title":"캬롯의 정원이란?","topics":["base"],"summary":"식물 확장과 응원 사도, 햇살의 관계","tags":"당근 캐롯 캬롯 식물 햇살 응원사도 정원확장 정원 기본 기초 입문 뉴비","url":"https://gall.dcinside.com/rollthechess/4027973","section":"growth","date":"2026.12.20"},
     {"id":"upgrade","audience":"contents","imageX":75,"title":"캬롯의 정원 업그레이드 순서","topics":["base"],"summary":"햇살 효율 기준 연구·슬롯 확장 순서","tags":"당근 캐롯 업글 차원연구실 응원사도 햇살 슬롯 정원 심화 육성 성장","url":"https://gall.dcinside.com/rollthechess/3632970","section":"growth","date":"2026.08.20"},
     {"id":"farm","audience":"contents","imageX":0,"title":"평일농장 상점 구매 우선순위","topics":["base"],"summary":"농장·펫·카드 상점별 추천 품목","tags":"농장 구매 효율 평농 펫상점 카드상점 재화 상점","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3918604","section":"growth","date":"2026.11.07"},
-    {"id":"frontier","audience":"advanced","imageX":41,"title":"프론티어 사도·아티팩트 배분","topics":["battle","hero"],"summary":"어사이드 A2 이상 기준 · 니펠 예시 포함","tags":"프티 템분배 아이템 픽 프론티어 프티 주요 픽 및 템 분배 아티팩트 니펠","url":"https://gall.dcinside.com/rollthechess/3806227","section":"battle"},
-    {"id":"abyss","audience":"advanced","imageX":45,"title":"심해 대격돌 조합과 운영","topics":["battle"],"summary":"고래 대난투 조합과 고학년 밴 설정","tags":"심해 대격돌 보스 고래 대난투 심해해역","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3801273","section":"battle"},
+    {"id":"frontier","audience":"pve","imageX":41,"title":"프론티어 사도·아티팩트 배분","topics":["battle","hero"],"summary":"어사이드 A2 이상 기준 · 니펠 예시 포함","tags":"프티 템분배 아이템 픽 프론티어 프티 주요 픽 및 템 분배 아티팩트 니펠","url":"https://gall.dcinside.com/rollthechess/3806227","section":"battle"},
+    {"id":"abyss","audience":"pve","imageX":45,"title":"심해 대격돌 조합과 운영","topics":["battle"],"summary":"고래 대난투 조합과 고학년 밴 설정","tags":"심해 대격돌 보스 고래 대난투 심해해역","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3801273","section":"battle"},
     {"id":"pay","audience":"common","imageX":46,"title":"3주년 핵과금 가이드","topics":["money"],"summary":"3주년 당시 패키지와 예상 비용 · 순화본","tags":"패키지 지출 현질 재화 구성 3주년 핵과금 가이드","url":"https://gall.dcinside.com/rollthechess/3737942","edition":"./guides/pay.html","section":"etc","basis":"3주년","date":"2026.09.23"},
     {"id":"elief","audience":"common","imageX":41,"title":"무료 엘리프 수급처","topics":["money"],"summary":"침략·대충돌 보상과 무료 패키지 · 월정액은 유료","tags":"엘리프 수급 무과금 침략 보상 무료 엘리프 취득 정보 정리","url":"https://gall.dcinside.com/rollthechess/4036911","section":"etc","date":"2026.12.23"},
     {"id":"beginner","audience":"newbie","imageX":10,"title":"뉴비 필독 가이드","topics":["start"],"summary":"갤러리 원본 목차 · 배너로 공략 열기","tags":"뉴비 뉴비가이드 초보 리세 육성 일일 숙제 입문 공략 모음","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2350355","date":"2025.09.10"},
     {"id":"story","audience":"common","imageX":52,"title":"스토리맵 제작자 안내","topics":["story"],"summary":"제작자가 설명한 감상 순서와 업데이트 내역","tags":"세계관 스토리 순서 스토리 길라잡이 가이드맵","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2944666","date":"2026.01.26"},
-    {"id":"story-map","parent":"story","audience":"common","title":"스토리 가이드맵","topics":["story","tools"],"summary":"에피소드 검색과 감상 순서 확인","tags":"스토리맵 스토리 순서 세계관 스토리 지도 스맵 Ember","url":"https://ember5521.github.io/trickcal-story-guide-ember/"},
+    {"id":"story-map","parent":"story","audience":"external","title":"스토리 가이드맵","topics":["story","tools"],"summary":"에피소드 검색과 감상 순서 확인","tags":"스토리맵 스토리 순서 세계관 스토리 지도 스맵 Ember","url":"https://ember5521.github.io/trickcal-story-guide-ember/"},
     {"id":"treasure","audience":"archive","archiveGroup":"letters","imageX":51,"title":"사도별 애장품 편지","topics":["story","hero"],"summary":"사도 이름으로 편지 원문과 영상 찾기","tags":"애장품 공략 사도 애장 감상 편지 영상","url":"https://gall.dcinside.com/rollthechess/3877086","date":"2026.10.25"},
     {"id":"utilities","audience":"common","imageX":2,"title":"갤러리 유틸 모음","topics":["tools"],"summary":"계산기·스킬 가이드·도우미 원본 목차","tags":"유틸리티 도구 도우미 유틸 모음","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=3147896","date":"2026.03.27"},
     {"id":"helper","parent":"utilities","audience":"common","title":"트릭컬 도우미","topics":["tools"],"summary":"연회장 대화 검색 · 팀 빌더 · 카드 도감","tags":"트릭컬도우미 8.3 안드로이드 앱 연회장 초성 검색 팀빌더 카드도감","url":"https://m.dcinside.com/board/rollthechess/3202523"},
-    {"id":"package","parent":"utilities","audience":"common","title":"패키지 효율 계산기","topics":["tools","money"],"summary":"패스·은총·주간 패키지 비교","tags":"패키지계산기 패키지효율 과금 효율표 가성비 패계 패키지계산","url":"https://hn01182-hue.github.io/trickcal-calc/"},
-    {"id":"pc-arca","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 아카 피씨판","title":"PC 클라 관련 글","summary":"아카라이브 원문 · 내용 미확인","url":"https://arca.live/b/trickcal/190545385"},
+    {"id":"package","parent":"utilities","audience":"external","title":"패키지 효율 계산기","topics":["tools","money"],"summary":"패스·은총·주간 패키지 비교","tags":"패키지계산기 패키지효율 과금 효율표 가성비 패계 패키지계산","url":"https://hn01182-hue.github.io/trickcal-calc/"},
+    {"id":"pc-arca","parent":"utilities","audience":"external","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 아카 피씨판","title":"PC 클라 관련 글","summary":"아카라이브 원문 · 내용 미확인","url":"https://arca.live/b/trickcal/190545385"},
     {"id":"pc-freeze","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 피시클라 피씨클라 컴퓨터 데스크톱 PC 클라이언트 화면 멈춤 해결 방법 프리징 렉 먹통 정지 오류 디시 피씨판 구글 플레이 게임즈 엔비디아 수직동기화 D3D11","title":"PC 클라 화면 멈춤 해결법","summary":"Google Play Games에서 NVIDIA Fast Sync를 쓴 사례","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3989589","date":"2026.12.05"},
     {"id":"pc-shortcut","parent":"utilities","audience":"common","topics":["pc","tools"],"tags":"PC클라 PC버전 PC에서 피시클라 피씨클라 컴퓨터 데스크톱 피씨판 구플런처 구플런쳐 구글 플레이 게임즈 Google Play Games 런처 런쳐 바탕화면 바로가기 바로실행 직접실행 단축 아이콘","title":"트릭컬 바로 실행하기","summary":"구글 플레이 게임즈 런처를 건너뛰는 바로가기 만들기","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=3966462","date":"2026.11.26"},
     {"id":"pve","audience":"pve","imageX":47,"title":"보스 PvE 공략","topics":["battle"],"summary":"프론티어·차원 대충돌·대충돌 2.0·심해 대격돌","tags":"피브이이 조합 덱추천 차원 대충돌 프티 프론티어 시즌 기록 보스 PvE","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2347028","date":"2025.09.09"},
@@ -164,7 +164,7 @@ const catalog = {
     {"id":"letter-designs","parent":"treasure","audience":"archive","archiveGroup":"letters","title":"사도 편지지와 펜으로 보는 거주지·종족","topics":["story","hero"],"summary":"친밀도 30에 받는 편지의 배경과 펜 8종 비교 · 미스틱 편지지는 AI 보정본","tags":"애장품 사도별 편지 호감도 30레벨 만렙 교주 정보 거주지 활동지 종족 깃털펜 잉크 미스틱 아일라 모나티엄 시스트 히르니르","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4043162","checked":"2026-12-26","date":"2026.12.26"},
     {"id":"dec-close-2026","audience":"archive","archiveGroup":"checklist","title":"12월 말 주간·월간 보상 체크리스트","topics":["daily"],"summary":"12/31 10:59까지 프론티어 참여와 예술의 쩐당 업적 확인 · 칸나 사복, 월간패스, 연말 쿠폰과 1/1 상점 초기화 점검","tags":"연말 마감 월말 주간퀘 월간 패스 숙제 상점 초기화 엘리베이터 줘팸터 크레페 드림랜드 테극패스 오케스트라 쿠폰 프티 에피카 인형극장 칸나 호른 크리스마스 SANTACUAYO","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4049299","checked":"2026-12-30","date":"2026.12.28","added":"2026-12-28"},
     {"id":"crepe-theme-4055467","audience":"archive","title":"크레페(맛들림) 테마극장 기록","topics":["story"],"archiveGroup":"theater","summary":"2026.12.17~12.31 테마극장 로비, 대청소에 맛들림 미니게임, 드림랜드와 업적 영상","tags":"크레페 맛들림 맛레페 테마 극장 테극 기록소 스토리 이벤트 청소도구함 상점 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4055467","date":"2026.12.29","checked":"2026-12-29","added":"2026-12-29"},
-    {"id":"adventure-4054929","audience":"contents","title":"크레페(맛들림) 모험회 스토리","topics":["base","story"],"archiveGroup":"apostle","summary":"크레페(맛들림)의 모험회 이야기를 영상으로 다시 보기","tags":"크레페 맛들림 맛레페 모험회 스토리 파견 기록소 영상 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4054929","date":"2026.12.29","checked":"2026-12-29","added":"2026-12-29"},
+    {"id":"adventure-4054929","audience":"archive","title":"크레페(맛들림) 모험회 스토리","topics":["base","story"],"archiveGroup":"apostle","summary":"크레페(맛들림)의 모험회 이야기를 영상으로 다시 보기","tags":"크레페 맛들림 맛레페 모험회 스토리 파견 기록소 영상 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4054929","date":"2026.12.29","checked":"2026-12-29","added":"2026-12-29"},
     {"id":"adventure-4058483","audience":"contents","title":"모험회 재료별 스킬 배분 비교 · 992와 983","topics":["base"],"summary":"코페·이드·란은 983, 엘레나는 992가 유리한 재료와 칸타 776 사례 · 일정 가중치를 가정한 비공식 계산","tags":"모험회 가중치론 빵주 9·9·2 9·8·3 기판 혼모노 납 플라스틱 탈옥 빛주머니 루포 비비 실비아 포톤RRR","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4058483","date":"2026.12.30","checked":"2026-12-30","added":"2026-12-30"},
     {"id":"advanced-4036219","audience":"advanced","title":"로네의 공격력 감소와 중후열 생존 비교","topics":["battle"],"summary":"영상 30초부터 레이저를 맞을 때 로네 고학년 사용 전후와 파트라 편성을 비교 · 파트라 편성에 SP 수급 사도 없음","tags":"로네 공깎 공격력 감소 고학년 파트라 생존 레이저 전투 영상 돼지바꿀맛","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4036219","date":"2026.12.23","checked":"2026-12-30","added":"2026-12-30"},
     {"id":"adventure-4057067","audience":"contents","title":"빵주 모험회 최적화 · 패키지 구매별 조합","topics":["base"],"summary":"패키지 구매별 연구 기간을 보정한 비공식 추정 · 단일 재료는 후속 글 ‘모험회 재료별 스킬 배분 비교’ 참고","tags":"가중치론 빵주 연구 최종결과 과금 무과금 재료 최적화 달굠 교단 성장 패키지 사도 스킬 배분 란 비비 코페 실비아 포톤RRR","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4057067","date":"2026.12.30","checked":"2026-12-30","added":"2026-12-30"},
@@ -210,7 +210,7 @@ const catalog = {
     {"id":"arena","name":"줘팸터","ids":["arena-4024867","arena-4023142","arena-4022418","arena-4022021","arena-4022011","arena-4020932","arena-4020676","arena-4020595","arena-4041279","arena-4037225","arena-4035278","arena-4034919","arena-4034626","arena-4032247"]},
     {"id":"clone","name":"클론 팩토리","ids":["clone-4036194"]},
     {"id":"garden","name":"캬롯의 정원","ids":["garden","upgrade"]},
-    {"id":"adventure","name":"모험회","ids":["adventure","adventure-materials","adventure-4020468","adventure-4054929","adventure-4058483","adventure-4057067","adventure-4056254","adventure-4056124"]},
+    {"id":"adventure","name":"모험회","ids":["adventure","adventure-materials","adventure-4020468","adventure-4058483","adventure-4057067","adventure-4056254","adventure-4056124"]},
     {"id":"farm","name":"평일농장","ids":["farm"]},
     {"id":"headquarters","name":"교단 본부","ids":["headquarters","lab-gold"]}
   ],

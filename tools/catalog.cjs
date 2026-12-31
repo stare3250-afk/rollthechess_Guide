@@ -96,13 +96,15 @@ function validate(data){
   }
   for(const g of entries){
     requireThat(slug(g.id)&&!ids.has(g.id),'ID 중복 또는 형식 오류 '+g.id);
-    requireThat(g.id==='pve'?g.audience==='pve':audiences.has(g.audience),'공략 대상 확인 '+g.id);
+    const boss=g.id==='pve'||Object.hasOwn(data.pveInfo,g.id);
+    const external=g.audience==='external'&&!galleryPost(g)&&g.id!=='invasion-party';
+    requireThat(boss?g.audience==='pve':audiences.has(g.audience)||external,'공략 대상 확인 '+g.id);
     ids.add(g.id);
     requireThat(validText(g.summary)&&validText(g.tags),'요약 또는 검색어 확인 '+g.id);
     requireThat(Array.isArray(g.topics)&&g.topics.length&&g.topics.every(k=>Object.hasOwn(topics,k))
        &&new Set(g.topics).size===g.topics.length,'주제 확인 '+g.id);
     if(g.audience==='archive'||'archiveGroup' in g)
-      requireThat(!g.inline&&slug(g.archiveGroup)&&Object.hasOwn(data.archiveGroups,g.archiveGroup),'기록소 항목 확인 '+g.id);
+      requireThat(g.audience==='archive'&&!g.inline&&slug(g.archiveGroup)&&Object.hasOwn(data.archiveGroups,g.archiveGroup),'기록소 항목 확인 '+g.id);
     if('section' in g)requireThat(Object.hasOwn(sections,g.section),'입문 분류 확인 '+g.id);
     if('no' in g)requireThat(g.section&&Number.isInteger(g.no)&&g.no>=1&&g.no<=14,'번호 확인 '+g.id);
     if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
@@ -287,16 +289,16 @@ function main([cmd='check',arg]){
   }
   // Mirror the directory without hiding the original index from editorial lists.
   const stopped=id=>data.statuses?.[id]==='stop';
-  const cards=data.guides.filter(g=>!g.inline&&g.id!=='pve'&&g.id!=='beginner'&&!stopped(g.id)&&!stopped(g.parent));
+  const cards=data.guides.filter(g=>!g.inline&&g.audience!=='pve'&&g.id!=='beginner'&&!stopped(g.id)&&!stopped(g.parent));
   const bossCount=stopped('pve')?0:Object.values(data.pveMenus).flat().flatMap(group=>group.ids).filter(id=>!stopped(id)).length;
   console.log('일반 공략 '+cards.length+'편 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
   console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건 / 보스 PvE '+bossCount+'편');
-  const directory=[...data.indexGroups,data.contentCover,data.archiveCover];
-  const belongs=(g,id)=>id==='archive'?!!g.archiveGroup:g.audience===id;
+  const directory=[...data.indexGroups,data.contentCover,data.archiveCover,{id:'external',label:'외부'}];
+  const belongs=(g,id)=>g.audience===id;
   console.log(directory.map(a=>a.label+' '+cards.filter(g=>belongs(g,a.id)).length+'편').join(' | '));
   console.log(Object.entries(data.topics).map(([k,v])=>v+' '+cards.filter(g=>g.topics.includes(k)).length+'편').join(' | '));
   if(cmd==='check'||cmd==='add')return;
-  requireThat(!arg||directory.some(a=>a.id===arg),'대상은 newbie, advanced, contents, common, archive 중 하나로 지정하세요.');
+  requireThat(!arg||directory.some(a=>a.id===arg),'대상은 newbie, advanced, contents, common, archive, external 중 하나로 지정하세요.');
   if(cmd==='held'){
     for(const g of data.held||[])if(!arg||belongs(g,arg))console.log([g.id,g.title,g.reviewNote,g.url].join('\t'));
     return;

@@ -533,7 +533,16 @@ for(const [id,menus] of run('submenus')){
   assert.equal(new Set(shown).size,shown.length);
   assert.equal(shown.length,counts[id]);
 }
-assert.deepEqual(cardIds(run('directoryPage("newbie")')),partitions[0]);
+const firstLessons=run('directoryPage("newbie")');
+const lessonOrder=['macro','manual','pick','invasion-party','level','currency','tips','board','board-route','card-level'];
+assert.deepEqual(cardIds(firstLessons).sort(),partitions[0].slice().sort());
+assert.deepEqual(cardIds(firstLessons).filter(id=>lessonOrder.includes(id)),lessonOrder);
+assert.equal((firstLessons.match(/data-jump="starter-/g)||[]).length,3);
+assert.match(firstLessons,/href="#all\/newbie\/all"/);
+const latestLessons=run('directoryPage("newbie","all")');
+assert.deepEqual(cardIds(latestLessons),partitions[0]);
+assert.ok(latestLessons.includes('class="menu-back" href="#all/newbie"'));
+assert.ok(run('all("growth","newbie")').includes('href="#all/newbie/all" data-topic=""'));
 assert.deepEqual(cardIds(run('directoryPage("advanced","board")')).sort(),['advanced-4020394','advanced-4055973','board-crit']);
 assert.deepEqual(cardIds(run('directoryPage("advanced","growth")')).sort(),['lunch','rank']);
 assert.deepEqual(cardIds(run('directoryPage("advanced","battle")')),['advanced-4036219']);

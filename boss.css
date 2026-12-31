@@ -99,7 +99,7 @@ html[data-theme=light] .book:has(#content>.pve-page) :is(#sound-toggle,#theme-to
 #content .result .pve-links a:is(:hover,:focus-visible){background:var(--r-soft);border-color:var(--r-hi)}
 #content:has(>.pve-page) .guide-covers.compact{padding:4px 0 0;gap:2px;grid-template-columns:repeat(4,minmax(0,1fr));max-width:540px;margin:auto}
 #content:has(>.pve-page) .compact a.cover-choice{display:flex;align-items:center;justify-content:center;min-height:42px;background:none;box-shadow:none;padding:0;border:0}
-#content:has(>.pve-page) .compact a.cover-choice::before,#content:has(>.pve-page) .compact .cover-photo{display:none}
+#content:has(>.pve-page) .compact a.cover-choice::before{display:none}
 #content:has(>.pve-page) .compact .cover-copy strong{font:700 .92rem/1.36 var(--title);color:var(--r-low);letter-spacing:-.04em}
 #content:has(>.pve-page) .compact a:is(:hover,[aria-current]) strong{color:var(--r-hi)}
 #content:has(>.pve-page) .compact a[aria-current] strong::before{content:"";width:6px;height:6px;background:var(--r-hi);transform:rotate(45deg);margin-right:-3px}

@@ -724,3 +724,119 @@ html[data-theme=dark] .menu-page{--menu-accent:#ff987e}
   .menu-items[data-menu=contents] .menu-entry{padding-block:5px}
   .menu-items[data-menu=contents] img{height:clamp(37px,10.5vw,50px)}
 }
+
+/* Keep the first lessons visible without opening another menu. */
+.starter-guide{
+  --jump-top:53px;--lesson-art:clamp(84px,8.5vw,116px);--lesson-height:70px;
+  --lesson-pad:13px;--lesson-gap:14px
+}
+:is(#content,.paper-turn,.leaving-list) .guide-list.starter-guide .film-banner{margin-bottom:4px}
+.starter-nav{
+  position:sticky;top:var(--jump-top);z-index:2;display:grid;align-items:center;
+  grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:9px;
+  background:var(--paper);padding:12px 0;border-bottom:1px solid var(--dir-seam)
+}
+.starter-nav :is(a,button){
+  display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;
+  font:700 16px/1.3 var(--body);letter-spacing:-.025em;white-space:nowrap;
+  border:1px solid var(--dir-edge);box-shadow:0 2px var(--dir-shadow);border-radius:9px;
+  background:var(--dir-card);color:var(--ink);transition:background-color .15s,transform .15s
+}
+.starter-nav a{padding:0 15px;margin-left:6px;font-size:14px;color:var(--pencil)}
+.starter-nav a .icon{width:16px;height:16px}
+.starter-nav button[aria-current]{color:white;background:#c8422c;border-color:#c8422c;box-shadow:0 2px #922e1e}
+html[data-theme=dark] .starter-nav button[aria-current]{color:#1e1923;background:#ff9d89;border-color:#ff9d89;box-shadow:0 2px #a55247}
+.starter-nav :is(a,button):active{transform:translateY(2px)}
+.starter-chapter{padding:21px 0 3px;scroll-margin-top:calc(var(--jump-top) + 67px)}
+.starter-heading{display:flex;gap:10px;align-items:center;margin:0 0 13px}
+.starter-heading h3{
+  position:relative;isolation:isolate;display:flex;align-items:center;gap:9px;
+  font:700 22px/1.3 var(--title);color:var(--color);letter-spacing:-.03em
+}
+.starter-heading h3:after{
+  content:'';position:absolute;z-index:-1;inset:40% -6px 0 32px;background:var(--tape);opacity:.53;
+  mask:var(--crayon) center/100% 100% no-repeat;transform:rotate(-1deg)
+}
+.starter-heading b{font:800 15px/1 var(--body);border-radius:7px;padding:6px 7px;background:var(--tint)}
+.starter-heading small{font:650 14px/1 var(--body);color:var(--pencil)}
+.starter-heading:after{content:'';flex:1;border-top:1px dashed var(--dir-seam)}
+.starter-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:stretch}
+.starter-cards .result{
+  position:relative;gap:var(--lesson-gap);min-width:0;align-items:center;
+  border-radius:13px;border:1px solid var(--dir-edge);box-shadow:0 3px 0 var(--dir-shadow);
+  background:var(--dir-card);padding-right:0
+}
+:is(#content,.paper-turn,.leaving-list) .starter-cards :is(.result>a[data-guide],.result.paired-guide[data-lesson]){
+  gap:var(--lesson-gap);padding:var(--lesson-pad) 44px var(--lesson-pad) var(--lesson-pad);
+  min-width:0;word-break:keep-all;overflow-wrap:anywhere
+}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson]>a[data-guide]{align-self:stretch}
+.starter-cards .list-side{
+  display:block;width:var(--lesson-art);padding:0 0 32px;align-self:flex-start
+}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson] .list-side :is(.thumb>.guide-art,.guide-photo){
+  width:100%;height:var(--lesson-height);border-radius:8px
+}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson]>.list-chip{
+  position:absolute;top:calc(var(--lesson-pad) + var(--lesson-height));left:var(--lesson-pad);
+  width:var(--lesson-art);height:37px;display:flex;padding:0;align-items:center;justify-content:center;z-index:1
+}
+.starter-cards .list-chip span{width:100%;font-size:13px;height:25px}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson]>.save{
+  position:absolute;top:5px;right:2px;margin:0;width:40px;height:43px
+}
+.starter-cards .save .icon{width:21px;height:21px}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson]>a[data-guide]>.icon{display:none}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson] strong{display:inline;font-size:clamp(18px,1.48vw,21px);line-height:1.35;letter-spacing:-.03em}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson] small{font-size:15px;line-height:1.44;margin-top:5px;color:var(--pencil);text-wrap:pretty}
+.starter-cards .paired-actions{margin-top:8px;gap:6px}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .paired-actions a{padding:6px 9px;gap:4px;min-height:37px;font-size:14px}
+:is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson]>.reading{margin:0 0 var(--lesson-pad);padding:0 var(--lesson-pad);scroll-margin-top:calc(var(--jump-top) + 76px)}
+.starter-cards .result:has(.reading[open]){grid-column:1/-1}
+.starter-cards .result:has(.reading){row-gap:0}
+@media(hover:hover){
+  .starter-nav :is(a,button):hover{border-color:var(--red)}
+  .starter-cards .result:hover{border-color:var(--color)}
+}
+/* Follow the desktop tab bar. On mobile the primary tabs sit at the bottom. */
+@media(min-width:1001px) and (max-height:900px){
+  .starter-guide{--jump-top:45px}
+}
+@media(max-width:1000px){
+  .starter-cards{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:700px){
+  .starter-guide{
+    --jump-top:0px;--lesson-art:clamp(68px,22vw,94px);--lesson-height:clamp(54px,16.5vw,70px);
+    --lesson-pad:10px;--lesson-gap:10px
+  }
+  .book:has(#mobile-search[aria-expanded=true]) .starter-guide{--jump-top:var(--bar)}
+  .starter-nav{padding:9px 0 10px;gap:5px}
+  .starter-nav :is(a,button){font-size:clamp(12px,3.36vw,15px);min-height:39px;border-radius:8px;letter-spacing:-.04em}
+  .starter-nav a{gap:3px;padding:0 7px;margin-left:2px}
+  .starter-nav a .icon{width:14px}
+  .starter-chapter{padding-top:15px;scroll-margin-top:calc(var(--jump-top) + 59px)}
+  .starter-heading{margin-bottom:10px;gap:8px}
+  .starter-heading h3{font-size:18px;gap:7px}
+  .starter-heading b{font-size:13px;padding:5px 6px}
+  .starter-heading h3:after{left:26px}
+  .starter-heading small{font-size:13px}
+  .starter-cards{gap:11px}
+  :is(#content,.paper-turn,.leaving-list) .starter-cards :is(.result>a[data-guide],.result.paired-guide[data-lesson]){padding-right:35px}
+  :is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson] strong{font-size:clamp(16px,4.28vw,19px)}
+  :is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson] small{font-size:clamp(13px,3.48vw,15px);margin-top:4px}
+  :is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson]>.save{top:1px;right:0;width:35px}
+  .starter-cards .save .icon{width:18px;height:18px}
+  .starter-cards .list-chip span{font-size:12px;height:23px}
+  .starter-cards .list-side{padding-bottom:29px}
+  :is(#content,.paper-turn,.leaving-list) .starter-cards .result[data-lesson]>.list-chip{height:34px}
+  :is(#content,.paper-turn,.leaving-list) .starter-cards .paired-actions a{font-size:13px;padding:5px 7px;min-height:36px}
+  .starter-cards .paired-actions:has([data-guide=macro-helper]) .icon{display:none}
+  .starter-cards .paired-actions{gap:5px;margin-top:6px}
+}
+@media(max-width:369px){
+  .starter-guide{--lesson-pad:8px;--lesson-gap:8px;--lesson-art:62px}
+  .starter-nav a .icon{display:none}
+  .starter-nav a{margin-left:0}
+  :is(#content,.paper-turn,.leaving-list) .starter-cards .paired-actions a{font-size:12px;padding-inline:6px}
+}

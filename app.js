@@ -1025,7 +1025,9 @@ function item(g,n=0,scope='',includePanel=true){
   const audience=audiences.get(g.audience);
   const badge=scope==='study'?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
   const label=scope&&scope!=='study'?labelLink(g,scope):'';
-  const labelled=label?' data-labelled':'';
+  const lesson=scope==='lesson';
+  const labelled=lesson?' data-lesson':label?' data-labelled':'';
+  const summary=lesson&&starterHints[g.id]||g.summary;
   const art=illustration(g);
   const picture=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplementPicture(g,!!label);
   const thumb=label?`<span class="list-side">${picture}</span>`:picture||supplement(g);
@@ -1037,15 +1039,15 @@ function item(g,n=0,scope='',includePanel=true){
     return `<div class="result paired-guide"${labelled}>
       ${label}${thumb}<div class="paired-body">
         <strong>${badge}${esc(g.title)}</strong>
-        ${external?stamps(g):'<small>'+esc(g.summary)+'</small>'}
+        ${external?stamps(g):'<small>'+esc(summary)+'</small>'}
         <div class="paired-actions">${external?secondary+primary:primary+secondary}</div>
       </div>${saveButton(g)}
     </div>`;
   }
-  const context=isGuideNote(g)?`<span class="note-parent">${esc(byId.get(g.parent).title)}</span>`:'';
+  const context=!lesson&&isGuideNote(g)?`<span class="note-parent">${esc(byId.get(g.parent).title)}</span>`:'';
   return `<div class="result${g.parent?' supplement':''}"${labelled}>
     ${label}<a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>${context}
-      <small>${badge}${esc(g.summary).replace(/ · (\d{4}\.\d{2}\.\d{2} 기준)$/, ' <span class="guide-date">· $1</span>')}</small>${stamps(g)}</div>${svg(g.id==='pve'||g.id==='invasion-party'?'next':'out')}</a>
+      <small>${badge}${esc(summary).replace(/ · (\d{4}\.\d{2}\.\d{2} 기준)$/, ' <span class="guide-date">· $1</span>')}</small>${stamps(g)}</div>${svg(g.id==='pve'||g.id==='invasion-party'?'next':'out')}</a>
     ${saveButton(g)}
     ${includePanel?collectionPanel(g.id):''}
   </div>`;
@@ -1588,7 +1590,8 @@ for(const [id,menus] of submenus){
   }
 }
 const menuPath=id=>id==='external'?'#topic/external':'#all/'+id;
-const menuBack=id=>`<a class="menu-back" href="${menuPath(id)}" aria-label="${esc(audiences.get(id).name)} 하위 메뉴로 돌아가기">${svg('next')}분류</a>`;
+const menuBack=id=>id==='newbie'?`<a class="menu-back" href="#all/newbie" aria-label="뉴비 가이드순으로 보기">${svg('next')}가이드</a>`:
+  `<a class="menu-back" href="${menuPath(id)}" aria-label="${esc(audiences.get(id).name)} 하위 메뉴로 돌아가기">${svg('next')}분류</a>`;
 const menuImages={
   advanced:{board:'board/crit',growth:'guides/rank',battle:'guides/artifact'},
   common:{daily:'guides/tasks',money:'guides/currency',tools:'guides/utilities',pc:'guides/adventure',story:'guides/story'},
@@ -1629,9 +1632,51 @@ function submenuPage(id,menus){
     <nav class="menu-items" data-menu="${id}" aria-label="${esc(group.name+' '+title)}">${cards}</nav>
   </section>`;
 }
+// Only the Newbie directory has a reading order. Keep the complete syllabus
+// and the date-sorted list independent, using each guide's original ID.
+const starterSections=[
+  {id:'start',name:'리세·사도',ids:['macro','manual','pick','invasion-party']},
+  {id:'basics',name:'성장·재화',ids:['level','currency','tips']},
+  {id:'board',name:'보드·카드',ids:['board','board-route','card-level']}
+];
+const starterHints={
+  macro:'스크립트 설치부터 실행까지',manual:'직접 리세하는 순서와 이륙 기준',
+  'invasion-party':'보유 사도로 첫 6인 파티 짜기',
+  level:'첫날부터 침략 40지 이후까지',currency:'골드와 사탕은 어디에 쓸까?',
+  tips:'던전과 보드 개방 전 주의할 점',board:'황크 효과와 관문별 비용',
+  'board-route':'1관에서 2관까지 투자 순서', 'card-level':'와일드카드를 먼저 쓸 곳'
+};
+function starterPage(){
+  const pool=forAudience('newbie');
+  const sections=starterSections.map(s=>({...s,rows:[]}));
+  for(const g of pool){
+    // Place newly published guides even when they have no explicit order.
+    const key=g.topics.includes('start')?'start':/보드|카드/.test(g.title)?'board':'basics';
+    const section=sections.find(s=>s.ids.includes(g.id))||sections.find(s=>s.id===key);
+    section.rows.push(g);
+  }
+  const shown=sections.filter(s=>s.rows.length);
+  const links=shown.map((s,i)=>`<button type="button" data-jump="starter-${s.id}"${i?'':' aria-current="location"'}>${esc(s.name)}</button>`);
+  const chapters=shown.map((s,i)=>{
+    const order=g=>s.ids.includes(g.id)?s.ids.indexOf(g.id):s.ids.length;
+    s.rows.sort((a,b)=>order(a)-order(b)||newestFirst(a,b));
+    return `<section id="starter-${s.id}" class="starter-chapter shade-${i%5}" tabindex="-1">
+      <div class="starter-heading"><h3><b>${String(i+1).padStart(2,'0')}</b>${esc(s.name)}</h3><small>${s.rows.length}편</small></div>
+      <div class="starter-cards">${s.rows.map(g=>item(g,0,'lesson')).join('')}</div>
+    </section>`;
+  });
+  return guideCovers('','newbie')+`<section class="guide-list starter-guide">
+    ${filmBanner('newbie')}
+    <nav class="starter-nav" aria-label="뉴비 공략 주제">${links.join('')}
+      <a href="#all/newbie/all" aria-label="최신순 목록과 주제 필터">${svg('clock')}최신순</a>
+    </nav>
+    ${chapters.join('')}
+  </section>`;
+}
 // Directory entry and list views have separate URLs. A deep link opens the list
 // without briefly constructing or displaying the other groups' rows.
 function directoryPage(id,key='',part=''){
+  if(id==='newbie'&&!key)return starterPage();
   const menus=submenus.get(id);
   if(!menus)return all('',id,key,part);
   const chosen=menus.find(m=>m.id===key);
@@ -1694,12 +1739,13 @@ function all(topic,audience='',mode='',boss=''){
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
   const external=topic==='external'&&!audience;
+  const menu=external?'external':(submenus.has(audience)||audience==='newbie'?audience:'');
   const top=audience?filmBanner(audience,topic&&{label:name,count:list.length}):
     external?filmBanner('external'):
     `<div class="list-head"><div class="heading"><h2>${svg('list')}${esc(name)}</h2><span>${list.length}편</span></div></div>`;
   const topicName=(id,label)=>id==='pc'?'PC 클라<span class="pc-full">이언트</span>':id==='external'&&audience?'외부만':esc(label);
   const topicNav=external?'':`<nav class="jump" id="list-topics" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
-    `<a href="${!id&&submenus.has(audience)?menuPath(audience)+'/all':listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${topicName(id,label)}</a>`
+    `<a href="${!id&&menu?menuPath(menu)+'/all':listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${topicName(id,label)}</a>`
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
     [...new Set(guides.map(sourceKind).filter(Boolean))].flatMap((kind,i)=>{
@@ -1709,7 +1755,7 @@ function all(topic,audience='',mode='',boss=''){
     list.length?guideRows(list,audience?'subject':'index'):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
   const note=topic==='external'?externalNote:'';
-  return covers+`<section class="guide-list">${top}${listBar(topicNav,topic?name:'모든 주제',external?'external':submenus.has(audience)?audience:'')}${note}${rows}</section>`;
+  return covers+`<section class="guide-list">${top}${listBar(topicNav,topic?name:'모든 주제',menu)}${note}${rows}</section>`;
 }
 function bookmarkPage(){
   const settings=`<div class="history-settings">
@@ -1785,7 +1831,7 @@ const leaves=$('.leaves');
 function clippedBlocks(root,top){
   const blocks=new Map();
   const bottom=window.innerHeight+96;
-  const rows='.guide-list > :is(.result,.activity-set,.guide-bundle,.subgroup),'+
+  const rows='.guide-list > :is(.result,.activity-set,.guide-bundle,.subgroup,.starter-chapter),'+
     '.activity-set > .result,#content > :is(.result,.subgroup,[id^="part-"]),.lounge-card';
   for(const row of root.querySelectorAll(rows)){
     if(blocks.has(row.parentElement))continue;
@@ -1987,7 +2033,7 @@ function pulse(el,frames,duration=275){
 }
 // Pointer feedback is independent of activation. Let the browser handle links,
 // touch scrolling, long presses and keyboard clicks as usual.
-const touchTargets='.menu-entry,.menu-back,.menu-heading a,.party-shortcut,.quick-links a,.reading summary,.guide-notes summary,.note-row a,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
+const touchTargets='.starter-nav a,.starter-nav button,.menu-entry,.menu-back,.menu-heading a,.party-shortcut,.quick-links a,.reading summary,.guide-notes summary,.note-row a,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
 let held=null,coverPress=null,tapEffect=null;
 function unmodified(e){
   return !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey;
@@ -2654,11 +2700,16 @@ mobile?.addEventListener('change',()=>{
   render(false);
 });
 function followStudy(){
-  const jump=content.querySelector('.study-jump');
+  const jump=content.querySelector('.study-jump,.starter-nav');
   if(!jump)return;
   const line=jump.getBoundingClientRect().bottom+8;
-  const buttons=Array.from(jump.children);
-  const current=buttons.filter(b=>document.getElementById(b.dataset.jump).getBoundingClientRect().top<=line).pop()||buttons[0];
+  const buttons=Array.from(jump.querySelectorAll('[data-jump]'));
+  if(!buttons.length)return;
+  const atEnd=jump.classList.contains('starter-nav')&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2;
+  const top=b=>document.getElementById(b.dataset.jump)?.getBoundingClientRect().top;
+  // On tall screens a jump can reach the end before its heading reaches the nav.
+  const current=atEnd?(buttons.find(b=>b.dataset.jump===document.activeElement?.id&&top(b)>=line-9)||buttons.at(-1)):
+    buttons.filter(b=>top(b)<=line).pop()||buttons[0];
   if(!current.hasAttribute('aria-current')){
     jump.querySelector('[aria-current]')?.removeAttribute('aria-current');
     current.setAttribute('aria-current','location');
@@ -2883,7 +2934,9 @@ document.addEventListener('click',e=>{
   if(jump){
     stopTurn();
     const dest=document.getElementById(jump.dataset.jump);
-    dest.focus({preventScroll:true});dest.scrollIntoView({block:'start',behavior:canMove()?'smooth':'instant'});
+    dest.focus({preventScroll:true});
+    if(jump.closest('.starter-nav'))followStudy();
+    dest.scrollIntoView({block:'start',behavior:canMove()?'smooth':'instant'});
     return;
   }
   const a=e.target.closest('a[href^="#"]');

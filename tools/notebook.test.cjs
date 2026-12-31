@@ -472,7 +472,7 @@ const activities=run('all("","contents")');
 // A linked supplement follows its heading at the newest date of the bundle.
 assert.deepEqual(linked(archive),byPublication(archiveIds).filter(id=>id!=='treasure')
   .flatMap(id=>id==='letter-designs'?['treasure',id]:[id]));
-for(const id of ['theater','event','apostle','letters','checklist']){
+for(const id of ['event','apostle','letters','checklist']){
   const filtered=run(`all("","archive","${id}")`);
   assert.ok(filtered.includes('href="#all/archive/'+id+'" data-topic="'+id+'" aria-current="page"'));
   assert.deepEqual(cardIds(filtered),archiveIds.filter(key=>run(`byId.get("${key}").archiveGroup==="${id}"`)));
@@ -480,21 +480,36 @@ for(const id of ['theater','event','apostle','letters','checklist']){
 assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
 {
   const theater=run('directoryPage("archive","theater")');
-  const years=[...theater.matchAll(/href="#all\/archive\/theater\/(\d+)"/g)].map(m=>m[1]);
-  assert.deepEqual(years.slice(-4),['4','3','2','1']);
-  const ids=cardIds(theater);
-  assert.ok(ids.includes('crepe-theme-4055467'));
-  const sections=years.map(y=>{
+  const years=Array.from(theater.matchAll(/href="#all\/archive\/theater\/(\d+)"/g),m=>m[1]);
+  assert.deepEqual(years,['1','2','3','4']);
+  assert.deepEqual(cardIds(theater),[]);
+  assert.ok(theater.includes('class="menu-back" href="#all/archive"'));
+  const ids=archiveIds.filter(id=>run('byId.get("'+id+'").archiveGroup')==='theater');
+  const albums=['3697729','3787292','3793394','3910004'];
+  const sections=years.map((y,i)=>{
     const html=run('directoryPage("archive","theater","'+y+'")');
-    assert.ok(html.includes('href="#all/archive/theater/'+y+'" aria-current="page"'));
+    assert.ok(html.includes('class="menu-back" href="#all/archive/theater"'));
+    assert.ok(theater.includes('data-arrival="theater-year-'+y+'"'));
+    assert.equal((html.match(/class="theater-album"/g)||[]).length,1);
     const group=cardIds(html);
-    assert.ok(group.length);
-    assert.deepEqual(group,ids.filter(id=>run('byId.get("'+id+'").theaterYear')===Number(y)));
+    assert.equal(group[0],'theater-'+albums[i]);
+    assert.deepEqual(linked(html),group);
+    assert.deepEqual(group.slice().sort(),ids.filter(id=>run('byId.get("'+id+'").theaterYear')===Number(y)).sort());
+    const program=run('theaterPrograms['+y+']');
+    assert.ok(fs.existsSync(path.resolve(__dirname,'../party/portraits/'+program.cover+'.webp')));
+    const numbers=group.map(id=>run('galleryNumber(byId.get("'+id+'"))'));
+    assert.deepEqual(numbers.slice(1,1+program.order.length),Array.from(program.order));
+    if(program.extra)assert.equal(numbers.at(-1),program.extra);
     return group;
   });
   assert.deepEqual(sections.flat().sort(),ids.slice().sort());
-  assert.deepEqual(cardIds(run('directoryPage("archive","theater","unknown")')),ids);
-  assert.doesNotMatch(run('directoryPage("archive","event")'),/theater-years/);
+  assert.deepEqual(sections[0].slice(1,6).map(id=>id.split('-').at(-1)),['1547615','399162','1665168','1687685','3389345']);
+  assert.deepEqual(sections[1].slice(1,4).map(id=>id.split('-').at(-1)),['1953867','2012639','2018572']);
+  const start=sections[2].indexOf('theater-3538570');
+  assert.deepEqual(sections[2].slice(start,start+3),['theater-3538570','theater-3138055','theater-3159287']);
+  assert.deepEqual(sections[3].slice(1,6).map(id=>id.split('-').at(-1)),['3907975','3939716','3971460','4014401','4055467']);
+  assert.equal(run('directoryPage("archive","theater","unknown")'),theater);
+  assert.doesNotMatch(run('directoryPage("archive","event")'),/theater-menu|theater-album/);
   assert.ok(linked(run('results("니콜 영화 만들기")')).includes('theater-3572032'));
 }
 assert.match(activities,/data-film="contents"/);
@@ -666,7 +681,9 @@ for(const [id,menus] of run('submenus')){
     assert.ok(entry.includes('href="#all/'+id+'/'+m.id+'"'));
     const leaf=run('directoryPage("'+id+'","'+m.id+'")');
     assert.match(leaf,/class="menu-back"/);
-    const ids=cardIds(leaf);
+    const ids=id==='archive'&&m.id==='theater'?
+      [...leaf.matchAll(/href="#all\/archive\/theater\/(\d+)"/g)].flatMap(([,year])=>
+        cardIds(run('directoryPage("archive","theater","'+year+'")'))):cardIds(leaf);
     assert.deepEqual(ids.slice().sort(),Array.from(m.rows,g=>g.id).sort());
     shown.push(...ids);
   }

@@ -401,6 +401,7 @@ function arrivalCounts(list){
   for(const g of list){
     if(!unreadArrival(g))continue;
     add(g.audience);
+    if(g.theaterYear)add('theater-year-'+g.theaterYear);
     for(const badge of menuBadges.get(g.id)||menuBadges.get(g.parent)||[])add(badge);
   }
   return counts;
@@ -1010,6 +1011,7 @@ function listLabel(g,scope){
   return [key,label||topics[key],listRoute(key,g.audience),audiences.get(g.audience).label+' · '+topics[key]];
 }
 function labelLink(g,scope){
+  if(scope==='album')return '<span class="list-chip" aria-hidden="true"><span>모음집</span></span>';
   const [key,label,path,name]=listLabel(g,scope);
   const hint=esc(name+' 모아보기');
   return `<a class="list-chip" data-tone="${esc(key)}" href="${esc(path)}" aria-label="${name.startsWith(label)?'':esc(label)+' · '}${hint}" title="${hint}"><span>${esc(label)}</span></a>`;
@@ -1853,7 +1855,7 @@ function submenuPage(id,menus){
     <nav class="menu-items" data-menu="${id}" aria-label="${esc(group.name+' '+title)}">${cards}</nav>
   </section>`;
 }
-// Only the Newbie directory has a reading order. Keep the complete syllabus
+// The Newbie directory has its own reading order. Keep the complete syllabus
 // and the date-sorted list independent, using each guide's original ID.
 const starterSections=[
   {id:'start',name:'리세·사도',ids:['macro','manual','pick','invasion-party']},
@@ -1929,16 +1931,73 @@ function contentPage(current){
     }).join('')}
   </section>`;
 }
+// Programme order follows the banners in each annual collection. The same
+// event can have several posts (story, dialogue and CG) uploaded months apart.
+// Use gallery numbers so older guide IDs and existing bookmarks stay intact.
+const theaterPrograms={
+  1:{album:3697729,cover:'butter',hint:'버터 · 티그 · 나이아',order:[
+    1547615,399162, 1665168, 1687685,3389345, 399177, 399169,
+    357746, 387953, 406132, 436229, 979433
+  ],extra:974958},
+  2:{album:3787292,cover:'orr',hint:'오르 · 디아나 · 시저',order:[
+    1953867, 2012639,2018572, 2328891, 2367184,2374084, 2475268
+  ]},
+  3:{album:3793394,cover:'elena',hint:'엘레나 · 미로 · 아사나',order:[
+    2554665, 2625005, 2669615,2672444, 2714301, 2752481,2794742,
+    2882233,2882242,3389051, 3037209,3037181, 3037224,3037197, 3193410, 3082645,
+    3538570,3138055,3159287, 3240789, 3318006,3368778, 3362354, 3402346,3367088,
+    3444831,3406668, 3530322,3453017, 3536186,3500994, 3572032, 3612045,
+    3649652, 3686891, 3742691, 3855863
+  ]},
+  4:{album:3910004,cover:'coffe',hint:'코페 · 두두 · 아이리스',order:[
+    3907975, 3939716, 3971460, 4014401, 4055467
+  ],extra:3879599}
+};
+const theaterRows=archiveEntries.filter(g=>g.archiveGroup==='theater');
+const theaterYears=[...new Set(theaterRows.map(g=>g.theaterYear))].sort((a,b)=>a-b).map(year=>{
+  const {album,cover,hint,order=[],extra}=theaterPrograms[year]||{};
+  const rank=new Map(order.map((no,i)=>[no,i]));
+  const pos=no=>no===album?-1:no===extra?order.length+1:rank.get(no)??order.length;
+  // Include new entries immediately even before a curated slot is assigned.
+  const rows=theaterRows.filter(g=>g.theaterYear===year)
+    .sort((a,b)=>pos(galleryNumber(a))-pos(galleryNumber(b))||newestFirst(b,a));
+  return {year,cover,hint,album,rows};
+});
+function theaterPage(part){
+  const counts=arrivalCounts(newGuides());
+  const covers=guideCovers('','archive',counts);
+  const selected=theaterYears.find(m=>String(m.year)===part);
+  if(!selected){
+    const cards=theaterYears.map(({year,cover,hint,rows})=>{
+      const badge='theater-year-'+year;
+      const image=cover?'./party/portraits/'+cover+'.webp':'./art/archive.webp?v=2';
+      return `<a class="menu-entry" href="#all/archive/theater/${year}">
+        <img src="${image}" alt="" width="92" height="60" decoding="async">
+        <span class="menu-text"><strong>${year}년차</strong> <small>${rows.length}편</small>${hint?`<span>${esc(hint)}</span>`:''}</span>
+        ${arrivalBadge(badge,counts.get(badge))}${svg('next')}
+      </a>`;
+    }).join('');
+    return covers+`<section class="guide-list menu-page theater-menu">
+      ${filmBanner('archive',{label:'테마극장',count:theaterRows.length})}
+      <div class="menu-heading"><h3>${svg('mark')}테마극장 연차 선택</h3>
+        <a class="menu-back" href="#all/archive">${svg('next')}기록소</a>
+      </div>
+      <nav class="menu-items" aria-label="테마극장 연차">${cards}</nav>
+    </section>`;
+  }
+  const {year,album,rows}=selected;
+  const pinned=galleryNumber(rows[0])===album;
+  return covers+`<section class="guide-list archive-list theater-list">
+    ${filmBanner('archive',{label:'테마극장 '+year+'년차',count:rows.length})}
+    <div class="list-bar"><a class="menu-back" href="#all/archive/theater">${svg('next')}연차 선택</a>${layoutSwitch()}</div>
+    ${pinned?`<div class="theater-album">${item(rows[0],0,'album')}</div>`:''}
+    ${guideRows(pinned?rows.slice(1):rows,'archive')}
+  </section>`;
+}
 function archivePage(mode,part=''){
+  if(mode==='theater')return theaterPage(part);
   const selected=archiveMenus.find(m=>m.id===mode);
-  const rows=selected?.rows||archiveEntries;
-  // The year of the event can differ from the year an archived post was published.
-  const years=mode==='theater'?[...new Set(rows.map(g=>g.theaterYear).filter(Boolean))].sort((a,b)=>b-a):[];
-  const year=years.find(n=>String(n)===part);
-  const list=year?rows.filter(g=>g.theaterYear===year):rows;
-  const yearBar=years.length>1?`<nav class="theater-years" aria-label="테마극장 연차">${[undefined,...years].map(n=>
-    `<a href="#all/archive/theater${n?'/'+n:''}"${n===year?' aria-current="page"':''}>${n?n+'년차':'전체'}</a>`
-  ).join('')}</nav>`:'';
+  const list=selected?.rows||archiveEntries;
   const counts=arrivalCounts(newGuides());
   const tab=(id,label)=>{
     const path='#all/archive/'+(id||'all');
@@ -1949,7 +2008,7 @@ function archivePage(mode,part=''){
   return guideCovers('','archive',counts)+`<section class="guide-list archive-list">
     ${filmBanner('archive',selected&&{label:selected.name,count:list.length})}
     ${listBar(`<nav class="jump" id="list-topics" aria-label="기록 선택">${tab('','전체')}${archiveMenus.map(m=>tab(m.id,m.name)).join('')}</nav>`,selected?.name||'전체 기록','archive')}
-    ${yearBar}${guideRows(list,'archive')}
+    ${guideRows(list,'archive')}
   </section>`;
 }
 function all(topic,audience='',mode='',boss=''){
@@ -3012,7 +3071,7 @@ mobile && window.addEventListener('resize',onScroll);
 
 // Reserve the image's final size. On a failed request keep the notebook
 // illustration in place, even when the browser supplies a broken-image glyph.
-const paperImages='.cover-photo img, .guide-art, .guide-cast img, .frontier-crayon img, .guide-photo img, .starter-art img';
+const paperImages='.theater-menu .menu-entry img, .cover-photo img, .guide-art, .guide-cast img, .frontier-crayon img, .guide-photo img, .starter-art img';
 content.addEventListener('error',e=>{
   const img=e.target;
   if(img.matches?.(paperImages)&&!img.hasAttribute('data-fallback')){

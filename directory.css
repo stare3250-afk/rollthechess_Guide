@@ -326,18 +326,22 @@ html[data-theme=dark] .memory{--color:#8ee2d5}
   :is(#content,.sheet-body) .archive-list .jump{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 :is(#content,.sheet-body) .archive-list .jump a[data-topic]{padding-inline:2px}
-.theater-years{
-  display:flex;flex-wrap:wrap;gap:5px;padding:5px 0 10px;border-bottom:1px solid var(--dir-seam)
+.theater-menu .menu-entry img{object-position:50% 29%}
+.theater-menu .menu-text>span{letter-spacing:-.04em}
+.theater-album{
+  margin:9px 0 5px;padding:0 12px;
+  border:1px solid #dcc086;border-radius:12px;
+  background:linear-gradient(110deg,#ffe4a991,#fff4dc73)
 }
-.theater-years a{
-  display:flex;align-items:center;justify-content:center;flex:1 0 42px;min-height:38px;
-  border:1px solid var(--dir-edge);border-radius:8px;background:var(--dir-card);color:var(--ink);
-  font:700 clamp(13px,3.45vw,16px)/1.15 var(--body);letter-spacing:-.025em;white-space:nowrap
+html[data-theme=dark] .theater-album{background:linear-gradient(110deg,#4c3a27,#292839);border-color:#8d7351}
+:is(#content,.sheet-body) .theater-album .result{border:0}
+.theater-album .list-chip{pointer-events:none}
+.theater-album .list-chip span{background:#895018;color:#fff8e8;border-color:#f6bd58}
+html[data-theme=dark] .theater-album .list-chip span{background:#ffd994;color:#372314;border-color:#ffb84a}
+@media(max-width:700px){
+  .theater-album{padding-inline:8px}
+  .theater-album .list-chip span{font-size:12px;letter-spacing:-.04em}
 }
-.theater-years a[aria-current]{background:#b73a2b;color:#fff;border-color:#b73a2b}
-html[data-theme=dark] .theater-years a[aria-current]{background:#ff9d89;color:#1e1923;border-color:#ff9d89}
-@media(hover:hover){.theater-years a:hover{border-color:currentColor}}
-.theater-years a:active{transform:translateY(1px)}
 @media(min-width:1001px){
   :is(#content,.sheet-body) .directory-pair:last-child{grid-template-rows:auto repeat(3,minmax(0,1fr))}
   :is(#content,.sheet-body) .expanded .directory-pair:last-child a.cover-choice{grid-template-rows:minmax(0,1fr) auto}
@@ -407,7 +411,7 @@ html[data-theme=dark] .theater-years a[aria-current]{background:#ff9d89;color:#1
 .result[data-labelled]{
   position:relative;--rail:76px;--inset:6px;--row-pad:14px;--space:15px;--tab-h:27px;
 }
-:is(#content,.paper-turn,.leaving-list) .result[data-labelled]>a.list-chip{
+:is(#content,.paper-turn,.leaving-list) .result[data-labelled]>:is(a,span).list-chip{
   position:absolute;z-index:1;top:calc(var(--row-pad) - 8px);left:var(--inset);
   display:flex;width:var(--rail);height:calc(var(--tab-h) + 12px);padding:0;
   justify-content:center;align-items:center;flex:none;border-radius:5px

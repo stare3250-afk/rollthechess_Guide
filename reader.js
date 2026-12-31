@@ -153,27 +153,47 @@ function startPhone(){
     size.setAttribute('aria-pressed',String(wide));
     size.textContent=wide?'좁게':'넓게';
   }
+  const motion=()=>canMove()&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function travel(active){
+    dialog.classList.toggle('travelling',active);
+    dialog.querySelector('.phone-shell').inert=active;
+  }
+  function travelFrames(open,interrupted){
+    const thumb=dock.getBoundingClientRect(),box=dialog.getBoundingClientRect();
+    // The mobile launcher lives in the search bar and may be hidden or offscreen.
+    const visible=thumb.width&&thumb.height&&thumb.top<window.innerHeight&&thumb.bottom>0;
+    const x=visible?thumb.left+thumb.width/2:window.innerWidth-33;
+    const y=visible?thumb.top+thumb.height/2:window.innerHeight-47;
+    const dx=x-box.left-box.width/2,dy=y-box.top-box.height/2;
+    const sx=(visible?dock.offsetWidth:36)/box.width,sy=(visible?dock.offsetHeight:56)/box.height;
+    const angle=visible&&window.innerWidth<=700?8:-10;
+    const small={transform:`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${sx},${sy})`};
+    if(interrupted)return [{transform:interrupted},small];
+    // Straighten the case while it is small. Keep the large surface axis-aligned.
+    const t=.3;
+    const straight={offset:open?t:1-t,transform:`translate(${dx*(1-t)}px,${dy*(1-t)}px) rotate(0deg) scale(${sx*(1-t)+t},${sy*(1-t)+t})`};
+    const full={transform:'none'};
+    return open?[small,straight,full]:[full,straight,small];
+  }
   function animate(open,done){
+    // An early Escape should fold the case back from where it is right now.
+    const interrupted=zoom&&!open?window.getComputedStyle?.(dialog).transform:null;
     zoom?.cancel();
     zoom=null;
-    if(!canMove()||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){done?.();return;}
-    // Keep the launcher zoom for the dialer. A full-size article or embedded
-    // page slides in at its final resolution, even when the dock is hidden.
-    let start={transform:'translateY(24px)',opacity:.45};
-    if(!current&&window.innerWidth>700){
-      const thumb=dock.getBoundingClientRect(),box=dialog.getBoundingClientRect();
-      const dx=thumb.left+thumb.width/2-box.left-box.width/2;
-      const dy=thumb.top+thumb.height/2-box.top-box.height/2;
-      start={transform:'translate('+dx+'px,'+dy+'px) scale('+dock.offsetWidth/box.width+','+dock.offsetHeight/box.height+')',opacity:1};
-    }
-    const anim=zoom=dialog.animate([start,{transform:'none',opacity:1}],
-      {duration:open?(current?180:250):150,direction:open?'normal':'reverse',easing:open?'cubic-bezier(.2,.76,.3,1)':'ease-out'});
+    if(!motion()){done?.();return;}
+    if(!open)travel(true);
+    dialog.classList.toggle('returning',!open);
+    const anim=zoom=dialog.animate(travelFrames(open,interrupted),{
+      duration:open?350:250,fill:'both',
+      easing:open?'cubic-bezier(.2,.72,.24,1)':'cubic-bezier(.5,0,.8,.32)'
+    });
     // A finished animation can fire cancel later. A stale close must never
     // dismiss a newly opened dialog or return focus to its previous trigger.
     anim.onfinish=anim.oncancel=()=>{
       if(zoom!==anim)return;
       anim.onfinish=anim.oncancel=null;
       zoom=null;
+      anim.cancel();
       done?.();
     };
   }
@@ -184,6 +204,8 @@ function startPhone(){
     screen.replaceChildren();
     source.removeAttribute('href');
     document.documentElement.classList.remove('phone-open');
+    travel(false);
+    dialog.classList.remove('returning');
     fit(false);
     closing=false;
   }
@@ -252,10 +274,13 @@ function startPhone(){
       <div class="phone-related">${rows}</div>
     </section>`;
   }
+  function markVisible(){
+    if(ready&&!directory&&!closing&&!dialog.classList.contains('travelling'))window.markGuideRead?.(current.id);
+  }
   function articleReady(active){
     if(active!==frame||closing)return;
     ready=true;
-    if(!directory)window.markGuideRead?.(current.id);
+    markVisible();
   }
   function showText(show){
     directory=show;
@@ -269,6 +294,7 @@ function startPhone(){
       attempted=true;
       const active=frame;
       active.addEventListener('load',()=>{
+        active.removeAttribute('aria-busy');
         if(active.hasAttribute('src'))articleReady(active);
       });
       fit(desktop||Boolean(current.edition));
@@ -281,7 +307,7 @@ function startPhone(){
         },()=>articleReady(active));
       }
     }
-    if(!show&&ready)window.markGuideRead?.(current.id);
+    markVisible();
     if(quick)quick.panel.hidden=show||original;
     if(dc){
       dc.hidden=show||!quick;
@@ -290,6 +316,7 @@ function startPhone(){
     frame.hidden=show||Boolean(quick&&!original);
     if(!frame.hidden&&!frame.hasAttribute('src')){
       frame.className=desktop?'dc-article':'';
+      frame.setAttribute('aria-busy','true');
       frame.src=url;
       if(!frame.parentElement)screen.append(frame);
     }
@@ -329,11 +356,16 @@ function startPhone(){
     if(fresh){
       clock();
       document.documentElement.classList.add('phone-open');
+      travel(motion());
       dialog.showModal();
-      animate(true);
+      animate(true,()=>{
+        travel(false);
+        if(document.activeElement===dialog)dialog.querySelector('.phone-titlebar [data-phone="close"]').focus({preventScroll:true});
+        markVisible();
+      });
     }else{
       dialog.querySelector('[data-phone="home"]').focus({preventScroll:true});
-      pulse(screen,[{opacity:.45,transform:'translateX(9px)'},{opacity:1,transform:'none'}],190);
+      if(motion())pulse(screen,[{opacity:.45,transform:'translateX(9px)'},{opacity:1,transform:'none'}],190);
     }
   }
   function follow(e){

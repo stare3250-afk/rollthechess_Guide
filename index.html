@@ -61,7 +61,7 @@
   <link rel="preload" href="./art/leaf-tap.webp" as="image" type="image/webp" fetchpriority="low">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="./styles.css?v=52">
-  <link rel="stylesheet" href="./reader.css?v=14">
+  <link rel="stylesheet" href="./reader.css?v=15">
   <link rel="stylesheet" href="./mobile.css?v=27" media="(max-width:700px)">
   <script type="application/json" id="lounge-seed">
 {
@@ -135,7 +135,7 @@
   <script defer src="./guide-scenes.js?v=3"></script>
   <script defer src="./party/intro.js?v=3"></script>
   <script defer src="./quick-book.js?v=8"></script>
-  <script defer src="./reader.js?v=21"></script>
+  <script defer src="./reader.js?v=22"></script>
   <script defer src="./butter.js?v=5"></script>
   <script defer src="./effects.js?v=4"></script>
   <script defer src="./analytics.js?v=1"></script>
@@ -242,6 +242,9 @@
   <dialog id="phone" class="handset" aria-labelledby="phone-title">
     <div class="phone-shell">
       <div class="phone-glass">
+        <div class="phone-standby" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><use href="#i-star" x="7" y="17" width="40" height="40"/><use href="#i-star" x="39" y="7" width="18" height="18"/></svg>
+        </div>
         <div class="phone-bar"><time></time><i aria-hidden="true"></i></div>
         <div class="phone-titlebar">
           <button type="button" data-phone="home" aria-label="폰 홈" title="폰 홈"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></button>

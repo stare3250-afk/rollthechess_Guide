@@ -197,16 +197,25 @@ button('close');
 // the next open. Delay delivery as browsers do, until the new phone is visible.
 const dock=select('#phone-dock'),pending=[];
 ctx.canMove=()=>true;
-dialog.getBoundingClientRect=dock.getBoundingClientRect=()=>({left:0,top:0,width:400,height:600});
+mobile.innerHeight=844;
+dialog.getBoundingClientRect=()=>({left:6,top:12,width:378,height:820});
+dock.getBoundingClientRect=()=>({left:0,top:0,bottom:0,width:0,height:0});
 let last;
-dialog.animate=()=>last={
+dialog.animate=(keys,timing)=>last={
+  keys,timing,
   cancel(){pending.push(()=>this.oncancel?.())},
   finish(){this.onfinish?.()}
 };
 function flush(){while(pending.length)pending.shift()()}
 dock.emit('click',{});
+assert.match(last.keys[0].transform,/translate\(162px,375px\)/);
+assert.equal(last.timing.duration,350);
+assert.ok(select('.phone-shell').inert);
 last.finish();
+assert.ok(!select('.phone-shell').inert);
 button('close');
+assert.equal(last.timing.duration,250);
+assert.match(last.keys.at(-1).transform,/translate\(162px,375px\)/);
 flush();
 last.finish();
 assert.equal(dialog.open,false);
@@ -225,7 +234,14 @@ assert.ok(click('tasks'));
 flush();
 assert.ok(dialog.open);
 assert.equal(source.href,ctx.byId.get('tasks').url);
+opened.length=0;
+assert.equal(screen.child.getAttribute('aria-busy'),'true');
+screen.child.emit('load',{});
+assert.ok(!screen.child.hasAttribute('aria-busy'));
+assert.deepEqual(opened,[],'an article loading behind the case is not yet read');
 last.finish();
+assert.deepEqual(opened,['tasks']);
+assert.ok(!dialog.classList.contains('travelling'));
 dialog.emit('cancel',{preventDefault(){}});
 flush();
 last.finish();
@@ -234,10 +250,20 @@ assert.ok(click('board'));
 flush();
 assert.ok(dialog.open,'a previous close must not dismiss the next article');
 assert.equal(source.href,ctx.byId.get('board').url);
+screen.child.emit('load',{});
 ctx.canMove=()=>false;
 button('close');
 flush();
 assert.equal(dialog.open,false);
+assert.deepEqual(opened,['tasks'],'closing before screen wake keeps a new guide unread');
+assert.ok(!select('.phone-shell').inert);
+ctx.canMove=()=>true;
+mobile.matchMedia=media=>({matches:media.includes('reduced-motion')});
+assert.ok(click('board'));
+assert.ok(!dialog.classList.contains('travelling'));
+button('close');assert.equal(dialog.open,false);
+delete mobile.matchMedia;
+ctx.canMove=()=>false;
 // Mobile Back must consume just the phone entry. A close button or native
 // cancel must not leave an extra Back step on the next trip through the list.
 mobile.innerWidth=390;

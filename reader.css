@@ -123,8 +123,10 @@ html.phone-open{overflow:hidden}
 #phone::backdrop{background:#20314380}
 @media(prefers-reduced-motion:no-preference){
   html[data-motion=on] #phone[open]::backdrop{animation:phone-dim .15s ease-out}
+  html[data-motion=on] #phone.returning::backdrop{animation:phone-clear .25s ease-in both}
 }
 @keyframes phone-dim{from{opacity:0}to{opacity:1}}
+@keyframes phone-clear{to{opacity:0}}
 #phone.wide{--auto-width:clamp(1120px,89vw,1600px)}
 #phone.wide .phone-glass:before{width:175px}
 #phone:before,#phone:after{content:"";position:absolute;left:-6px;top:19%;width:4px;height:9%;border-radius:2px 0 0 2px;background:#513b41;box-shadow:inset 1px 0 #9f8284}
@@ -132,6 +134,22 @@ html.phone-open{overflow:hidden}
 .phone-shell{display:grid;grid-template-rows:minmax(0,1fr) 22px;height:100%;min-width:0}
 #phone .phone-glass{display:flex;flex-direction:column;min-height:0;background:#eef1f7}
 #phone .phone-glass:before{max-width:190px}
+/* Keep the live reader laid out for image preloading, but paint only the
+   case and its dark glass while the handset travels to or from the dock. */
+.phone-standby{
+  position:absolute;inset:0;z-index:1;display:grid;place-items:center;
+  color:#fff2c4;pointer-events:none;opacity:0;visibility:hidden;
+  background:linear-gradient(128deg,transparent 24%,#d2f2ff10 24.2% 38%,transparent 38.2% 43%,#d2f2ff0a 43.2% 47%,transparent 47.2%),
+    radial-gradient(ellipse at 48% 16%,#334767,#18253c 66%,#10192d)
+}
+.phone-standby svg{width:clamp(42px,6vmin,76px);height:auto;fill:currentColor}
+.phone-standby use+use{color:#a0e4da}
+@media(prefers-reduced-motion:no-preference){
+  .phone-standby{transition:opacity .1s ease-out,visibility 0s .1s}
+}
+#phone.travelling .phone-standby{visibility:visible;opacity:1;transition:none}
+#phone.travelling .phone-glass>:not(.phone-standby),#phone.travelling .phone-resize{visibility:hidden}
+#phone.travelling:focus{outline:none}
 #phone-screen:has(iframe:not([hidden])){
   margin:clamp(8px,.8vw,14px) clamp(8px,.9vw,16px) 0;
   border-radius:10px;box-shadow:0 0 0 1px #3548611c
@@ -204,6 +222,17 @@ html.phone-open{overflow:hidden}
   background-size:23px 23px;overflow-wrap:anywhere
 }
 .quick-loading{display:grid;place-content:center;min-height:100%;font:600 1.15rem var(--body);color:var(--pencil)}
+.quick-loading::before,.phone-glass:has(#phone-screen>iframe[aria-busy=true]:not([hidden])) #phone-title::before{
+  content:"";width:21px;height:21px;margin:0 auto 12px;border-radius:50%;
+  border:3px solid #819ab447;border-top-color:currentColor
+}
+.phone-glass:has(#phone-screen>iframe[aria-busy=true]:not([hidden])) #phone-title::before{
+  display:inline-block;width:12px;height:12px;margin:0 8px 0 0;vertical-align:middle;border-width:2px;border-color:#ffffff47;border-top-color:white
+}
+@media(prefers-reduced-motion:no-preference){
+  #phone:not(.travelling) :is(.quick-loading,#phone-title)::before{animation:phone-wait .8s linear infinite}
+}
+@keyframes phone-wait{to{transform:rotate(1turn)}}
 .quick-page{max-width:936px;margin:auto;padding:clamp(18px,4cqw,40px) clamp(14px,4.5cqw,42px) 32px}
 .quick-heading{display:flex;align-items:center;gap:10px;font:700 1rem var(--body);color:#32745c}
 .quick-heading span:last-child{border-left:1px solid #98aa9b;padding-left:10px;color:#617088;font:700 .85rem var(--body)}

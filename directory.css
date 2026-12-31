@@ -326,10 +326,6 @@ html[data-theme=dark] .memory{--color:#8ee2d5}
   :is(#content,.sheet-body) .archive-list .jump{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 :is(#content,.sheet-body) .archive-list .jump a[data-topic]{padding-inline:2px}
-.theater-portrait{display:flex;flex:none;overflow:hidden;border-radius:7px}
-.theater-menu .menu-entry img{object-position:50% 29%}
-.theater-portrait img[src$="/nipel.webp"]{object-position:50% 58%;transform:scale(1.6)}
-.theater-menu .menu-text>span{letter-spacing:-.04em}
 .theater-album{
   margin:9px 0 5px;padding:0 12px;
   border:1px solid #dcc086;border-radius:12px;
@@ -743,6 +739,44 @@ html[data-theme=dark] .menu-page{--menu-accent:#ff987e}
   .menu-items[data-menu=contents]{gap:6px}
   .menu-items[data-menu=contents] .menu-entry{padding-block:5px}
   .menu-items[data-menu=contents] img{height:clamp(37px,10.5vw,50px)}
+}
+
+/* Two annual collections per row, including on narrow phones. */
+.theater-menu .menu-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.theater-menu .menu-entry{
+  --portrait:clamp(88px,7.4vw,112px);--tint:#efb859;
+  display:grid;grid-template-columns:var(--portrait) minmax(0,1fr);
+  grid-template-areas:"art year" "art title";gap:3px 16px;padding:12px 17px 12px 12px;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--tint) 16%,transparent),transparent 75%),var(--dir-card)
+}
+.theater-menu [data-year="2"]{--tint:#62b5b5}
+.theater-menu [data-year="3"]{--tint:#f18e6e}
+.theater-menu [data-year="4"]{--tint:#af93e8}
+.theater-heading,.theater-menu .menu-text{display:flex;align-items:center;gap:6px;min-width:0}
+.theater-heading{grid-area:year;align-self:end}
+.theater-menu .menu-text{grid-area:title;align-self:start}
+.theater-menu .menu-text>span{margin:0;font:700 16px/1.4 var(--body);color:var(--menu-ink);letter-spacing:-.04em}
+.theater-menu .menu-text small{margin:0}
+.theater-portrait{
+  grid-area:art;justify-self:center;position:relative;overflow:hidden;
+  width:var(--portrait);aspect-ratio:1;border-radius:50%;
+  background:color-mix(in srgb,var(--tint) 23%,var(--dir-card))
+}
+.theater-menu .menu-entry .theater-portrait img{
+  display:block;width:100%;height:100%;object-fit:contain;object-position:center;background:none;border-radius:0
+}
+/* Centre the garden screenshot on the face beneath the blanket. */
+.theater-menu .menu-entry img[src$="/nipel-garden.webp"]{
+  position:absolute;max-width:none;width:800%;height:auto;left:50%;top:50%;transform:translate(-68.8%,-65.4%)
+}
+@media(max-width:700px){
+  .theater-menu .menu-items .menu-entry{
+    --portrait:clamp(74px,22vw,100px);
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"year" "art" "title";
+    gap:5px;padding:8px clamp(8px,2.6vw,14px)
+  }
+  .theater-menu .menu-text>span{font-size:14px}
+  .theater-menu .menu-text{gap:5px}
 }
 
 /* Keep the first lessons visible without opening another menu. */

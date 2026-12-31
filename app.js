@@ -1942,7 +1942,8 @@ const theaterPrograms={
   2:{album:3787292,cover:'party/portraits/uros',hint:'우로스',order:[
     1953867, 2012639,2018572, 2328891, 2367184,2374084, 2475268
   ]},
-  3:{album:3793394,cover:'art/bosses/nipel',hint:'니펠',order:[
+  // 3주년 테마극장 기록(3855863) 중 마음의 정원에 니펠이 등장하는 장면.
+  3:{album:3793394,cover:'art/nipel-garden',hint:'니펠',order:[
     2554665, 2625005, 2669615,2672444, 2714301, 2752481,2794742,
     2882233,2882242,3389051, 3037209,3037181, 3037224,3037197, 3193410, 3082645,
     3538570,3138055,3159287, 3240789, 3318006,3368778, 3362354, 3402346,3367088,
@@ -1971,10 +1972,10 @@ function theaterPage(part){
     const cards=theaterYears.map(({year,cover,hint,rows})=>{
       const badge='theater-year-'+year;
       const image=cover?'./'+cover+'.webp':'./art/archive.webp?v=2';
-      return `<a class="menu-entry" href="#all/archive/theater/${year}">
-        <span class="theater-portrait"><img src="${image}" alt="" width="92" height="60" decoding="async"></span>
-        <span class="menu-text"><strong>${year}년차</strong> <small>${rows.length}편</small>${hint?`<span>${esc(hint)}</span>`:''}</span>
-        ${arrivalBadge(badge,counts.get(badge))}${svg('next')}
+      return `<a class="menu-entry" href="#all/archive/theater/${year}" data-year="${year}">
+        <span class="theater-heading"><strong>${year}년차</strong>${arrivalBadge(badge,counts.get(badge))}</span>
+        <span class="theater-portrait"><img src="${image}" alt="" decoding="async"></span>
+        <span class="menu-text">${hint?`<span>${esc(hint)}</span>`:''}<small>${rows.length}편</small>${svg('next')}</span>
       </a>`;
     }).join('');
     return covers+`<section class="guide-list menu-page theater-menu">

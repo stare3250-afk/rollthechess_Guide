@@ -111,6 +111,26 @@ assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>
 assert.equal(run('illustration({id:"no-image"})'),'');
 const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
 const cardIds=html=>Array.from(html.matchAll(/class="save" type="button" data-id="([a-z0-9-]+)"/g),m=>m[1]);
+// The label must lead to a filter that includes its own post, without
+// becoming an article link or changing which articles a search returns.
+const chips=html=>Array.from(html.matchAll(/<a class="list-chip" data-tone="([^"]+)" href="([^"]+)"[^>]*><span>([^<]+)<\/span><\/a>/g),m=>m.slice(1));
+for(const audience of ['newbie','advanced','common']){
+  const page=run(`all("","${audience}")`);
+  const rows=page.split(/<div class="result[^"]*" data-labelled>/).slice(1);
+  assert.ok(rows.length);
+  for(const row of rows){
+    const [[key,path,label]]=chips(row);
+    assert.ok(label&&label.length<=4);
+    assert.equal(path,'#topic/'+key+'/'+audience);
+    assert.ok(cardIds(run(`all("${key}","${audience}")`)).includes(cardIds(row)[0]));
+  }
+}
+assert.ok(chips(run('all("","archive")')).some(([,path])=>path==='#all/archive/letters'));
+const activityLinks=chips(run('all("","contents")')).map(([,path])=>path);
+assert.deepEqual(activityLinks.sort(),Array.from(run('contentMenus.map(m=>contentPath(m.id))')).sort());
+assert.ok(chips(run('results("보드")')).some(([,path])=>path==='#all/newbie'));
+assert.deepEqual(chips(run('beginner()')),[]);
+assert.deepEqual(chips(run('mobileStudy()')),[]);
 // The party builder runs on its own page, outside the article viewer.
 for(const html of [front,mobileHome,run('beginner()'),run('mobileStudy()'),run('all("battle","newbie")'),run('results("침략 파티")'),run('results("덱추천")'),run('results("트릭컬 초반 침략 덱추천")'),run('results("6인팟")')]){
   assert.equal(linked(html).filter(id=>id==='invasion-party').length,1);
@@ -425,6 +445,8 @@ assert.ok(linked(pveResults('clash','lily','크브 30지')).includes('pve-400289
 assert.equal(linked(pveResults('clash','','크레용사용')).length,4);
 assert.equal(linked(pvePage('clash')).length,15);
 assert.equal(linked(pveResults('clash','','',true)).length,10);
+assert.equal((pveResults('clash','','',true).match(/class="boss-type" data-tone="pve">공략/g)||[]).length,10);
+assert.match(pveResults('clash','',''),/class="boss-type" data-tone="(?:stats|memo)">(?:통계|일반)/);
 assert.equal(linked(pvePage('abyss')).length,11);
 assert.equal(linked(pvePage('clash2')).length,7);
 assert.deepEqual(linked(pvePage('archive')),linked(pvePage('clash2')));

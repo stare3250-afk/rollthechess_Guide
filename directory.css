@@ -209,7 +209,7 @@ html[data-theme=dark] .guide-covers .cover-copy strong:before{opacity:.43}
   background:color-mix(in srgb,var(--dir-card) 83%,var(--dir-edge));border-color:var(--dir-edge)
 }
 #content .guide-list:not(.pve-page) .jump a:not([aria-current]):is(:hover,:focus-visible){border-color:var(--pencil)}
-@media(min-width:350px) and (max-width:700px){
+@media(min-width:320px) and (max-width:700px){
   #content .guide-list:not(.pve-page) .jump:has(>a:nth-child(8):last-child){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   #content .guide-list:not(.pve-page) .jump:has(>a:nth-child(8):last-child) a{padding-inline:2px;white-space:nowrap}
 }
@@ -354,4 +354,106 @@ html[data-theme=dark] .memory{--color:#8ee2d5}
   #content .expanded .directory-pair:last-child a.cover-choice .cover-copy strong{gap:4px;font-size:clamp(14px,4.15vw,20px)}
   #content .expanded .directory-pair:last-child a.cover-choice .cover-copy>span{font-size:clamp(10.5px,2.94vw,14px);letter-spacing:-.055em}
   #content .expanded .directory-pair:last-child .arrival-mark{padding:2px 5px;font-size:10px}
+}
+
+/* A short subject tab always starts at the paper margin. Its link is a
+   sibling of the article so tapping the picture still opens the article. */
+.list-chip,.boss-type{--tab-ink:#27578e;--tab-bg:#deedff;--tab-edge:#76a8de}
+:is(.list-chip,.boss-type):is([data-tone=growth],[data-tone=newbie],[data-tone=event],[data-tone=adventure],[data-tone=checklist]){
+  --tab-ink:#11644e;--tab-bg:#d8f3e6;--tab-edge:#4bb791
+}
+.list-chip:is([data-tone=battle],[data-tone=advanced],[data-tone=theater],[data-tone=arena]){
+  --tab-ink:#a23830;--tab-bg:#ffe4dc;--tab-edge:#e88369
+}
+.list-chip:is([data-tone=hero],[data-tone=apostle],[data-tone=playground]){
+  --tab-ink:#963a6b;--tab-bg:#fae1ef;--tab-edge:#d77dac
+}
+.list-chip:is([data-tone=money],[data-tone=common],[data-tone=letters],[data-tone=farm]),.boss-type[data-tone=stats]{
+  --tab-ink:#84440f;--tab-bg:#ffedc6;--tab-edge:#e0a43f
+}
+.list-chip:is([data-tone=tools],[data-tone=story],[data-tone=archive],[data-tone=clone],[data-tone=garden]),.boss-type[data-tone=pve]{
+  --tab-ink:#6641a1;--tab-bg:#ece4ff;--tab-edge:#a68adf
+}
+.boss-type[data-tone=memo]{--tab-ink:#47546e;--tab-bg:#e6ebf4;--tab-edge:#98a8c2}
+[data-theme=dark] :is(.list-chip,.boss-type){
+  --tab-color:color-mix(in srgb,var(--tab-edge) 53%,white);
+  --tab-fill:color-mix(in srgb,var(--tab-edge) 21%,#142039)
+}
+.list-chip span,.boss-type{
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  background:var(--tab-fill,var(--tab-bg));color:var(--tab-color,var(--tab-ink));
+  border-radius:3px 6px 6px 3px;border-inline-start:3px solid var(--tab-edge);
+  white-space:nowrap;letter-spacing:-.02em;padding:4px 8px 4px 6px;
+  font:700 .87rem/1.26 var(--body);transition:transform .16s,box-shadow .16s
+}
+.list-chip:focus-visible span{box-shadow:0 0 0 2px var(--tab-edge)}
+@media(hover:hover){
+  .list-chip:hover span{transform:translateX(2px);box-shadow:0 0 0 1px var(--tab-edge)}
+}
+.list-chip:active span{transform:scale(.94)}
+.result[data-labelled]{
+  position:relative;--rail:76px;--inset:6px;--row-pad:14px;--space:15px;--tab-h:27px;
+}
+:is(#content,.paper-turn,.leaving-list) .result[data-labelled]>a.list-chip{
+  position:absolute;z-index:1;top:calc(var(--row-pad) - 8px);left:var(--inset);
+  display:flex;width:var(--rail);height:calc(var(--tab-h) + 12px);padding:0;
+  justify-content:center;align-items:center;flex:none;border-radius:5px
+}
+.result[data-labelled] .list-chip span{width:100%;height:var(--tab-h);padding-inline:1px 3px}
+:is(#content,.paper-turn,.leaving-list) .result[data-labelled]>a[data-guide],
+:is(#content,.paper-turn,.leaving-list) .guide-list .result.paired-guide[data-labelled],
+:is(#content,.paper-turn,.leaving-list) .result.paired-guide[data-labelled]{
+  padding:var(--row-pad) 0 var(--row-pad) var(--inset);gap:var(--space)
+}
+.list-side{
+  display:flex;justify-content:center;align-items:center;flex:none;align-self:flex-start;
+  width:var(--rail);padding-top:calc(var(--tab-h) + 6px)
+}
+.list-side:empty{padding:0}
+.list-side>.thumb{display:block;width:100%}
+:is(#content,.paper-turn,.leaving-list) .result[data-labelled] .list-side :is(.thumb>.guide-art,.guide-photo){
+  width:100%;height:calc(var(--rail) * .62);border-radius:6px
+}
+.result[data-labelled] .list-side .quick-art{width:calc(var(--rail) * .7);height:calc(var(--rail) * .65);margin:0}
+.result[data-labelled] :is(a[data-guide]>div,.paired-body){align-self:flex-start;min-width:0;flex:1}
+.result[data-labelled] .note-parent{margin:3px 0 0;font-size:.81rem;font-weight:600}
+.result[data-labelled] .note-parent::before{content:'보충 · ';color:var(--lilac)}
+.result[data-labelled] .list-side .quick-art>img{transform:none}
+.result[data-labelled] .list-side .guide-photo{overflow:hidden}
+.result[data-labelled] :is(a[data-guide]>div,.paired-body) strong{line-height:1.42;word-break:keep-all;overflow-wrap:anywhere}
+#content .result[data-labelled] :is(a[data-guide]>div,.paired-body) small{
+  line-height:1.45;margin-top:4px;letter-spacing:-.012em
+}
+#content .activity-set h3{padding-block:4px;gap:6px}
+.activity-set h3 .list-chip{display:inline-flex;align-items:center;min-height:36px}
+.activity-set h3 .list-chip span{font-size:.96rem}
+.boss-title{display:flex;align-items:flex-start;gap:10px}
+.boss-title .boss-type{flex:none;font-size:.79rem;padding:3px 7px 3px 5px;margin-top:1px}
+#content .boss-line .boss-title strong{min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){
+  .result[data-labelled]{
+    --rail:clamp(49px,13.5vw,63px);--inset:0px;--row-pad:12px;--space:clamp(7px,2.4vw,12px);--tab-h:22px
+  }
+  .result[data-labelled] .list-chip span{font-size:clamp(12px,3.3vw,14px);letter-spacing:-.04em}
+  #content .result[data-labelled] :is(a[data-guide]>div,.paired-body) small{
+    font-size:clamp(13px,3.46vw,15px);line-height:1.42;text-wrap:pretty
+  }
+  #content .result[data-labelled]>a[data-guide]:not([data-original])>.icon{display:none}
+  #content .activity-list .result[data-labelled]{--rail:clamp(57px,16vw,70px)}
+  #content .result[data-labelled] strong,.boss-title strong{display:block;width:fit-content;text-wrap:balance}
+  #content .activity-list .jump:has(>a:nth-child(9):last-child) a:nth-child(2){grid-column:auto}
+  #content .guide-list .jump:has(>a:nth-child(5):last-child) a{flex:1 0 auto;padding-inline:5px}
+
+  #content .result[data-labelled]>.save{align-self:flex-start;margin-top:1px}
+  #content .result.paired-guide[data-labelled]>.save{margin-top:-11px}
+  .boss-title{gap:7px}
+  .boss-title .boss-type{font-size:.72rem;padding:3px 6px 3px 4px}
+}
+@media(max-width:390px){
+  .jump .pc-full{display:none}
+}
+@media(min-width:320px) and (max-width:359px){
+  #content .guide-list:not(.pve-page) .jump:has(>a:nth-child(8):last-child) a{
+    font-size:11.5px;letter-spacing:-.05em;padding-inline:0
+  }
 }

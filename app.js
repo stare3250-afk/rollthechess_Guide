@@ -962,7 +962,7 @@ function guideNotes(parent,notes){
 }
 // Only attach the supplements that passed this list's filters. If the
 // parent isn't present, the matching article keeps its own row.
-function guideRows(list,showAudience,numbered=false){
+function guideRows(list,scope=''){
   const ids=new Set(list.map(g=>g.id));
   // Place a bundle at its newest matching post, keeping the parent as its heading.
   const attached=new Map(),roots=new Set();
@@ -973,7 +973,7 @@ function guideRows(list,showAudience,numbered=false){
     attached.get(g.parent).push(g);
   }
   return [...roots].map(g=>{
-    const row=item(g,numbered?g.no:0,showAudience);
+    const row=item(g,scope==='study'?g.no:0,scope);
     return attached.has(g.id)?`<div class="guide-bundle">${row}${guideNotes(g,attached.get(g.id))}</div>`:row;
   }).join('');
 }
@@ -982,20 +982,60 @@ function supplement(g){
   const type=g.part?({level:'연재',treasure:'편지',pve:'보스'})[g.parent]:g.topics.includes('pc')?'PC':g.topics.includes('tools')?'도구':'보충';
   return `<span class="extra-tag ${audiences.get(g.audience).picture}">${type}</span>`;
 }
-function item(g,n=0,showAudience=false,includePanel=true){
+// A row has one short label, but stays in every applicable topic filter.
+// Topic IDs are shared with the menu, including for newly added articles.
+const subjectNames={start:'입문',daily:'숙제',story:'스토리',hero:'사도',growth:'육성',
+  battle:'전투',base:'교단',money:'재화',tools:'유틸',pc:'PC'};
+const preferredTopic=new Map([
+  ['pick','hero'],['invasion-party','battle'],['lunch','money'],
+  ['daily-shop','money'],['food-web','hero'],['package','money']
+]);
+function listLabel(g,scope){
+  if(scope==='archive'){
+    const key=g.archiveGroup;
+    const label={letters:'편지',checklist:'체크',theater:'극장'}[key]||catalog.archiveGroups[key];
+    return [key,label,'#all/archive/'+key,'기록소 · '+catalog.archiveGroups[key]];
+  }
+  if(scope==='activity'||scope==='group'){
+    const menu=contentByGuide.get(g.id);
+    const short={clone:'클론',garden:'정원',headquarters:'본부',farm:'농장'}[menu.id];
+    return [menu.id,scope==='activity'&&short?short:menu.name,contentPath(menu.id),menu.name];
+  }
+  if(scope==='index'){
+    const group=audiences.get(g.audience);
+    const menu=contentByGuide.get(g.id);
+    if(menu)return [g.audience,group.label,contentPath(menu.id),menu.name];
+    if(g.audience==='archive')return [g.audience,group.label,'#all/archive/'+g.archiveGroup,catalog.archiveGroups[g.archiveGroup]];
+    return [g.audience,group.label,listRoute('',g.audience),group.name];
+  }
+  const chosen=preferredTopic.get(g.id);
+  const key=g.topics.includes(chosen)?chosen:g.topics[0];
+  const label=key==='start'&&/리세/.test(g.title)?'리세':
+    key==='money'&&/상점|패키지/.test(g.title)?'상점':subjectNames[key];
+  return [key,label||topics[key],listRoute(key,g.audience),audiences.get(g.audience).label+' · '+topics[key]];
+}
+function labelLink(g,scope){
+  const [key,label,path,name]=listLabel(g,scope);
+  const hint=esc(name+' 모아보기');
+  return `<a class="list-chip" data-tone="${esc(key)}" href="${esc(path)}" aria-label="${name.startsWith(label)?'':esc(label)+' · '}${hint}" title="${hint}"><span>${esc(label)}</span></a>`;
+}
+function item(g,n=0,scope='',includePanel=true){
+  if(g.parent==='pve'&&g.author)return bossRow(g);
   const num = n && n<=14 ? `<span class="number">${String(n).padStart(2,'0')}</span>`:'';
   const audience=audiences.get(g.audience);
-  const badge=showAudience?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
-  if(g.parent==='pve'&&g.author)return bossRow(g);
+  const badge=scope==='study'?`<span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>`:'';
+  const label=scope&&scope!=='study'?labelLink(g,scope):'';
+  const labelled=label?' data-labelled':'';
   const art=illustration(g);
-  const thumb=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplementPicture(g)||supplement(g);
+  const picture=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplementPicture(g);
+  const thumb=label?`<span class="list-side">${picture}</span>`:picture||supplement(g);
   const alternative=inlineLinks.get(g.id);
   if(alternative){
     const external=sourceKind(g);
     const action=(row,label)=>`<a ${guideLink(row)}>${esc(label)}${row===g&&external?'':stamps(row,true,false)}${svg('out')}</a>`;
     const primary=action(g,alternative.inline[1]),secondary=action(alternative,alternative.inline[0]);
-    return `<div class="result paired-guide">
-      ${thumb}<div class="paired-body">
+    return `<div class="result paired-guide"${labelled}>
+      ${label}${thumb}<div class="paired-body">
         <strong>${badge}${esc(g.title)}</strong>
         ${external?stamps(g):'<small>'+esc(g.summary)+'</small>'}
         <div class="paired-actions">${external?secondary+primary:primary+secondary}</div>
@@ -1003,8 +1043,8 @@ function item(g,n=0,showAudience=false,includePanel=true){
     </div>`;
   }
   const context=isGuideNote(g)?`<span class="note-parent">${esc(byId.get(g.parent).title)}</span>`:'';
-  return `<div class="result${g.parent?' supplement':''}">
-    <a ${guideLink(g)}>${thumb}<div>${context}<strong>${esc(g.title)}</strong>
+  return `<div class="result${g.parent?' supplement':''}"${labelled}>
+    ${label}<a ${guideLink(g)}>${thumb}<div><strong>${esc(g.title)}</strong>${context}
       <small>${badge}${esc(g.summary).replace(/ · (\d{4}\.\d{2}\.\d{2} 기준)$/, ' <span class="guide-date">· $1</span>')}</small>${stamps(g)}</div>${svg(g.id==='pve'||g.id==='invasion-party'?'next':'out')}</a>
     ${saveButton(g)}
     ${includePanel?collectionPanel(g.id):''}
@@ -1077,7 +1117,7 @@ function beginner(){
       const rows=s.ids.map(id=>{
         const menu=contentByGuide.get(id);
         if(menu?.rows.length>1)return contentShortcut(menu);
-        return updatedLesson(byId.get(id),false)||guideRows([byId.get(id),...guides.filter(g=>g.parent===id)],true,true);
+        return updatedLesson(byId.get(id),false)||guideRows([byId.get(id),...guides.filter(g=>g.parent===id)],'study');
       }).join('');
       return `<div id="part-${i}" tabindex="-1">${group(s.title,rows,i)}</div>`;
     }).join('')+
@@ -1111,12 +1151,12 @@ let onlyBossGuides=false;
 function bossRow(g){
   const year=g.date.slice(0,4);
   const date=yearOld(g)?`<b class="year-tag" data-year="${year}">작성 1년 경과</b> ${g.date}`:g.date;
-  const type=g.stat?'통계':g.memo?'일반':'';
+  const type=g.stat?'통계':g.memo?'일반':'공략';
   return `<div class="result boss-line">
     <a ${guideLink(g)} data-original title="${g.basis?esc(g.basis)+' · ':''}디시 원문 새 탭에서 열기">
-      <div><strong>${esc(g.title)}</strong>
+      <div><span class="boss-title"><span class="boss-type" data-tone="${g.stat?'stats':g.memo?'memo':'pve'}">${type}</span><strong>${esc(g.title)}</strong></span>
         <span class="bydate"><span class="boss-source">디시 원문${svg('out')}</span>
-          ${type?`<span class="note-label">${type}</span>`:''}<span>${esc(g.author)}</span>
+          <span>${esc(g.author)}</span>
           <time data-revision="${g.id}"${currentEntry(g.id)?' datetime="'+currentEntry(g.id).date+'"':' hidden'}>${revisionText(currentEntry(g.id))}</time>
           <time class="posted" datetime="${g.date.replaceAll('.','-')}">${date}</time>
         </span>
@@ -1398,7 +1438,7 @@ function results(text){
   const total=features.length+found.length+channels.length+(profile?1:0);
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find')+(total?
-    profile+features.map(featureRow).join('')+found.map(g=>item(g,0,true,!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    profile+features.map(featureRow).join('')+found.map(g=>item(g,0,'index',!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
 function empty(title,msg,label,to='#all'){
@@ -1492,10 +1532,9 @@ function contentPage(current){
     ${filmBanner('contents',selected&&{label:selected.name,count:selected.rows.length})}
     <nav class="jump" aria-label="콘텐츠 선택">${tab('','전체')}${contentMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
     ${entries.map(m=>{
-      const items=guideRows(m.rows,false);
-      if(m.rows.length===1)return items;
+      if(m.rows.length===1)return guideRows(m.rows,'activity');
       return `<section class="activity-set" aria-label="${esc(m.name)}">
-        <h3>${esc(m.name)} <small>${m.rows.length}편</small></h3>${items}</section>`;
+        <h3>${labelLink(m.rows[0],'group')} <small>${m.rows.length}편</small></h3>${guideRows(m.rows)}</section>`;
     }).join('')}
   </section>`;
 }
@@ -1512,7 +1551,7 @@ function archivePage(mode){
   return guideCovers('','archive',counts)+`<section class="guide-list archive-list">
     ${filmBanner('archive',selected&&{label:selected.name,count:list.length})}
     <nav class="jump" aria-label="기록 선택">${tab('','전체')}${archiveMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
-    ${guideRows(list,false)}
+    ${guideRows(list,'archive')}
   </section>`;
 }
 function all(topic,audience='',mode='',boss=''){
@@ -1533,15 +1572,16 @@ function all(topic,audience='',mode='',boss=''){
   const top=audience?filmBanner(audience,topic&&{label:name,count:list.length}):
     external?filmBanner('external'):
     `<div class="list-head"><div class="heading"><h2>${svg('list')}${esc(name)}</h2><span>${list.length}편</span></div></div>`;
+  const topicName=(id,label)=>id==='pc'?'PC 클라<span class="pc-full">이언트</span>':id==='external'&&audience?'외부만':esc(label);
   const topicNav=external?'':`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
-    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${id==='external'&&audience?'외부만':esc(label)}</a>`
+    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${topicName(id,label)}</a>`
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
     [...new Set(guides.map(sourceKind).filter(Boolean))].flatMap((kind,i)=>{
       const rows=list.filter(g=>sourceKind(g)===kind);
-      return rows.length?[group(kind,rows.map(g=>item(g,0,!audience)).join(''),i)]:[];
+      return rows.length?[group(kind,rows.map(g=>item(g,0,audience?'subject':'index')).join(''),i)]:[];
     }).join(''):
-    list.length?guideRows(list,!audience):
+    list.length?guideRows(list,audience?'subject':'index'):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
   const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 제공하는 자료예요. 최신 정보는 각 출처에서 확인해 주세요.</p>':'';
   return covers+`<section class="guide-list">${top}${topicNav}${note}${rows}</section>`;
@@ -1557,7 +1597,7 @@ function bookmarkPage(){
       ${recent.length?'<button type="button" data-clear-recent>기록 지우기</button>':''}
     </div>`;
   const entries=saved.size?
-    Array.from(saved).reverse().map(id=>item(byId.get(id),0,true,false)).join(''):
+    Array.from(saved).reverse().map(id=>item(byId.get(id),0,'index',false)).join(''):
     empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기');
   return heading('책갈피',saved.size,'mark')+(mobile?.matches?entries+settings:settings+entries);
 }

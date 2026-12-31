@@ -266,7 +266,21 @@ assert.match(run('all("growth","newbie")'),/data-collection="level"/);
 assert.doesNotMatch(run('all("hero","advanced")'),/data-guide="treasure"/);
 const crepeRecords=['crepe-theme-4055467','letter-140','adventure-4054929'];
 assert.deepEqual(linked(run('results("크레페(맛들림)")')).filter(id=>crepeRecords.includes(id)),crepeRecords);
-assert.ok(linked(run('all("story","common")')).includes(crepeRecords[0]));
+const archive=run('all("archive","common")');
+const archiveIds=cardIds(archive);
+const commonRecords=archiveIds.filter(id=>run(`byId.get("${id}").audience==="common"`));
+assert.match(archive,/data-topic="archive" aria-current="page"/);
+assert.match(archive,/data-arrival="archive"/);
+assert.deepEqual(archiveIds,Array.from(run('directoryEntries.filter(g=>g.topics.includes("archive")).sort(newestFirst).map(g=>g.id)')));
+for(const id of ['crepe-theme-4055467','common-4040051','common-4059261','common-4059180','common-4023249','adventure-4054929']){
+  assert.ok(archiveIds.includes(id)&&linked(run('results("기록소")')).includes(id),id);
+}
+for(const topic of ['','story']){
+  const html=run(`all("${topic}","common")`);
+  assert.match(html,/class="result archive-link"><a href="#topic\/archive\/common"/);
+  assert.ok(cardIds(html).includes('story-map')&&!cardIds(html).some(id=>archiveIds.includes(id)));
+}
+assert.ok(!archiveIds.includes('treasure')&&!archiveIds.includes('dec-close-2026'));
 assert.ok(linked(run('results("크레페 편지")')).includes('letter-140'));
 assert.ok(linked(run('results("크레페 모험회")')).includes('adventure-4054929'));
 const letters=run('catalog.letters');
@@ -306,6 +320,7 @@ const byPublication=ids=>{
   return posts.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(a.date?number(b)-number(a):0)).map(g=>g.id);
 };
 const activities=run('all("","contents")');
+assert.deepEqual(linked(archive),byPublication(archiveIds));
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
 assert.deepEqual(linked(activities),['minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure-4020468','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
@@ -332,7 +347,7 @@ assert.equal(Object.keys(counts).length,6);
 for(const [id,total] of Object.entries(counts)){
   const html=id==='external'?run('all("external")'):run('all("",'+JSON.stringify(id)+')');
   const expected=id==='pve'?run('Object.values(catalog.pveMenus).flat().flatMap(g=>g.ids).filter(id=>byId.has(id)).length'):cardIds(html).length;
-  assert.equal(total,expected,id);
+  assert.equal(total,expected+(id==='common'?commonRecords.length:0),id);
   assert.ok(html.includes('class="r-count">'+total+'편'),id);
   assert.equal((html.match(/data-cover=/g)||[]).length,6);
   assert.ok(html.includes('class="directory-back"'),id);
@@ -436,7 +451,7 @@ run('saved.clear()');
 const everyone=Array.from(run('guides.filter(g=>g.id!=="beginner").map(g=>g.id)'));
 const groups=['newbie','advanced','common'];
 const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
-partitions.push(cardIds(activities));
+partitions.push(cardIds(activities),commonRecords);
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
 // Two article thumbnails also appear in the new groups.
 assert.deepEqual([...groups,'contents'].flatMap(k=>artIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'artifact','adventure'].sort());
@@ -457,7 +472,7 @@ for(const id of groups){
   for(const topic of run('Object.keys(topics).concat("build")')){
     const topicIds=cardIds(run('all("'+topic+'")'));
     const view=run('all("'+topic+'","'+id+'")');
-    assert.deepEqual(cardIds(view),topicIds.filter(t=>pool.includes(t)));
+    assert.deepEqual(cardIds(view),id==='common'&&topic==='archive'?topicIds:topicIds.filter(t=>pool.includes(t)));
     assert.ok(view.includes('href="#all/'+id+'"'));
   }
 }

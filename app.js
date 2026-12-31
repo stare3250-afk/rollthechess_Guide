@@ -194,6 +194,9 @@ const directorySections=[
 ];
 // Keep the gallery index accessible from #begin and existing bookmarks.
 const directoryEntries=guides.filter(g=>g.id!=='beginner');
+// One post, one bookmark. Replays from content menus also appear in the archive.
+const isArchive=g=>g.topics.includes('archive');
+const archiveEntries=directoryEntries.filter(isArchive).sort(newestFirst);
 const forAudience=id=>id?directoryEntries.filter(g=>g.audience===id):directoryEntries;
 const hasTopic=(g,id)=>id==='external'?!!sourceKind(g):!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
 const listRoute=(topic,id)=> (topic?'#topic/'+topic:'#all')+(id?'/'+id:'');
@@ -237,8 +240,9 @@ function notify(text){
   noticeTimer=setTimeout(()=>box.classList.remove('show'),1900);
 }
 function updateCount(){
-  $('#count').hidden = !saved.size;
-  $('#count').textContent = saved.size;
+  const count=$('#count');
+  if(count.hidden!==!saved.size)count.hidden=!saved.size;
+  if(count.textContent!==String(saved.size))count.textContent=String(saved.size);
 }
 function channelList(){
   return `<div class="channels">${official.map(c=>`<a class="ch-${c.icon}" ${ext(c.url)}>${svg(c.icon)}<span>${esc(c.title)}</span>${svg('out')}</a>`).join('')}</div>`;
@@ -394,6 +398,7 @@ function arrivalCounts(list){
   for(const g of list){
     if(!unreadArrival(g))continue;
     add(g.audience);
+    if(isArchive(g))add('archive');
     if(sourceKind(g))add('external');
     const menu=contentByGuide.get(g.id);
     if(menu)add('activity-'+menu.id);
@@ -1399,6 +1404,21 @@ function guideArt(group){
   if(group.id==='contents')return './art/'+group.cover;
   return './art/'+(['newbie','advanced'].includes(group.id)?'scenes/'+group.id:group.cover)+'.webp';
 }
+// Start decoding the six covers on intent, before a click commits the turn.
+// A visitor staying on Home shouldn't have to fetch the directory on load.
+let coversWarmed=false;
+function warmDirectory(e){
+  if(coversWarmed||!e.target.closest('a[href="#all"]')||navigator.connection?.saveData)return;
+  coversWarmed=true;
+  if(content.querySelector('.guide-covers'))return;
+  for(const group of [...audiences.values(),externalCover]){
+    const img=new Image();
+    img.decoding='async';
+    img.src=guideArt(group);
+    img.decode?.().catch(()=>{});
+  }
+}
+for(const event of ['pointerover','focusin'])tabs.addEventListener(event,warmDirectory,{passive:true});
 function directoryCount(id){
   if(id==='pve')return pveCount([...pveModes.values()].flatMap(m=>m.groups));
   if(id==='contents')return contentMenus.reduce((n,m)=>n+m.rows.length,0);
@@ -1424,10 +1444,9 @@ function filmBanner(id,selection){
   </div>`;
 }
 
-function guideCovers(topic,audience){
+function guideCovers(topic,audience,counts=arrivalCounts(newGuides())){
   const compact=Boolean(topic||audience);
   const current=audience||(topic==='external'?'external':'');
-  const counts=arrivalCounts(newGuides());
   const card=id=>{
     const external=id==='external';
     const g=external?externalCover:audiences.get(id);
@@ -1459,7 +1478,7 @@ function contentPage(current){
   const entries=(selected?[selected]:contentMenus)
     .map(m=>({...m,rows:[...m.rows].sort(newestFirst)})).sort(newestGroup);
   const tab=(id,label)=>`<a data-topic="${id}" href="${contentPath(id)}"${id===(selected?.id||'')?' aria-current="page"':''}>${esc(label)}${arrivalBadge('activity-'+id,counts.get('activity-'+id))}</a>`;
-  return guideCovers('','contents')+`<section class="guide-list activity-list">
+  return guideCovers('','contents',counts)+`<section class="guide-list activity-list">
     ${filmBanner('contents',selected&&{label:selected.name,count:selected.rows.length})}
     <nav class="jump" aria-label="콘텐츠 선택">${tab('','전체')}${contentMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
     ${entries.map(m=>{
@@ -1470,16 +1489,27 @@ function contentPage(current){
     }).join('')}
   </section>`;
 }
+function archiveLink(){
+  return `<div class="result archive-link"><a href="#topic/archive/common">
+    <span class="archive-box">${svg('archive')}</span>
+    <div><strong>기록소 <span>${archiveEntries.length}편</span></strong>
+      <small>테마극장 · 이벤트 · 모험회 다시 보기</small></div>${svg('next')}
+  </a></div>`;
+}
 function all(topic,audience='',mode='',boss=''){
   if(audience==='contents')return contentPage(mode);
   if(audience==='pve')return guideCovers('','pve')+pvePage(mode,boss);
   const build=topic==='build';
   if(!build&&!Object.hasOwn(topics,topic))topic='';
   if(!audiences.has(audience))audience='';
-  const covers=guideCovers(topic,audience);
+  const counts=arrivalCounts(newGuides());
+  const covers=guideCovers(topic,audience,counts);
   if(!topic&&!audience)return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers;
   const pool=forAudience(audience);
-  const list=pool.filter(g=>hasTopic(g,topic)).sort(newestFirst);
+  const common=audience==='common';
+  const archive=common&&topic==='archive';
+  const list=archive?archiveEntries:pool.filter(g=>hasTopic(g,topic)).sort(newestFirst);
+  const grouped=common&&(!topic||topic==='story')&&list.some(isArchive);
   const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
@@ -1488,13 +1518,14 @@ function all(topic,audience='',mode='',boss=''){
     external?filmBanner('external'):
     `<div class="list-head"><div class="heading"><h2>${svg('list')}${esc(name)}</h2><span>${list.length}편</span></div></div>`;
   const topicNav=external?'':`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
-    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${id==='external'&&audience?'외부만':esc(label)}</a>`
+    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${id==='external'&&audience?'외부만':esc(label)}${id==='archive'?arrivalBadge('archive',counts.get('archive')):''}</a>`
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
     [...new Set(guides.map(sourceKind).filter(Boolean))].flatMap((kind,i)=>{
       const rows=list.filter(g=>sourceKind(g)===kind);
       return rows.length?[group(kind,rows.map(g=>item(g,0,!audience)).join(''),i)]:[];
     }).join(''):
+    grouped?archiveLink()+guideRows(list.filter(g=>!isArchive(g)),false):
     list.length?guideRows(list,!audience):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
   const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 제공하는 자료예요. 최신 정보는 각 출처에서 확인해 주세요.</p>':'';
@@ -1569,17 +1600,58 @@ function motionFor(route,topic,text,animate){
   return sheetOrder.indexOf(name)>sheetOrder.indexOf(from.name)?'forward':'backward';
 }
 const leaves=$('.leaves');
+// The animated sheet is clipped to the viewport. Keep the measured space of
+// offscreen blocks so a turn from halfway down a long page doesn't jump.
+function clippedBlocks(root,top){
+  const blocks=new Map();
+  const bottom=window.innerHeight+96;
+  const rows='.guide-list > :is(.result,.activity-set,.guide-bundle,.subgroup),'+
+    '.activity-set > .result,#content > :is(.result,.subgroup,[id^="part-"]),.lounge-card';
+  for(const row of root.querySelectorAll(rows)){
+    if(blocks.has(row.parentElement))continue;
+    const rect=row.getBoundingClientRect();
+    if(!rect.height||rect.bottom<top-96||rect.top>bottom)blocks.set(row,rect.height);
+  }
+  return blocks;
+}
+function blankBlock(node,height){
+  if(!height){node.style.display='none';return;}
+  node.style.height=height+'px';
+  node.style.visibility='hidden';
+}
+function copyVisible(root,top){
+  const blocks=clippedBlocks(root,top);
+  // Closed disclosures can hold hundreds of links, all invisible on the fold.
+  for(const body of root.querySelectorAll('details:not([open]) > :not(summary)'))blocks.set(body,0);
+  const branches=new Set();
+  for(const block of blocks.keys()){
+    for(let n=block.parentNode;n&&n!==root.parentNode&&!branches.has(n);n=n.parentNode)branches.add(n);
+  }
+  function copy(node){
+    if(blocks.has(node)){
+      const gap=node.cloneNode(false);
+      blankBlock(gap,blocks.get(node));
+      return gap;
+    }
+    if(!branches.has(node))return node.cloneNode(true);
+    const shell=node.cloneNode(false);
+    for(const child of node.childNodes)shell.append(copy(child));
+    return shell;
+  }
+  return copy(root);
+}
 function paperCopy(){
+  const box=content.getBoundingClientRect();
+  const edge=tabs.getBoundingClientRect().bottom;
   const sheet=document.createElement('div');
   const menu=tabs.cloneNode(true);
-  const copy=content.cloneNode(true);
+  const copy=copyVisible(content,edge);
   const footer=leaves.querySelector('footer').cloneNode(true);
   sheet.className='sheet-copy';
   copy.className='paper-copy';
   copy.removeAttribute('tabindex');
   // Retain the visible lines when the navbar was pinned above a long list.
-  const box=content.getBoundingClientRect();
-  const past=Math.max(0,tabs.getBoundingClientRect().bottom-box.top);
+  const past=Math.max(0,edge-box.top);
   copy.style.minHeight=box.height+'px';
   copy.style.marginTop=-Math.round(past)+'px';
   sheet.append(menu,copy,footer);
@@ -1668,7 +1740,7 @@ function turnPage(outgoing,reverse){
   const box=leaves.getBoundingClientRect();
   const top=Math.max(0,tabs.getBoundingClientRect().top-box.top);
   const height=Math.min(box.height-top,Math.ceil(window.innerHeight-Math.max(0,box.top+top))+32);
-  if(height<60||box.width<1)return;
+  if(height<60||box.width<1)return turnDuration(box.width);
   const stage=document.createElement('div');
   stage.className='paper-turn';
   stage.setAttribute('aria-hidden','true');
@@ -1705,6 +1777,7 @@ function turnPage(outgoing,reverse){
     effects[0].onfinish=finish;
     effects[0].oncancel=finish;
   }catch{finish();}
+  return options.duration;
 }
 window.addEventListener('resize',stopTurn);
 window.addEventListener('pagehide',stopTurn);
@@ -2038,7 +2111,7 @@ function respondToClick(e){
   const el=e.target.closest(touchTargets);
   if(!el&&!e.detail)return;
   const large=el?.matches('.expanded .cover-choice');
-  const rect=el?.getBoundingClientRect();
+  const rect=large||!e.detail?el?.getBoundingClientRect():null;
   const x=e.detail?e.clientX:rect.left+rect.width*(large ? .87 : .5);
   const y=e.detail?e.clientY:rect.top+rect.height*(large ? .82 : .5);
   if(!e.target.closest('input,textarea,select,[contenteditable],.phone-resize,video,.study-curtain,.boss-hit')){
@@ -2076,19 +2149,19 @@ function noteLayout(tile){
   return {tile,rect,title:local(title),size:parseFloat(getComputedStyle(title).fontSize),
     photo:local(tile.querySelector('.cover-photo')),arrow:local(tile.querySelector('.cover-arrow'))};
 }
-function directoryState(){
+function directoryState(stayingInList){
   const shelf=content.querySelector('.guide-covers');
   if(!shelf)return null;
   const list=content.querySelector('.guide-list');
   const photos=new Map();
   const notes=new Map();
   const boundary=mobile?.matches?0:tabs.getBoundingClientRect().bottom;
-  for(const tile of shelf.querySelectorAll('[data-cover]')){
+  if(!list||!stayingInList)for(const tile of shelf.querySelectorAll('[data-cover]')){
     const box=tile.querySelector('.cover-photo').getBoundingClientRect();
     if(box.width&&box.bottom>boundary&&box.top<window.innerHeight)photos.set(tile.dataset.cover,box);
     if(!list&&box.width)notes.set(tile.dataset.cover,noteLayout(tile));
   }
-  return {photos,notes,list,box:list?.getBoundingClientRect(),boundary,
+  return {photos,notes,list,box:list?.getBoundingClientRect(),boundary,blocks:list&&clippedBlocks(list,boundary),
     audience:shelf.querySelector('[aria-current]')?.dataset.cover,
     topic:list?.querySelector('.jump [aria-current]')?.dataset.topic};
 }
@@ -2139,7 +2212,7 @@ function peelNote(origin,active){
   for(const [id,note] of origin.notes){
     if(id===chosen)continue;
     const copy=part(layer,'peel-rest '+note.tile.className);
-    copy.innerHTML=note.tile.innerHTML;
+    copy.append(...note.tile.childNodes);
     Object.assign(copy.style,at(note.rect));
     tween(copy,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(9px) scale(.93)'}],
       200*speed,65*speed,()=>copy.remove(),'ease-in');
@@ -2148,7 +2221,7 @@ function peelNote(origin,active){
   Object.assign(bed.style,at(from));
   const flight=part(layer,'peel-flight');
   const face=part(flight,'peel-face '+source.tile.className);
-  face.innerHTML=source.tile.innerHTML;
+  face.append(...source.tile.childNodes);
   const shade=part(face,'peel-shade');
   const corner=part(face,'peel-corner');
   const photo=face.querySelector('.cover-photo'),label=face.querySelector('.cover-copy');
@@ -2238,6 +2311,11 @@ function leaveList(origin,dir){
   layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{top:y-paper.top+'px',height:end-y+'px',
     left:box.left-paper.left+'px',width:box.width+'px'});
+  // Only trim the detached previous list. The live guide remains searchable.
+  for(const [block,height] of origin.blocks){
+    block.replaceChildren();
+    blankBlock(block,height);
+  }
   list.style.marginTop=box.top-y+'px';
   layer.append(list);
   leaves.append(layer);
@@ -2282,14 +2360,13 @@ function changeDirectory(origin){
   revealRows('.result,.empty',105,dir);
 }
 const turnDuration=width=>width<650?485:550;
-function landPage(back){
+function landPage(back,turn){
   // The new sheet is revealed from the outer edge on the way forward.
   // On the way back its inert face stays visible until the fold has landed.
   const parts=Array.from(content.querySelectorAll(
     '.expanded .cover-choice,.pin,.starter,.history-settings,.empty,.channels a,.result'
   )).slice(0,7);
   if(!back)parts.reverse();
-  const turn=turnDuration(leaves.getBoundingClientRect().width);
   for(const [i,part] of parts.entries()){
     if(back){
       tween(part,[{translate:'0 0'},{translate:'0 -4px',offset:.34},{translate:'0 0'}],245,turn+i*20);
@@ -2302,8 +2379,8 @@ function landPage(back){
 function animateView(mode,outgoing,active,origin){
   if(mode==='forward'||mode==='backward'){
     const back=mode==='backward';
-    turnPage(outgoing,back);
-    landPage(back);
+    const duration=turnPage(outgoing,back);
+    landPage(back,duration);
     tween(active.querySelector('.icon'),[
       {transform:'translateY(1px) scale(.82)'},
       {transform:'translateY(-4px) rotate(-10deg) scale(1.2)',offset:.45},
@@ -2375,6 +2452,7 @@ const searchToggle=$('#mobile-search');
 const agendaToggle=$('#mobile-agenda');
 agendaToggle.addEventListener('click',()=>window.guideAgenda?.openEvent());
 function setMobileSearch(open){
+  if(!open&&searchToggle.getAttribute?.('aria-expanded')==='false')return;
   searchToggle.setAttribute('aria-expanded',String(open));
   searchToggle.setAttribute('aria-label',open?'검색 닫기':'검색 열기');
   searchToggle.innerHTML=svg(open?'cross':'find');
@@ -2456,17 +2534,26 @@ function render(animate=true,resetScroll=false){
   drawView(view,mode);
 }
 function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},mode){
-  document.documentElement.dataset.view=page.name;
-  if(page.name!=='home')homeShelf=null;
-  agendaToggle.hidden=!(mobile?.matches&&page.name==='home'&&window.guideAgenda?.openEvent);
-  if(mobile?.matches&&page.name==='begin')$('#mobile-title small').textContent=studyIds.length+'개';
-  const origin=mode==='filter'?directoryState():null;
+  // Measure the old page under its own theme before any route-dependent writes.
+  const origin=mode==='filter'?directoryState(!!topic):null;
   const activeCover=resetScroll?content.querySelector('.cover-choice:focus-visible')?.dataset.cover:null;
   const outgoing=(mode==='forward'||mode==='backward')?paperCopy():null;
   const targetY=resetScroll?(mobile?.matches?0:anchorSheet()):null;
+  const root=document.documentElement;
+  // Topic filters use the same sheet as All. Avoid invalidating every style
+  // on the page when only the rows and the selected topic have changed.
+  const layout=page.name==='topic'?'all':page.name;
+  if(root.dataset.view!==layout)root.dataset.view=layout;
+  if(page.name!=='home')homeShelf=null;
+  agendaToggle.hidden=!(mobile?.matches&&page.name==='home'&&window.guideAgenda?.openEvent);
+  if(mobile?.matches&&page.name==='begin')$('#mobile-title small').textContent=studyIds.length+'개';
   const idx=text||route==='topic'||route==='all'||(mobile?.matches&&route==='begin')?1:route==='saved'?2:route==='official'?3:0;
   const nav=Array.from(tabs.querySelectorAll('a'));
-  nav.forEach((a,i)=>i===idx?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  nav.forEach((a,i)=>{
+    if(i===idx){
+      if(a.getAttribute?.('aria-current')!=='page')a.setAttribute('aria-current','page');
+    }else a.removeAttribute('aria-current');
+  });
   tabs.style.setProperty('--active',idx);
   $('#reset').hidden=!query.value;
   $('#search kbd').hidden=!!query.value;
@@ -2482,7 +2569,6 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   content.innerHTML=body;
   window.guideScenes?.prepare();
   if(content.querySelector('.guide-covers a[data-cover=pve]:not([aria-current])'))clashFilm.prepare();else clashFilm.reset();
-  updateBackTop();
   if(content.querySelector('.toc')){
     const view=pendingRecord;
     pendingRecord='';
@@ -2511,6 +2597,7 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
     const section=study.findIndex(s=>s.key==='spells');
     document.getElementById('part-'+section)?.scrollIntoView({block:'start',behavior:'instant'});
   }
+  updateBackTop();
   if(mobile?.matches&&page.name==='begin')followStudy();
   if(mode)animateView(mode,outgoing,nav[idx],origin);
 }
@@ -2606,7 +2693,8 @@ document.addEventListener('click',e=>{
 // The hash changes immediately. Only the matching tap waits for its short
 // release animation. A newer navigation always supersedes this one.
 let queryHash='';
-window.addEventListener('hashchange',async()=>{
+window.addEventListener('hashchange',async event=>{
+  if(event?.newURL&&new URL(event.newURL).hash!==location.hash)return;
   if(onBossHash()||window.guideScenes?.onHash())return;
   // A new search can already have rendered between the URL change and this event.
   if(queryHash===location.hash&&query.value.trim()&&document.activeElement===query)return;

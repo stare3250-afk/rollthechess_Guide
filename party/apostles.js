@@ -191,5 +191,5 @@ const rows=[
  ["우로스","공명","후열","서포터",["우로롱"],"물리","uros",{"effect":10,"reach":5,"steady":7,"extra":4},3,true,{"opening":[400,200,25]}],
  // 아르엘 / mediate1082/trickcal-guide @ 60f94d1. Lv.1 실측 전까지 기존 엘다인 탱커 5명의 항목별 중앙값 사용.
  // 별님 1명의 공속은 기본 지원에, 물공은 편성에만 반영한다. 저학년 재생은 자신에게만 적용.
- ["아르엘","우울","전열","탱커",["Arel"],"물리","arel",{"stats":[2859,268,258],"regen":[2,15],"help":[60,6,1]},3,true,{"opening":[400,0,25],"hitSP":1,"formation":"star","provisional":true,"invasionReason":"기초 능력치 추정 · 예상 별님이 물리 딜러면 편성 +2점"}]
+ ["아르엘","우울","전열","탱커",["Arel"],"물리","arel",{"stats":[2859,268,258],"regen":[2,15],"help":[60,6,1]},3,true,{"opening":[400,0,25],"hitSP":1,"formation":"star","provisional":true,"invasionReason":"별님의 물리 공격력과 공격 속도를 높여 줘."}]
 ];

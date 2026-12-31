@@ -738,6 +738,38 @@ test('아르엘은 우울 전열 엘다인 탱커이며 별님 예상 대상에�
  }
  assert.equal(a.score,hero('미로').score);
 });
+test('아르엘 단독 탱커보다 다른 탱커를 넣은 유효한 편성을 먼저 고른다',()=>{
+ const core=ids('아르엘 시온 요미 키샤 힐데');
+ const [arel]=core,lion=hero('리온').id,risty=hero('리스티').id;
+ const solo=evaluate([...core,risty]),pair=evaluate([...core,lion]);
+ assert.ok(eligible(solo)&&eligible(pair)&&solo.rank[1]>pair.rank[1]);
+ assert.ok(solo.soloArel&&!pair.soloArel&&compare(pair,solo)<0);
+ const roster=[...core,risty,lion];
+ for(const order of [roster,roster.slice().reverse()]){
+  const t=recommend(order,new Set());
+  assert.ok(t.ids.includes(arel)&&t.ids.includes(lion)&&!t.ids.includes(risty));
+  assert.equal(t.tank,2);
+ }
+ // Arel is optional unless pinned. Normal ranking still applies among alternatives.
+ const options=[...core,hero('머피').id,lion];
+ const other=recommend(options,new Set()),pinned=recommend(options,new Set([arel]));
+ assert.ok(other.ids.includes(lion)&&!other.ids.includes(arel)&&other.tank===1);
+ assert.ok(pinned.ids.includes(lion)&&pinned.ids.includes(arel)&&pinned.tank===2);
+});
+test('다른 탱커를 쓸 수 없는 명단과 고정 조건에서만 아르엘 원탱을 허용한다',()=>{
+ const six=ids('아르엘 시온 요미 키샤 힐데 머피');
+ const bella=hero('벨라').id,lion=hero('리온').id;
+ for(const [roster,pins] of [[six,[]],[[...six,bella],[]],[[...six,lion],six]]){
+  const t=recommend(roster,new Set(pins));
+  assert.ok(t.soloArel&&eligible(t));
+  assert.deepEqual(new Set(t.ids),new Set(six));
+ }
+ const mix=ids('아르엘 시온 요미 키샤 네빡 우로스 비비');
+ assert.equal(recommend(mix,new Set()).soloArel,false);
+ const fixed=hero('네빡').id,t=recommend(mix,new Set([fixed]));
+ assert.ok(t.soloArel&&t.ids.includes(fixed));
+ assert.equal(recommend(ids('아르엘 시온 요미 리스티 머피 림'),new Set()),null);
+});
 test('편성 가점은 본인과 다른 배치, 다른 버전을 구분한다',()=>{
  for(const [s,v] of [['로네(시장)',0],['로네(시장) 키디언',0],['로네(시장) 시온 엘레나',2],
   ['폴랑 머피',1],['폴랑 머피 시온',2],['엘레나 아멜리아',1],['엘레나 사멜리아',0],

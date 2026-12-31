@@ -278,6 +278,7 @@ function spImpact(t,details=false){
 
 const ameliaId=pool.find(p=>p.name==='아멜리아').id;
 const royalId=pool.find(p=>p.name==='에르핀(왕도)').id;
+const arelId=pool.find(p=>p.name==='아르엘').id;
 const lively=traits.indexOf('활발'),pure=traits.indexOf('순수'),resonance=traits.indexOf('공명');
 const sustainLabel='힐/보호막';
 const essentials=[['deal','딜러'],['tank','탱커'],['sustain',sustainLabel]];
@@ -411,6 +412,8 @@ function ranking(t){
 }
 function difference(a,b){return a.rank.findIndex((v,i)=>v!==b.rank[i])}
 function compare(a,b){
+ // Keep a solo Arel team available, but only as a last resort.
+ if(!!a.soloArel!==!!b.soloArel)return a.soloArel?1:-1;
  const i=difference(a,b);
  return i<0?0:b.rank[i]-a.rank[i];
 }
@@ -483,6 +486,7 @@ function evaluateAt(ids,cols,positions,deals,tanks=ids.reduce((n,id)=>n+pool[id]
   const p=pool[ids[k]];
   if(p.formation)t.partnerBonus+=partnerPoints(p,positions[k],t);
  }
+ t.soloArel=tanks===1&&ids.includes(arelId);
  t.teamGuard-=guardCredit;
  t.sustainScore=Math.max(t.healScore,t.shieldScore);
  const royal=ids.includes(royalId);
@@ -507,7 +511,9 @@ function recommend(selected,locked){
  if(hold.length>6||capacity(hold)<hold.length||capacity(ids)<6||new Set(ids).size!==ids.length)return null;
  if(missingRoles(ids).length)return null;
  if(hold.length===6){const t=evaluate(hold);return eligible(t)?t:null;}
- const lookup=pool.map(roleFlags);
+ // Keep the ordinary tank bit for Arel so she can still fill an otherwise missing role.
+ const otherTank=16;
+ const lookup=pool.map(p=>roleFlags(p)|(p.tank&&p.id!==arelId?otherTank:0));
  const royal=pins.has(royalId);
  // Upper bound for the remaining slots. Treat available resonance as flexible,
  // but respect the number of lively and pure members still on the bench.
@@ -559,6 +565,10 @@ function recommend(selected,locked){
   tanks-=p.tank;deals-=p.deal;flags=old;
  }
  function possible(start,slots){
+  // A higher-scoring fallback must never prune a branch that can field another tank.
+  const canUseOtherTank=!!((flags|(slots?tail[start]:0))&otherTank);
+  if(best.soloArel&&canUseOtherTank)return true;
+  if(!best.soloArel&&!canUseOtherTank)return false;
   const end=start+slots;
   let ceiling=individual+prefix[end]-prefix[start],forcedOnes=0;
   // A shield tank can also cover sustain. Never charge two slots or

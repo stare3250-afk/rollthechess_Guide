@@ -330,7 +330,8 @@ function starNote(team,p){
  const lead=priorityDealer(team.ids);
  const target=lead?'예상 별님 '+lead.short:'별님';
  const effect=!lead?'':lead.phys?'물리 공격력과 공격 속도가 함께 올라가. ':'마법 딜러에겐 공격 속도 증가가 유용해. ';
- return '<p class="note"><strong>'+p.short+' · '+target+'</strong>　'+effect+'웨이브 시작 전 '+p.short+'을 제외한 아군 중 공격력이 가장 높은 사도가 별님이 돼.</p>';
+ const fallback=team.soloArel?'<p class="note"><strong>아르엘 단독 탱커</strong>　지금 조건에선 다른 탱커를 넣기 어려워. 가능하면 아르엘은 다른 탱커와 함께 써 줘.</p>':'';
+ return fallback+'<p class="note"><strong>'+p.short+' · '+target+'</strong>　'+effect+'웨이브 시작 전 '+p.short+'을 제외한 아군 중 공격력이 가장 높은 사도가 별님이 돼.</p>';
 }
 function laneView(team){
  let index=0;

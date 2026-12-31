@@ -1145,6 +1145,7 @@ function beginner(){
     (byId.has('beginner')?group('갤러리 원문',item(byId.get('beginner')),1):'');
 }
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],sourceKind(g),...g.topics.map(t=>topics[t]),catalog.pveInfo[g.id]?.mode||audiences.get(g.audience).name,
+  g.theaterYear?g.theaterYear+'년차':'',
   g.archiveGroup?'기록소 다시 보기 '+catalog.archiveGroups[g.archiveGroup]:'',
   g.audience==='pve'?'보스':g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':g.audience==='contents'?'콘텐츠 컨텐츠 '+contentByGuide.get(g.id).name:g.audience==='common'?'공통 공용':''].join(' '));
 const terms = new Map(searchableGuides.map(g=>[g.id,searchText(g)]));
@@ -1928,9 +1929,16 @@ function contentPage(current){
     }).join('')}
   </section>`;
 }
-function archivePage(mode){
+function archivePage(mode,part=''){
   const selected=archiveMenus.find(m=>m.id===mode);
-  const list=selected?.rows||archiveEntries;
+  const rows=selected?.rows||archiveEntries;
+  // The year of the event can differ from the year an archived post was published.
+  const years=mode==='theater'?[...new Set(rows.map(g=>g.theaterYear).filter(Boolean))].sort((a,b)=>b-a):[];
+  const year=years.find(n=>String(n)===part);
+  const list=year?rows.filter(g=>g.theaterYear===year):rows;
+  const yearBar=years.length>1?`<nav class="theater-years" aria-label="테마극장 연차">${[undefined,...years].map(n=>
+    `<a href="#all/archive/theater${n?'/'+n:''}"${n===year?' aria-current="page"':''}>${n?n+'년차':'전체'}</a>`
+  ).join('')}</nav>`:'';
   const counts=arrivalCounts(newGuides());
   const tab=(id,label)=>{
     const path='#all/archive/'+(id||'all');
@@ -1941,11 +1949,11 @@ function archivePage(mode){
   return guideCovers('','archive',counts)+`<section class="guide-list archive-list">
     ${filmBanner('archive',selected&&{label:selected.name,count:list.length})}
     ${listBar(`<nav class="jump" id="list-topics" aria-label="기록 선택">${tab('','전체')}${archiveMenus.map(m=>tab(m.id,m.name)).join('')}</nav>`,selected?.name||'전체 기록','archive')}
-    ${guideRows(list,'archive')}
+    ${yearBar}${guideRows(list,'archive')}
   </section>`;
 }
 function all(topic,audience='',mode='',boss=''){
-  if(audience==='archive')return archivePage(mode);
+  if(audience==='archive')return archivePage(mode,boss);
   if(audience==='contents')return contentPage(mode);
   if(audience==='pve')return guideCovers('','pve')+pvePage(mode,boss);
   const build=topic==='build';

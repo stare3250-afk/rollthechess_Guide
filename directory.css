@@ -326,6 +326,18 @@ html[data-theme=dark] .memory{--color:#8ee2d5}
   :is(#content,.sheet-body) .archive-list .jump{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 :is(#content,.sheet-body) .archive-list .jump a[data-topic]{padding-inline:2px}
+.theater-years{
+  display:flex;flex-wrap:wrap;gap:5px;padding:5px 0 10px;border-bottom:1px solid var(--dir-seam)
+}
+.theater-years a{
+  display:flex;align-items:center;justify-content:center;flex:1 0 42px;min-height:38px;
+  border:1px solid var(--dir-edge);border-radius:8px;background:var(--dir-card);color:var(--ink);
+  font:700 clamp(13px,3.45vw,16px)/1.15 var(--body);letter-spacing:-.025em;white-space:nowrap
+}
+.theater-years a[aria-current]{background:#b73a2b;color:#fff;border-color:#b73a2b}
+html[data-theme=dark] .theater-years a[aria-current]{background:#ff9d89;color:#1e1923;border-color:#ff9d89}
+@media(hover:hover){.theater-years a:hover{border-color:currentColor}}
+.theater-years a:active{transform:translateY(1px)}
 @media(min-width:1001px){
   :is(#content,.sheet-body) .directory-pair:last-child{grid-template-rows:auto repeat(3,minmax(0,1fr))}
   :is(#content,.sheet-body) .expanded .directory-pair:last-child a.cover-choice{grid-template-rows:minmax(0,1fr) auto}

@@ -118,6 +118,8 @@ function validate(data){
        &&new Set(g.topics).size===g.topics.length,'주제 확인 '+g.id);
     if(g.audience==='archive'||'archiveGroup' in g)
       requireThat(g.audience==='archive'&&!g.inline&&slug(g.archiveGroup)&&Object.hasOwn(data.archiveGroups,g.archiveGroup),'기록소 항목 확인 '+g.id);
+    if('theaterYear' in g)requireThat(g.archiveGroup==='theater'&&Number.isSafeInteger(g.theaterYear)&&
+      g.theaterYear>0,'테마극장 연차 확인 '+g.id);
     if('section' in g)requireThat(Object.hasOwn(sections,g.section),'입문 분류 확인 '+g.id);
     if('no' in g)requireThat(g.section&&Number.isInteger(g.no)&&g.no>=1&&g.no<=14,'번호 확인 '+g.id);
     if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
@@ -134,7 +136,7 @@ function validate(data){
         (data.shortcuts.some(([id])=>id===g.id)||(galleryPost(parent)&&galleryPost(g))),
         '통합 공략 링크 확인 '+g.id);
     }
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline','added','archiveGroup'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline','added','archiveGroup','theaterYear'].includes(k),'알 수 없는 항목 '+k);
   }
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);

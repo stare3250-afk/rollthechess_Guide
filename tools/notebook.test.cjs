@@ -249,7 +249,12 @@ for(const g of run('catalog.held')){
 }
 assert.ok(linked(run('results("패키지 계산기")')).includes('package'));
 assert.deepEqual(linked(run('results("에르핀 편지")')),Array.from(run('catalog.letters.filter(g=>g.title.startsWith("에르핀")).map(g=>g.id)')));
-assert.equal(linked(run('results("에르핀*")')).length,4);
+{
+  const hits=linked(run('results("에르핀*")'));
+  assert.deepEqual(hits.filter(id=>!run('byId.get("'+id+'").theaterYear')),
+    ['arena-4035278','arena-4034626','arena-4022011','letter-012']);
+  assert.ok(hits.includes('theater-3538570'));
+}
 assert.ok(linked(run('results("성장 40지")')).includes('level-2974883'));
 assert.ok(linked(run('results("왕사탕 빙고")')).includes('lunch'));
 assert.ok(linked(run('results("구글 플레이 엔비디아")')).includes('pc-freeze'));
@@ -473,6 +478,25 @@ for(const id of ['theater','event','apostle','letters','checklist']){
   assert.deepEqual(cardIds(filtered),archiveIds.filter(key=>run(`byId.get("${key}").archiveGroup==="${id}"`)));
 }
 assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
+{
+  const theater=run('directoryPage("archive","theater")');
+  const years=[...theater.matchAll(/href="#all\/archive\/theater\/(\d+)"/g)].map(m=>m[1]);
+  assert.deepEqual(years.slice(-4),['4','3','2','1']);
+  const ids=cardIds(theater);
+  assert.ok(ids.includes('crepe-theme-4055467'));
+  const sections=years.map(y=>{
+    const html=run('directoryPage("archive","theater","'+y+'")');
+    assert.ok(html.includes('href="#all/archive/theater/'+y+'" aria-current="page"'));
+    const group=cardIds(html);
+    assert.ok(group.length);
+    assert.deepEqual(group,ids.filter(id=>run('byId.get("'+id+'").theaterYear')===Number(y)));
+    return group;
+  });
+  assert.deepEqual(sections.flat().sort(),ids.slice().sort());
+  assert.deepEqual(cardIds(run('directoryPage("archive","theater","unknown")')),ids);
+  assert.doesNotMatch(run('directoryPage("archive","event")'),/theater-years/);
+  assert.ok(linked(run('results("니콜 영화 만들기")')).includes('theater-3572032'));
+}
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
 assert.deepEqual(linked(activities),['minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
@@ -533,7 +557,9 @@ orderedSubset('all("","archive")',['dec-close-2026','treasure','letter-designs']
 orderedSubset('all("pc","common")',['pc-freeze','pc-shortcut']);
 orderedSubset('all("battle","newbie")',['card-level']);
 assert.deepEqual(linked(pveResults('frontier','r41','',true)),r41Ids);
-for(const alias of ['R-41','흑뉴아','흑리뉴아'])assert.deepEqual(linked(run('results("'+alias+'")')).sort(),[...r41Ids].sort());
+// 아멜리아(R41) shares the number with the boss, but not the boss nicknames.
+assert.deepEqual(linked(run('results("R-41")')).sort(),[...r41Ids,'theater-3193410'].sort());
+for(const alias of ['흑뉴아','흑리뉴아'])assert.deepEqual(linked(run('results("'+alias+'")')).sort(),[...r41Ids].sort());
 assert.deepEqual(linked(pveResults('frontier','common','흑뉴아 공깎')),['pve-4043407']);
 assert.deepEqual(linked(pveResults('frontier','r41','프티 반자동')),['pve-4041053']);
 assert.deepEqual(linked(run('results("R41 막줄 스킵")')),['pve-4042310']);

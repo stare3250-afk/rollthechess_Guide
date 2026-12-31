@@ -96,6 +96,8 @@
 
 [기록소](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive)에는 테마극장, 출석 대사, 특별 미션 화면, 공연과 상호작용 등 다시 보는 자료를 모은다. 새 글은 `audience`를 `archive`로 두고 `archiveGroup`에 `theater`(테마극장), `event`(이벤트), `apostle`(사도), `letters`(애장품 편지), `checklist`(주간·월간 체크리스트) 중 하나를 적는다. 모험회 스토리는 기록소에만 두며, 파견과 보상 공략은 교단·생활에 둔다. 기록소로 옮길 때는 기존 ID를 유지하고 이전 콘텐츠의 `ids`에서 뺀다. [애장품 편지](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/letters)를 열면 이름 검색과 편지 목록이 펼쳐진다. [체크리스트](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/checklist)에는 마감 시점이 있는 보상 확인 글을 모은다.
 
+[테마극장](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/theater)은 최신 등록 연차부터 탭을 표시한다. 테마극장 기록의 `theaterYear`에는 원작이 열린 서비스 연차를 숫자로 쓴다. 예를 들어 2026년에 다시 올린 나이아 기록은 1년차이고 크레페(맛들림)는 4년차다. 같은 연차 안에서는 `date`로 정렬한다. 대사, 엔딩, CG는 내용이 다른 원문을 구분해 등록하고 검색어에 극장명과 사도 이름을 넣는다.
+
 분류를 열면 일곱 탭과 전체 분류로 돌아가는 버튼이 나타난다. 표지와 배너의 편수는 목록에서 자동 집계한다. 보충 글은 한 편으로 세고 같은 공략 안에서 갈라지는 링크는 묶어서 센다. 필터를 선택하면 배너에 전체 편수와 현재 주제의 편수가 함께 표시된다. 홈의 뉴비 필독 가이드는 원래 수록 순서를 유지한다. 검색·책갈피·필독 가이드와 전체 공략은 글 ID와 읽음 기록을 공유한다.
 
 뉴비 공략(`#all/newbie`)은 리세·사도, 성장·재화, 보드·카드 순으로 모든 글을 펼쳐 보여준다. 상단 주제 버튼은 같은 화면에서 해당 단락으로 이동한다. ‘최신순’(`#all/newbie/all`)에서 주제 필터와 간단히·자세히 보기를 쓸 수 있다. ‘가이드’를 누르면 다시 학습 순서로 돌아간다.

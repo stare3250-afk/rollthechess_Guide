@@ -723,7 +723,7 @@ test('아르엘은 우울 전열 엘다인 탱커이며 별님 예상 대상에�
  const a=hero('아르엘');
  assert.equal(hero('Arel').id,a.id);
  assert.deepEqual([a.trait,a.lane,a.role,a.grade],['우울','전열','탱커','엘다인']);
- assert.deepEqual([a.ticks,...a.ratings,a.score,a.partnerCap],[16,17,3,85,2]);
+ assert.deepEqual([a.ticks,...a.ratings,a.score,a.partnerCap],[16,17,3,81,2]);
  assert.ok(!a.healer&&!a.sustain&&!a.guardCredit&&!a.barrier);
  for(const [allies,v] of [['왕디',2],['영티',2],['네빡',2],['네빡 왕디',2],['실비아',0],['요미',0],['네빡 왕르핀',0],['왕르핀 네빡',0]]){
   const team=evaluate(ids('아르엘 '+allies));
@@ -734,8 +734,9 @@ test('아르엘은 우울 전열 엘다인 탱커이며 별님 예상 대상에�
   const team=recommend(ids(group),new Set());
   assert.ok(team.ids.includes(a.id));
   assert.equal(team.partnerBonus,v);
+  assert.equal(a.score+team.partnerBonus,hero(v?'우억':'미로').score,group);
  }
- assert.equal(a.score,85);
+ assert.equal(a.score,hero('미로').score);
 });
 test('편성 가점은 본인과 다른 배치, 다른 버전을 구분한다',()=>{
  for(const [s,v] of [['로네(시장)',0],['로네(시장) 키디언',0],['로네(시장) 시온 엘레나',2],

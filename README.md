@@ -110,7 +110,9 @@
 
 [기록소](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive)에는 테마극장, 출석 대사, 특별 미션 화면, 공연과 상호작용 등 다시 보는 자료를 모은다. 새 글은 `audience`를 `archive`로 두고 `archiveGroup`에 `theater`(테마극장), `event`(이벤트), `apostle`(사도), `letters`(애장품 편지), `checklist`(주간·월간 체크리스트) 중 하나를 적는다. 모험회 스토리는 기록소에만 두며, 파견과 보상 공략은 교단·생활에 둔다. 기록소로 옮길 때는 기존 ID를 유지하고 이전 콘텐츠의 `ids`에서 뺀다. [애장품 편지](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/letters)를 열면 이름 검색과 편지 목록이 펼쳐진다. [체크리스트](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/checklist)에는 마감 시점이 있는 보상 확인 글을 모은다.
 
-[테마극장](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/theater)에서 연차를 선택하면 해당 연차의 모음집이 맨 위에 나온다. 그 아래는 모음집 배너의 극장 진행 순서로 배열하며 같은 극장의 대사와 CG는 함께 둔다. 제목 목록과 미니게임 투표 등 여러 극장에 걸친 자료는 마지막에 둔다. `theaterYear`에는 원작이 열린 서비스 연차를 쓴다. `app.js`의 `theaterPrograms`에서 `album`은 모음집 글 번호, `order`는 상영 순서대로 나열한 글 번호, `extra`는 끝에 둘 부록이다. 순서가 지정되지 않은 새 글은 해당 연차의 본편 끝에 작성일순으로 추가된다. 전체 기록과 검색의 정렬은 유지한다.
+[테마극장](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/theater)에서 연차를 선택하면 모음집 아래에 사진이 한 줄에 두 장씩 나온다. 사진에는 해당 장면과 사도 얼굴을 함께 표시한다. 같은 연차에 같은 이름으로 올라온 기록은 사진 한 장으로 묶는다. 여러 편인 사진을 누르면 그 줄 아래에 글 목록이 펼쳐진다. 한 편인 사진은 바로 열린다. ‘자세히’를 누르면 제목과 설명을 함께 볼 수 있다.
+
+사진은 모음집 배너의 상영 순서로 배치한다. 제목 목록과 미니게임 투표 등 여러 극장에 걸친 자료는 마지막에 둔다. `theaterYear`에는 원작이 열린 서비스 연차를 쓴다. `app.js`의 `theaterPrograms`에서 `album`은 모음집 글 번호, `order`는 상영 순서대로 나열한 글 번호, `extra`는 끝에 둘 부록이다. 첫 글보다 다른 글의 장면이 사도를 더 잘 보여 주면 `theaterCoverPost`에 첫 글과 표지용 글의 번호를 순서대로 지정한다. 순서가 지정되지 않은 새 글은 해당 연차의 본편 끝에 작성일순으로 추가된다. 전체 기록과 검색의 정렬은 유지한다.
 
 분류를 열면 일곱 탭과 전체 분류로 돌아가는 버튼이 나타난다. 표지와 배너의 편수는 목록에서 자동 집계한다. 보충 글은 한 편으로 세고 같은 공략 안에서 갈라지는 링크는 묶어서 센다. 필터를 선택하면 배너에 전체 편수와 현재 주제의 편수가 함께 표시된다. 홈의 뉴비 필독 가이드는 원래 수록 순서를 유지한다. 검색·책갈피·필독 가이드와 전체 공략은 글 ID와 읽음 기록을 공유한다.
 

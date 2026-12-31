@@ -505,7 +505,7 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
     assert.equal((html.match(/class="theater-album"/g)||[]).length,1);
     const group=cardIds(html);
     assert.equal(group[0],'theater-'+albums[i]);
-    const bundles=Array.from(html.matchAll(/<details class="theater-set">([\s\S]*?)<\/details>/g),m=>m[1]);
+    const bundles=Array.from(html.matchAll(/<details class="theater-set" name="theater-pair-\d+">([\s\S]*?)<\/details>/g),m=>m[1]);
     assert.equal(bundles.length,[2,2,11,0][i]);
     for(const body of bundles){
       const posts=linked(body);
@@ -514,6 +514,17 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
       assert.ok(body.includes('data-arrival="theater-set-'+y+'-'));
     }
     assert.deepEqual(linked(html),group);
+    const pairs=html.split('<div class="photo-pair">').slice(1);
+    const photos=group.length-1-bundles.reduce((n,body)=>n+linked(body).length-1,0);
+    assert.equal(pairs.length,Math.ceil(photos/2));
+    for(const [n,pair] of pairs.entries()){
+      assert.equal((pair.match(/class="photo-frame"/g)||[]).length,Math.min(2,photos-2*n));
+      assert.equal((pair.match(/class="photo-caption"/g)||[]).length,Math.min(2,photos-2*n));
+    }
+    const portraits=Array.from(html.matchAll(/src="\.\/party\/portraits\/([a-z0-9-]+)\.webp"/g),m=>m[1]);
+    for(const slug of portraits)assert.ok(fs.existsSync(path.resolve(__dirname,'../party/portraits',slug+'.webp')));
+    for(const slug of [['butter','tig','naia'],['diana-yester','uros'],['daya-pureshine','ui-memory','vivi-divine'],['crepe-tasteful']][i])
+      assert.ok(portraits.includes(slug),slug);
     assert.deepEqual(group.slice().sort(),ids.filter(id=>run('byId.get("'+id+'").theaterYear')===Number(y)).sort());
     const program=run('theaterPrograms['+y+']');
     const card=theater.split('href="#all/archive/theater/'+y+'"')[1].split('</a>')[0];

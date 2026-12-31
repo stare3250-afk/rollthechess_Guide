@@ -463,13 +463,20 @@ function currentEntry(id){
   if(added&&!(entry?.label==='수정'&&entry.date>added))return guideReads.has(id)?null:{date:added,label:'신규'};
   return recentRevision(entry?.date)?entry:null;
 }
-function revisionText(entry){return entry?entry.label+' · '+entry.date.slice(5).replace('-','.'):'';}
+function revisionText(entry,brief=false){
+  if(!entry)return '';
+  return brief?entry.label:entry.label+' · '+entry.date.slice(5).replace('-','.');
+}
+function revisionStamp(id,brief=false){
+  const entry=currentEntry(id);
+  return `<time data-revision="${id}"${brief?' data-brief="1"':''} title="공략집 등록일, 원문 작성일 또는 수정 확인일"${entry?' datetime="'+entry.date+'"':' hidden'}>${revisionText(entry,brief)}</time>`;
+}
 function refreshRevisions(){
   for(const tag of document.querySelectorAll('time[data-revision]')){
     const entry=currentEntry(tag.dataset.revision);
     tag.hidden=!entry;
     tag.dateTime=entry?.date||'';
-    tag.textContent=revisionText(entry);
+    tag.textContent=revisionText(entry,!!tag.dataset.brief);
   }
 }
 window.applyGuideRevisions=(known,posts)=>{
@@ -509,8 +516,7 @@ function yearOld(g,now=Date.now()){
 function stamps(g,compact=false,showSource=true){
   const kind=sourceKind(g),status=statusOf(g),label=marks[status];
   const basis=status==='current'?g.checked:g.basis;
-  const entry=currentEntry(g.id);
-  const revision=kind?'':`<time data-revision="${g.id}" title="공략집 등록일, 원문 작성일 또는 수정 확인일"${entry?' datetime="'+entry.date+'"':' hidden'}>${revisionText(entry)}</time>`;
+  const revision=kind?'':revisionStamp(g.id);
   const detail=basis?esc(basis.replaceAll('-','.')):'';
   const suffix=status==='caution'&&!detail.endsWith('기준')?' 기준':'';
   let mark='';
@@ -2037,6 +2043,52 @@ function seriesCard({name,year,rows,badge},{counts,showYear}){
     <div class="set-posts">${guideRows(rows,'archive')}</div>
   </details>`;
 }
+// Album covers may use a later illustration without changing playback order.
+const theaterCoverPost=new Map([
+  [1687685,3389345], [2882233,2882242], [3538570,3159287],
+  [3318006,3368778], [3402346,3367088], [3530322,3453017]
+]);
+function theaterPhoto(g,series,counts,pair){
+  const no=galleryNumber(g);
+  const cover=series?.rows.find(row=>galleryNumber(row)===theaterCoverPost.get(no))||g;
+  const name=series?.name||(no===2475268?'우로스':g.title.split(' · ')[0].replace(/ (?:\d+주년 )?테마극장 기록$/,''));
+  const cast=namedPortraits({title:name});
+  const faces=cast.map(slug=>`<span><img src="./party/portraits/${esc(slug)}.webp" alt="" width="48" height="48" loading="lazy" decoding="async"></span>`).join('');
+  const badge=series?arrivalBadge(series.badge,counts.get(series.badge)):revisionStamp(g.id,true);
+  const label=cast.length===2?esc(name.replace(/\([^)]+\)/g,'')):
+    esc(name).replace(/(\([^)]+\))$/, '<span class="photo-variant">$1</span>');
+  const more=series?`<span class="photo-count"><small>${series.rows.length}편</small>${svg('next')}</span>`:'';
+  const about=series?series.rows.map(row=>row.title.replace(name+' · ','')).join(' / '):g.title.replace(name+' · ','');
+  const caption=`<span class="photo-frame">${guidePreview(cover)}${badge}</span>
+    <span class="photo-caption">${faces?`<span class="photo-faces">${faces}</span>`:''}<strong>${label}</strong>${more}</span>
+    <span class="photo-note">${about!==name?`<b>${esc(about)}</b>`:''}${series?'':esc(g.summary)}</span>`;
+  if(series)return `<details class="theater-set" name="theater-pair-${pair}">
+    <summary>${caption}</summary>
+    <div class="set-posts">${guideRows(series.rows,'archive')}</div>
+  </details>`;
+  return `<div class="result photo-single">
+    <a ${guideLink(g)} aria-label="${esc(g.title)}" title="${esc(g.title)}">${caption}</a>${saveButton(g)}
+  </div>`;
+}
+function theaterPhotos(rows,counts){
+  const cards=[];
+  for(const g of rows){
+    const series=seriesByPost.get(g.id);
+    if(series&&series.rows[0]!==g)continue;
+    cards.push(theaterPhoto(g,series,counts,Math.floor(cards.length/2)));
+  }
+  // Each pair has a shared second row for its expanded list of episodes.
+  let html='';
+  for(let i=0;i<cards.length;i+=2)html+=`<div class="photo-pair">${cards[i]}${cards[i+1]||''}</div>`;
+  return `<div class="theater-photos">${html}</div>`;
+}
+function theaterIndex(g){
+  return `<div class="theater-album"><div class="result">
+    <a ${guideLink(g)}><span class="album-cover">${guidePreview(g)}</span>
+      <span><strong>${esc(g.title)}</strong>${stamps(g,true)}<small>${esc(g.summary)}</small></span></a>
+    ${saveButton(g)}
+  </div></div>`;
+}
 function theaterPage(part){
   const counts=arrivalCounts(newGuides());
   const covers=guideCovers('','archive',counts);
@@ -2064,8 +2116,8 @@ function theaterPage(part){
   return covers+`<section class="guide-list archive-list theater-list">
     ${filmBanner('archive',{label:'테마극장 '+year+'년차',count:rows.length})}
     <div class="list-bar"><a class="menu-back" href="#all/archive/theater">${svg('next')}연차 선택</a>${layoutSwitch()}</div>
-    ${pinned?`<div class="theater-album">${item(rows[0],0,'album')}</div>`:''}
-    ${guideRows(pinned?rows.slice(1):rows,'archive',{counts})}
+    ${pinned?theaterIndex(rows[0]):''}
+    ${theaterPhotos(pinned?rows.slice(1):rows,counts)}
   </section>`;
 }
 function archivePage(mode,part=''){
@@ -2193,7 +2245,7 @@ function clippedBlocks(root,top){
   const blocks=new Map();
   const bottom=window.innerHeight+96;
   const rows='.guide-list > :is(.result,.activity-set,.guide-bundle,.subgroup,.starter-chapter),'+
-    '.activity-set > .result,.pve-results > .pve-group,.pve-group > .boss-line,#content > :is(.result,.subgroup,[id^="part-"]),.lounge-card';
+    '.theater-photos > .photo-pair,.activity-set > .result,.pve-results > .pve-group,.pve-group > .boss-line,#content > :is(.result,.subgroup,[id^="part-"]),.lounge-card';
   for(const row of root.querySelectorAll(rows)){
     if(blocks.has(row.parentElement))continue;
     const rect=row.getBoundingClientRect();
@@ -3154,7 +3206,7 @@ mobile && window.addEventListener('resize',onScroll);
 
 // Reserve the image's final size. On a failed request keep the notebook
 // illustration in place, even when the browser supplies a broken-image glyph.
-const paperImages='.menu-entry img, .cover-photo img, .guide-art, .guide-cast img, .frontier-crayon img, .guide-photo img, .starter-art img';
+const paperImages='.menu-entry img, .cover-photo img, .photo-faces img, .guide-art, .guide-cast img, .frontier-crayon img, .guide-photo img, .starter-art img';
 content.addEventListener('error',e=>{
   const img=e.target;
   if(img.matches?.(paperImages)&&!img.hasAttribute('data-fallback')){

@@ -773,6 +773,24 @@ function tapFeedback(reduce){
 }
 tapFeedback(true);
 tapFeedback(false);
+// Mode changes and two bosses in the same mode are distinct transitions.
+// Keep the existing sheet turn for top-level navigation and instant updates
+// for repeated selections, cut-ins and the animation-off setting.
+{
+  const screen=setup(store,store,false);
+  screen('content.animate=()=>{};motionEnabled=true;page=null');
+  const mode=screen('motionFor');
+  assert.equal(mode('home','//','',true),null);
+  assert.equal(mode('all','pve//','',true),'forward');
+  for(const key of ['pve/frontier/','pve/frontier/r41','pve/frontier/meow','pve/clash/','pve//','contents//','contents/arena/']){
+    assert.equal(mode('all',key,'',true),'filter');
+    assert.equal(mode('all',key,'',true),null);
+  }
+  assert.equal(mode('all','pve//','',false),null);
+  assert.equal(mode('home','//','',true),'backward');
+  screen('motionEnabled=false');
+  assert.equal(mode('all','pve/frontier/','',true),null);
+}
 async function feedback(){
   const ui=setup(store);
   const win=ui('window'),content=elements.get('#content');

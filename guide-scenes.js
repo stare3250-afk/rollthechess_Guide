@@ -260,19 +260,25 @@ function motionStage(id){
    run.origin=origin;run.replay=replay;run.hash=location.hash;
    run.layer.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();finish(run);});
 
-   // Let the first 120 ms of the transition respond to the tap while the
-   // decoder starts. Continue from the media clock once frames arrive.
+   // Keep the entrance moving as the clip loads. A slow or unavailable
+   // decoder must not freeze the poster or jump over the exit frames.
    const rate=id==='advanced'?1.5:1;
    const duration=clipLength/rate;
    const start=performance.now();
-   let previous=0;
+   let previous=0,offset=0;
    const step=now=>{
      if(active!==run)return;
      if(location.hash!==run.hash){finish(run,true);return;}
      const elapsed=Math.max(0,(now-start)/1000);
-     let time=elapsed;
+     let time=elapsed-offset;
      if(run.video){
-       time=run.playing?Math.max(run.video.currentTime,(now-run.playing)/1000-.24):Math.min(elapsed,.12);
+       if(run.playing){
+         const sincePlay=Math.max(0,(now-run.playing)/1000);
+         // Ease back onto the media clock as it catches up with the poster.
+         time=Math.max(run.video.currentTime,sincePlay-.16)+run.lead*(1-smooth(span(sincePlay,0,.62)));
+       }else{
+         time=.25*(1-Math.exp(-elapsed/.25));
+       }
      }
      time=Math.max(previous,time);
      const t=Math.min(clipLength,rate*time);
@@ -291,12 +297,14 @@ function motionStage(id){
      function fallback(){
        if(run!==active||run.video!==v)return;
        clearTimeout(run.timer);limit();
+       offset=(performance.now()-start)/1000-previous;
        run.video=null;
        v.replaceWith(poster);release(v);
      }
-     run.timer=setTimeout(fallback,id==='archive'?550:1000);
+     run.timer=setTimeout(fallback,550);
      v.onplaying=()=>{
        if(active!==run||run.playing||run.video!==v)return;
+       run.lead=Math.max(0,previous-v.currentTime);
        run.playing=performance.now();
        clearTimeout(run.timer);limit();
      };

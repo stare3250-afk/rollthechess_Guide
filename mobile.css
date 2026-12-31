@@ -27,8 +27,10 @@ body{
   display:block;inset:0 auto 0 0;z-index:8;width:calc(var(--pad) - 2px);border-radius:11px 0;
   background:linear-gradient(90deg,#8a653b21,transparent);border-right:1px solid #d678583f
 }
+/* Keep horizontal slide frames out of the mobile layout viewport.
+   Vertical overflow must stay visible for the sticky navigation. */
 .leaves{
-  overflow:visible;margin-top:3px;border-radius:1px 11px 0 0;padding:0 0 var(--bottom) 2px;
+  overflow-x:clip;overflow-y:visible;margin-top:3px;border-radius:1px 11px 0 0;padding:0 0 var(--bottom) 2px;
   min-height:calc(100dvh - 79px);background-color:var(--paper);
   background-image:linear-gradient(transparent 24px,var(--ruling) 24px);background-size:100% 25px;
   box-shadow:0 -1px #bc9c71,1px -3px #fffdf2,1px -4px #c6ac86,2px -6px #fff9e8,2px -7px #d0b98e
@@ -66,7 +68,7 @@ footer{border-top:1px solid #eee9e0;padding:16px 0;font-size:.78rem}
 html[data-page-turn]{--leaf-duration:270ms}
 html[data-page-turn] #tabs{view-transition-name:guide-tabs}
 html[data-page-turn]::view-transition{pointer-events:none}
-html[data-page-turn]::view-transition-group(guide-tabs){z-index:2;animation:none}
+html[data-page-turn]::view-transition-group(guide-tabs){z-index:2;animation-duration:var(--leaf-duration);animation-timing-function:ease-out}
 html[data-page-turn]::view-transition-old(guide-tabs){display:none}
 html[data-page-turn]::view-transition-new(guide-tabs){animation:none;mix-blend-mode:normal}
 html[data-page-turn]::view-transition-group(root){animation:none}

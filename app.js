@@ -1883,7 +1883,7 @@ function showMotionSetting(){
   motionButton.setAttribute('aria-label',action);
 }
 showMotionSetting();
-let page = null, cancelTurn = null;
+let page = null, cancelTurn = null, railMarkup='';
 const sheetOrder = ['home','begin','all','topic','saved','official'];
 function motionFor(route,topic,text,animate){
   const name=text?'search':sheetOrder.includes(route)?route:'home';
@@ -1893,7 +1893,7 @@ function motionFor(route,topic,text,animate){
   if(!from||!canMove())return null;
   if(name==='search')return from.name==='search'?'typing':'results';
   if(!animate)return from.name==='search'?'results':null;
-  if(name===from.name&&(topic===from.topic||(name==='all'&&topic.startsWith('pve/')&&from.topic.startsWith('pve/'))))return null;
+  if(name===from.name&&topic===from.topic)return null;
   if(['all','topic'].includes(from.name)&&['all','topic'].includes(name))return 'filter';
   return sheetOrder.indexOf(name)>sheetOrder.indexOf(from.name)?'forward':'backward';
 }
@@ -1904,7 +1904,7 @@ function clippedBlocks(root,top){
   const blocks=new Map();
   const bottom=window.innerHeight+96;
   const rows='.guide-list > :is(.result,.activity-set,.guide-bundle,.subgroup,.starter-chapter),'+
-    '.activity-set > .result,#content > :is(.result,.subgroup,[id^="part-"]),.lounge-card';
+    '.activity-set > .result,.pve-results > .pve-group,.pve-group > .boss-line,#content > :is(.result,.subgroup,[id^="part-"]),.lounge-card';
   for(const row of root.querySelectorAll(rows)){
     if(blocks.has(row.parentElement))continue;
     const rect=row.getBoundingClientRect();
@@ -1938,6 +1938,12 @@ function copyVisible(root,top){
   }
   return copy(root);
 }
+function stripCopyIds(root){
+  for(const el of root.querySelectorAll('[id]')){
+    el.dataset.copy=el.id;
+    el.removeAttribute('id');
+  }
+}
 function paperCopy(){
   const box=content.getBoundingClientRect();
   const edge=tabs.getBoundingClientRect().bottom;
@@ -1946,14 +1952,15 @@ function paperCopy(){
   const copy=copyVisible(content,edge);
   const footer=leaves.querySelector('footer').cloneNode(true);
   sheet.className='sheet-copy';
-  copy.className='paper-copy';
+  sheet.dataset.sheet=document.documentElement.dataset.view;
+  copy.className='paper-copy sheet-body';
   copy.removeAttribute('tabindex');
   // Retain the visible lines when the navbar was pinned above a long list.
   const past=Math.max(0,edge-box.top);
   copy.style.minHeight=box.height+'px';
   copy.style.marginTop=-Math.round(past)+'px';
   sheet.append(menu,copy,footer);
-  sheet.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  stripCopyIds(sheet);
   return sheet;
 }
 // Keep visual layers disposable. Navigation, resize and the ribbon can
@@ -1962,7 +1969,7 @@ const transitions=new Set();
 const glide='cubic-bezier(.2,.78,.23,1)';
 function tween(node,frames,duration,delay=0,cleanup,easing=glide){
   if(!node||!canMove()){cleanup?.();return;}
-  const effect=node.animate(frames,{duration,delay,easing,fill:'backwards'});
+  const effect=node.animate(frames,{duration,delay,easing,fill:'both'});
   const finish=()=>{
     if(!transitions.delete(finish))return;
     effect.onfinish=effect.oncancel=null;
@@ -2077,7 +2084,12 @@ function turnPage(outgoing,reverse){
   }catch{finish();}
   return options.duration;
 }
-window.addEventListener('resize',stopTurn);
+// Scrolling can resize the visual viewport when a phone toolbar slides.
+let turnWidth=window.innerWidth;
+window.addEventListener('resize',()=>{
+  if(!mobile?.matches||turnWidth!==window.innerWidth)stopTurn();
+  turnWidth=window.innerWidth;
+});
 window.addEventListener('pagehide',stopTurn);
 function applyMotion(choice){
   const next=choice!=='off';
@@ -2285,23 +2297,25 @@ const clashFilm=(()=>{
 })();
 
 let bossFX=null,bossReturn=null;
-function stopClasp(){
+function stopClasp(land=false){
   const run=bossFX;
   if(!run)return;
   bossFX=null;
   clearTimeout(run.limit);
-  run.layer.remove();
-  clashFilm.release(run.clip);
-  // Avoid competing with the video decoder and impact frames for layout
-  // and painting. A newer route always owns its own content.
-  if(location.hash!==run.hash)return;
-  if(run.replay){
-    run.replay.focus({preventScroll:true});
-    return;
+  const dispose=()=>{run.layer.remove();clashFilm.release(run.clip);};
+  if(location.hash!==run.hash){dispose();return;}
+  // Render beneath the last frame, then fade that frame together with its
+  // matte. Skips, page hides and interruptions must still finish immediately.
+  const fade=land===true&&canMove()&&!reducedMotion?.matches&&!document.hidden;
+  if(fade)run.layer.classList.add('landing');
+  else dispose();
+  if(run.replay)run.replay.focus({preventScroll:true});
+  else{
+    query.value='';
+    if(mobile?.matches)setMobileSearch(false);
+    render(false,true);
   }
-  query.value='';
-  if(mobile?.matches)setMobileSearch(false);
-  render(false,true);
+  if(fade)tween(run.layer,[{opacity:1},{opacity:0}],155,0,dispose,'ease-out');
 }
 function enterBoss(origin,replay=null){
   if((!replay&&!bossMotion())||document.hidden)return;
@@ -2311,7 +2325,7 @@ function enterBoss(origin,replay=null){
   layer.style.setProperty('--origin',Math.round(origin-innerHeight*.495)+'px');
   const run=bossFX={layer,started:false,hash:location.hash,replay};
   document.body.append(layer);
-  const finish=()=>{if(run===bossFX)stopClasp();};
+  const finish=()=>{if(run===bossFX)stopClasp(true);};
   const start=still=>{
     if(run!==bossFX||run.started||location.hash!==run.hash)return;
     run.started=true;
@@ -2383,7 +2397,7 @@ function onBossHash(){
   }
   if(bossReturn&&hash===bossReturn.from){
     const {y,keyboard}=bossReturn;bossReturn=null;
-    query.value='';render(false,true);
+    query.value='';render(true,true);
     window.scrollTo({top:y,behavior:'instant'});
     if(keyboard)content.querySelector(bossEntry)?.focus({preventScroll:true});
     return true;
@@ -2459,7 +2473,11 @@ function directoryState(stayingInList){
     if(box.width&&box.bottom>boundary&&box.top<window.innerHeight)photos.set(tile.dataset.cover,box);
     if(!list&&box.width)notes.set(tile.dataset.cover,noteLayout(tile));
   }
+  const banner=list?.querySelector('.film-banner');
   return {photos,notes,list,box:list?.getBoundingClientRect(),boundary,blocks:list&&clippedBlocks(list,boundary),
+    banner:banner?.dataset.film,bannerBottom:banner?.getBoundingClientRect().bottom,
+    modesBottom:list?.querySelector('.pve-modes')?.getBoundingClientRect().bottom,
+    reading:list?.querySelector('.r-reading')?.getBoundingClientRect(),
     audience:shelf.querySelector('[aria-current]')?.dataset.cover,
     topic:list?.querySelector('.jump [aria-current]')?.dataset.topic};
 }
@@ -2600,31 +2618,33 @@ function leaveList(origin,dir){
   const {list,box,boundary}=origin;
   if(!list||box.bottom<=boundary||box.top>=window.innerHeight)return;
   const paper=leaves.getBoundingClientRect();
-  const y=Math.max(boundary,box.top,paper.top);
+  const y=Math.max(boundary,box.top,paper.top,origin.cut||0);
   const end=Math.min(box.bottom,paper.bottom,window.innerHeight);
   if(end<=y)return;
   const layer=document.createElement('div');
-  layer.className='leaving-list';
+  layer.className='leaving-list sheet-body';
   layer.inert=true;
   layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{top:y-paper.top+'px',height:end-y+'px',
     left:box.left-paper.left+'px',width:box.width+'px'});
+  if(origin.inset)layer.style.clipPath='inset(0 0 0 '+origin.inset+'px)';
   // Only trim the detached previous list. The live guide remains searchable.
   for(const [block,height] of origin.blocks){
     block.replaceChildren();
     blankBlock(block,height);
   }
+  stripCopyIds(list);
   list.style.marginTop=box.top-y+'px';
   layer.append(list);
   leaves.append(layer);
-  const shift=dir?'translateX('+(-dir*42)+'px)':'translateY(30px)';
-  tween(list,[{opacity:1,transform:'none'},{opacity:0,transform:shift}],160,0,()=>layer.remove(),'ease-out');
+  const shift=dir?'translateX('+(-dir*16)+'px)':'translateY(30px)';
+  tween(list,[{opacity:1,transform:'none'},{opacity:0,transform:shift}],145,0,()=>layer.remove(),'ease-out');
 }
 function revealRows(selector,delay,dir=0){
   const nodes=Array.from(content.querySelectorAll(selector)).slice(0,8);
-  const start=dir?'translateX('+(dir*32)+'px)':'translateY(19px)';
+  const start=dir?'translateX('+(dir*12)+'px)':'translateY(19px)';
   for(const [i,node] of nodes.entries()){
-    tween(node,[{opacity:0,transform:start},{opacity:1,transform:'none'}],255,delay+i*26);
+    tween(node,[{opacity:0,transform:start},{opacity:1,transform:'none'}],245,delay+i*19);
   }
 }
 function changeDirectory(origin){
@@ -2640,7 +2660,7 @@ function changeDirectory(origin){
       else foldCovers(origin,opening,id||origin.audience);
     }else revealRows('.cover-choice',0);
     if(opening){
-      const lead=origin?.notes.has(id)?peelDuration()-190:105;
+      const lead=origin?.notes.has(id)?peelDuration()-190:65;
       tween(list,[{opacity:0,transform:'translateY(25px)'},{opacity:1,transform:'none'}],275,lead);
       revealRows('.menu-entry,.result,.empty',lead+52);
     }
@@ -2649,14 +2669,45 @@ function changeDirectory(origin){
   if(!list)return;
   const topic=list.querySelector('.jump [aria-current]')?.dataset.topic;
   const side=direction(origin.audience,id,directorySections.flatMap(section=>section.ids));
-  const order=id==='archive'?['',...archiveMenus.map(m=>m.id)]:[...Object.keys(topics),'build'];
-  const dir=side||direction(origin.topic,topic,order)||1;
+  const order=id==='contents'?['',...contentMenus.map(m=>m.id)]:
+    id==='archive'?['',...archiveMenus.map(m=>m.id)]:['',...Object.keys(topics),'build'];
+  const before=origin.list.dataset,after=list.dataset;
+  const modes=['all',...pveModes.keys()];
+  const sections=['',...(pveModes.get(after.mode)?.groups.map(g=>g.id)||[])];
+  const dir=side||direction(before.mode,after.mode,modes)||direction(before.section,after.section,sections)||
+    direction(origin.topic,topic,order)||(list.classList.contains('menu-page')?-1:1);
+  const sameBanner=origin.banner&&origin.banner===list.querySelector('.film-banner')?.dataset.film;
+  const sameModes=before.mode&&after.mode;
+  // Keep the shared illustration and mode tabs still. Only exchange content
+  // below them, and never slide a second copy of the banner over the first.
+  if(sameBanner)origin.cut=sameModes?origin.modesBottom:origin.bannerBottom;
+  if(sameModes&&before.mode===after.mode&&origin.reading){
+    origin.cut=origin.reading.top;
+    origin.inset=Math.max(0,origin.reading.left-origin.box.left);
+  }
   leaveList(origin,dir);
   if(side&&active)tween(active,[
     {transform:'translateY(4px) scale(.94)'},{transform:'translateY(-3px) scale(1.02)',offset:.62},
     {transform:'none'}],315);
-  tween(list,[{opacity:0,transform:'translateX('+(dir*24)+'px)'},{opacity:1,transform:'none'}],240,80);
-  revealRows('.menu-entry,.result,.empty',105,dir);
+  const slide=(node,offset=16,delay=22)=>tween(node,[
+    {opacity:0,transform:'translate3d('+(dir*offset)+'px,0,0)'},
+    {opacity:1,transform:'none'}
+  ],230,delay);
+  if(!sameBanner){
+    slide(list,18);
+    revealRows('.menu-entry,.result,.empty',38,dir);
+  }else if(sameModes){
+    slide(list.querySelector('.r-reading'),14,15);
+    if(before.mode!==after.mode){
+      slide(list.querySelector('.pve-portraits'));
+      slide(list.querySelector('.clash2-picks'));
+    }
+  }else{
+    slide(list.querySelector('.film-title p'),6);
+    const targets=list.querySelectorAll(':scope > :not(.film-banner)');
+    for(const [i,node] of Array.from(targets).slice(0,8).entries())slide(node,14,20+i*14);
+    if(list.classList.contains('menu-page'))revealRows('.menu-entry',28,dir);
+  }
 }
 const turnDuration=width=>width<650?485:550;
 function landPage(back,turn){
@@ -2834,7 +2885,7 @@ function render(animate=true,resetScroll=false){
   coverPress=null;
   const text=query.value.trim();
   const initial=page===null;
-  const mode=motionFor(route,topic+'/'+audience,text,animate&&!(mobile?.matches&&reducedMotion?.matches));
+  const mode=motionFor(route,[topic,audience,boss].join('/'),text,animate&&!reducedMotion?.matches);
   const view={route,topic,audience,boss,text,initial,oldCards,resetScroll};
   if(mobile?.matches&&(mode==='forward'||mode==='backward')){
     return mobileTurn(mode,()=>drawView(view,null));
@@ -2874,7 +2925,18 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   else if(route==='saved')body=bookmarkPage();
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home(homeShelf??=shelfSelection());
-  content.innerHTML=body;
+  // For a submenu change the rail (including its focus, icons and unread
+  // counters) is identical. Keep the live nodes and only replace the list.
+  const rail=origin?.list&&content.querySelector('.guide-covers.compact');
+  const split=body.indexOf('<section class="guide-list');
+  const prefix=split>0?body.slice(0,split):'';
+  if(rail&&prefix&&prefix===railMarkup){
+    origin.list.remove();
+    content.insertAdjacentHTML('beforeend',body.slice(split));
+  }else{
+    content.innerHTML=body;
+    railMarkup=prefix;
+  }
   // Only the explicit letter tab opens the long searchable index on entry.
   if(!text&&route==='all'&&topic==='archive'&&audience==='letters'){
     const letters=content.querySelector('details[data-collection="treasure"]');

@@ -3,7 +3,7 @@
 .film-banner[data-film=advanced]{--wash:#782e32;--spot:27%}
 .film-banner[data-film=common]{--wash:#43366b;--spot:40%}
 .film-banner[data-film=pve]{--wash:#562f8e;--spot:49%;margin-bottom:0}
-#content .film-frame{
+:is(#content,.sheet-body) .film-frame{
   position:relative;isolation:isolate;overflow:hidden;justify-content:flex-end;
   padding:0 6% 0 0;height:clamp(84px,16.5cqw,119px);border-radius:8px;
   background:radial-gradient(ellipse at 64% 0,var(--wash),transparent 75%),linear-gradient(100deg,var(--wash),#10111a);
@@ -21,7 +21,7 @@
 .film-title{position:relative;min-width:35%;text-align:center}
 .film-title::before{content:"";position:absolute;height:1px;width:60%;left:20%;top:-12%;background:linear-gradient(90deg,transparent,#f8e0b3,transparent)}
 .film-title>div{display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.3cqw,12px)}
-#content .film-title h2{
+:is(#content,.sheet-body) .film-title h2{
   display:block;white-space:nowrap;font:700 clamp(19px,5.5cqw,31px)/1.4 var(--title);
   letter-spacing:-.066em;color:#fff5dd;-webkit-text-stroke:.012em;text-shadow:0 2px 3px #08061561
 }
@@ -39,16 +39,16 @@
 @container(min-width:511px){[data-film=advanced] .film-art img{object-position:47% 17%}}
 @container(max-width:510px){
   .film-play{left:1%;width:44px}.film-play::before{inset:6px}
-  #content .film-frame{padding-right:4%}
+  :is(#content,.sheet-body) .film-frame{padding-right:4%}
   .film-title{min-width:38%}.film-title .r-count{padding-top:3px}
 }
-@container(max-width:330px){#content .film-title h2{font-size:17px}.film-title p{font-size:9.5px}}
+@container(max-width:330px){:is(#content,.sheet-body) .film-title h2{font-size:17px}.film-title p{font-size:9.5px}}
 .guide-list .return-head{display:flex;align-items:center;justify-content:space-between;font-size:.86rem;color:var(--pencil);letter-spacing:-.04em}
 .return-head a{display:flex;align-items:center;min-height:44px;font-weight:700;gap:5px}
 .return-head .icon{width:1em;transform:rotate(180deg)}
 .return-head a:hover{color:var(--red)}
-#content .expanded .cover-choice[data-cover=newbie] img{object-position:56% 58%}
-#content .expanded .cover-choice[data-cover=advanced] img{object-position:50% 31%}
+:is(#content,.sheet-body) .expanded .cover-choice[data-cover=newbie] img{object-position:56% 58%}
+:is(#content,.sheet-body) .expanded .cover-choice[data-cover=advanced] img{object-position:50% 31%}
 
 
 /* The clip and paper move together. No filters over the video surface. */

@@ -187,3 +187,28 @@ test('정정 대상과 글 번호가 같아도 실제로 내용이 바뀌었으�
   assert.equal(post.revised,'2026-12-26');
   assert.equal(book.revisionPolicy,2);
 });
+test('그림 다운로드를 세 장으로 제한하고 순서·간격·중복을 유지한다',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'reader-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const buf=fs.readFileSync(path.join(__dirname,'../art/guides/board.webp'));
+  const blocks=[1,2,3,4,5,3].map(i=>({src:source+i}));
+  const waits=[];let active=0,peak=0;
+  await images({no:'10',blocks},null,dir,async url=>{
+    peak=Math.max(peak,++active);
+    await new Promise(r=>setTimeout(r,url.endsWith('1')?30:5));
+    active--;return buf;
+  },async ms=>waits.push(ms));
+  assert.equal(peak,3);
+  assert.deepEqual(waits,[450,450,450,450,450]);
+  assert.equal(new Set(blocks.map(b=>b.key)).size,5);
+  assert.deepEqual(blocks[2],blocks[5]);
+  assert.ok(blocks.every(b=>b.file&&b.w&&b.h&&!b.src));
+});
+test('그림 요청을 거절하면 이후 첨부를 요청하지 않는다',async()=>{
+  const blocks=[1,2,3,4].map(i=>({src:source+i}));
+  let calls=0;
+  await assert.rejects(images({no:'17',blocks},null,'',async()=>{
+    calls++;throw Object.assign(Error('제한'),{status:403});
+  },()=>new Promise(r=>setImmediate(r))),/제한/);
+  assert.equal(calls,1);
+});

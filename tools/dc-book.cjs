@@ -168,31 +168,52 @@ async function encode(input,groupPixels=40000000){
   if(data.length>limit)throw Error('변환 크기 초과');
   return {file:digest(data)+'.webp',w:out.width,h:out.pageHeight||out.height/(out.pages||1),data};
 }
-async function images(post,old,dir,read=get){
+// Overlap transfer with conversion on image-heavy pages. Keep the request
+// spacing, decode one file at a time, and never queue an entire gallery in RAM.
+async function images(post,old,dir,read=get,wait=sleep){
   const reusable=new Map((old?.blocks||[]).filter(b=>pic.test(b.file)&&fs.existsSync(path.join(dir,b.file))).map(b=>[b.key,b]));
-  const missing=[];
+  const missing=[],groups=new Map();
   for(const block of post.blocks){
     if(!block.src)continue;
     const src=block.src,key=digest(src);
     delete block.src;
-    let saved=reusable.get(key);
-    if(!saved){
-      try{
-        await sleep(450);
-        const {data,...out}=await encode(await read(src,article(post.no)));
-        fs.writeFileSync(path.join(dir,out.file),data);
-        saved=out;reusable.set(key,out);
-      }catch(err){
-        if(err.stop||[401,403,429].includes(err.status))throw err;
-        if(/pixel limit|그림 크기 초과|변환 크기 초과|WebP.*limit/i.test(err.message)){
-          console.warn(post.no,'큰 그림은 원문 연결',err.message);
-          block.original=true;block.large=true;continue;
-        }
-        missing.push(err.message);block.original=true;continue;
-      }
-    }
-    Object.assign(block,{key,file:saved.file,w:saved.w,h:saved.h});
+    if(reusable.has(key)){const {file,w,h}=reusable.get(key);Object.assign(block,{key,file,w,h});continue}
+    if(!groups.has(key))groups.set(key,{key,src,blocks:[]});
+    groups.get(key).blocks.push(block);
   }
+  const pending=[];
+  let stop;
+  async function save(){
+    const {key,blocks,result}=pending.shift();
+    const {input,error}=await result;
+    if(stop)throw stop;
+    try{
+      if(error)throw error;
+      const {data,...out}=await encode(input);
+      fs.writeFileSync(path.join(dir,out.file),data);
+      for(const b of blocks)Object.assign(b,{key,...out});
+    }catch(err){
+      if(/pixel limit|그림 크기 초과|변환 크기 초과|WebP.*limit/i.test(err.message)){
+        console.warn(post.no,'큰 그림은 원문 연결',err.message);
+        for(const b of blocks){b.original=true;b.large=true}
+      }else missing.push(err.message);
+    }
+  }
+  async function download(src){
+    try{return {input:await read(src,article(post.no))}}
+    catch(error){
+      if(error.stop||[401,403,429].includes(error.status))stop=error;
+      return {error};
+    }
+  }
+  for(const group of groups.values()){
+    if(pending.length===3)await save();
+    if(stop)throw stop;
+    await wait(450);
+    if(stop)throw stop;
+    pending.push({...group,result:download(group.src)});
+  }
+  while(pending.length)await save();
   // Do not replace a working version with an incomplete image set.
   if(missing.length)throw Error('이미지 '+missing.length+'장 실패 ('+missing[0]+')');
 }
@@ -299,12 +320,15 @@ async function run(dir){
   const reviewed=reviewedPages(bundle,allowed,posts);
   const pendingPosts=Object.fromEntries(reviewed.map(([no])=>[no,bundle.posts[no]]));
   let pauseMedia=false,stopped=false;
+  // Leave time for the workflow to publish completed posts before its deadline.
+  const deadline=Date.now()+24*60*1000;
   const failed=[],deferred=[];
   // Even after a refusal, finish text, video references and cached images
   // without sending another request. Never publish half of a gallery.
   const paused=Object.assign(Error('이미지 요청 보류'),{stop:true,deferred:true});
   async function publish(ready){
     for(const [no,id,post] of ready){
+      if(Date.now()>=deadline)pauseMedia=true;
       try{
         await images(post,posts[no],media,pauseMedia?async()=>{throw paused}:get);
         if(post.blocks.some(b=>b.large)&&!post.blocks.some(b=>b.file||b.line))throw Error('원문에서만 열리는 그림');
@@ -324,7 +348,8 @@ async function run(dir){
   // previously reviewed pages or refresh the date of an older copy.
   if(reviewed.length){
     console.log('공개 원문 검토 자료',reviewed.length+'편');
-    await publish(reviewed);
+    // Finish recent entries first. JSON enumerates numeric keys in ascending order.
+    await publish(reviewed.sort(([a],[b])=>Number(b)-Number(a)));
   }
   const imported=new Set(reviewed.map(([no])=>no));
   const onlyMissing=process.env.ONLY_MISSING==='true';

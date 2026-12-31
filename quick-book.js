@@ -3,7 +3,7 @@
 // a guide opens, and the gallery iframe has no src while reading this copy.
 const quickBook=(()=>{
   const root='https://raw.githubusercontent.com/stare3250-afk/rollthechess_Guide/reader-data/';
-  let pending=null,until=0;
+  let pending=null,until=0,loadedAt=0;
   function number(raw){
     try{
       const u=new URL(raw);
@@ -34,9 +34,21 @@ const quickBook=(()=>{
         const no=number(byId.get('treasure')?.url);
         if(no&&valid(book.posts[no],no)&&window.syncLetterIndex?.(book.posts[no]))indexGuides();
         window.applyGuideRevisions?.(known,book.posts);
+        loadedAt=Date.now();
         return book.posts;
       }).catch(()=>{until=Date.now()+60000;return {}}).finally(()=>clearTimeout(timer));
     return pending;
+  }
+  // A newly published archive can arrive after the tab loaded its index.
+  // Refresh a stale miss at most once a minute, sharing the in-flight request.
+  async function lookup(no,theater){
+    const posts=await load();
+    if(theater&&!posts[no]&&loadedAt&&Date.now()-loadedAt>=60000){
+      loadedAt=0;
+      until=0;
+      return (await load())[no];
+    }
+    return posts[no];
   }
   const saver=Boolean(navigator.connection?.saveData);
   if(!saver){
@@ -104,7 +116,10 @@ const quickBook=(()=>{
     panel.innerHTML='<div role="status" class="quick-loading">본문 불러오는 중…</div>';
     screen.append(panel);
     let disposed=false,observer,resize,raf,first=true,lastHeight=0;
-    const timer=setTimeout(()=>{if(!disposed)fail()},1600);
+    const theater=g.archiveGroup==='theater';
+    // A large gallery needs the index even on a cold mobile connection.
+    // load() already has a 9 s deadline. The original stays one tap away.
+    const timer=theater?null:setTimeout(()=>{if(!disposed)fail()},1600);
     const dispose=()=>{
       disposed=true;clearTimeout(timer);
       observer?.disconnect();resize?.disconnect();
@@ -117,12 +132,21 @@ const quickBook=(()=>{
       delete img.dataset.file;
       img.fetchPriority=first?'high':'auto';
       first=false;
+      const url=root+'media/'+file;
+      let retried=false;
       img.onerror=()=>{
         if(disposed)return;
+        // A newly published image can temporarily lag behind the index.
+        if(!retried){
+          retried=true;
+          img.src=url+'?retry=1';
+          return;
+        }
+        img.onerror=null;
         img.parentElement.hidden=true;
         img.parentElement.nextElementSibling.hidden=false;
       };
-      img.src=root+'media/'+file;
+      img.src=url;
     }
     // The height arrives after layout, including on the first paint. Changing
     // just the width of the phone does not change the preload distance.
@@ -178,7 +202,7 @@ const quickBook=(()=>{
       }
       raf=requestAnimationFrame(()=>{raf=requestAnimationFrame(append)});
     }
-    load().then(posts=>draw(posts[no])).catch(()=>{if(!disposed)fail()});
+    lookup(no,theater).then(draw).catch(()=>{if(!disposed)fail()});
     return {panel,dispose};
   }
   return {mount,load};

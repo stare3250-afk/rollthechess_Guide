@@ -1,0 +1,49 @@
+# 프론티어 전투 화면
+
+게임 화면과 캐릭터의 권리는 에피드게임즈에 있습니다. 공략집에 수록된 글의 전투 화면에서 패턴을 알아보기 쉬운 한 장면씩 골랐습니다. 이미지 순서는 수록 시점의 공략집 자료 기준입니다.
+
+## [프론티어 M.E.O.W 날림공략](https://gall.dcinside.com/rollthechess/1924747)
+
+- `meow-beam.webp` — 3번째 이미지
+
+## [프론티어 크레용사용 패턴 정리](https://gall.dcinside.com/rollthechess/2103847)
+
+- `crayon-stomp.webp` — 4번째 이미지
+- `crayon-double.webp` — 7번째 이미지
+- `crayon-gold.webp` — 10번째 이미지
+- `crayon-walk.webp` — 13번째 이미지
+
+## [긺) A3 없이 마그맛1 먀오 클리어 해보기](https://gall.dcinside.com/rollthechess/3542620)
+
+- `meow-bolt.webp` — 6번째 이미지의 17번째 프레임
+- `meow-missile.webp` — 7번째 이미지의 13번째 프레임
+- `meow-target.webp` — 9번째 이미지의 31번째 프레임
+
+## [엘리아스 프론티어 마그맛2 초죽음 공격 기믹 총정리](https://gall.dcinside.com/rollthechess/3933378)
+
+- `nipel-mark.webp` — 9번째 이미지의 16번째 프레임
+- `nipel-flower.webp` — 5번째 이미지의 1번째 프레임
+- `nipel-black.webp` — 16번째 이미지의 1번째 프레임
+- `nipel-scythe.webp` — 22번째 이미지의 84번째 프레임
+- `nipel-sleep.webp` — 23번째 이미지의 22번째 프레임
+- `nipel-thorn.webp` — 17번째 이미지의 13번째 프레임
+
+## [프론티어 우이 배치 추천](https://gall.dcinside.com/rollthechess/3936448)
+
+- `nipel-formation.webp` — 1번째 이미지
+
+## [프론티어 흑뉴아 마그맛 가이드](https://gall.dcinside.com/rollthechess/4041280)
+
+- `r41-meteor.webp` — 17번째 이미지의 1번째 프레임
+
+## [R-41 리뉴아 막줄스킵 2가지 택틱](https://gall.dcinside.com/rollthechess/4042310)
+
+- `r41-clock.webp` — 3번째 이미지
+
+## [흑뉴아 마그맛 쉽게 이해하기](https://gall.dcinside.com/rollthechess/4053177)
+
+- `r41-break.webp` — 7번째 이미지의 1번째 프레임
+- `r41-laser.webp` — 8번째 이미지의 92번째 프레임
+- `r41-shield.webp` — 5번째 이미지의 1번째 프레임
+- `r41-orb.webp` — 9번째 이미지의 41번째 프레임
+- `r41-stun.webp` — 12번째 이미지의 122번째 프레임

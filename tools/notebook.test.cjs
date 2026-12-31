@@ -370,8 +370,25 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
   for(const [key,note] of Object.entries(notes)){
     const group=groups.find(g=>g.id===key);
     assert.ok(group&&note.steps.length>=4);
-    assert.ok(note.steps.every(row=>row.length===3&&row.every(part=>part.trim())));
+    for(const {cue,skill,tip,pics=[],actions=[],calls=[]} of note.steps){
+      assert.ok([cue,skill,tip].every(t=>t.trim()));
+      assert.ok(pics.length||actions.length,skill);
+      for(const [slug,alt,w,h] of pics){
+        assert.ok(alt.trim()&&w>=500&&h>=300);
+        const frame=fs.readFileSync(path.resolve(__dirname,'../art/frontier',slug+'.webp'));
+        assert.equal(frame.toString('ascii',8,12),'WEBP');
+        assert.ok(!frame.subarray(0,70).includes('ANIM'));
+      }
+      for(const [slug,trigger,advice] of actions){
+        assert.ok(trigger&&advice&&run('heroList').some(h=>h.slug===slug),slug);
+        assert.ok(fs.existsSync(path.resolve(__dirname,'../party/portraits',slug+'.webp')));
+      }
+      assert.ok(calls.every(([title,text])=>title&&text));
+    }
     const html=pvePage('frontier',key);
+    assert.equal((html.match(/class="pattern-photo"/g)||[]).length,note.steps.flatMap(s=>s.pics||[]).length);
+    assert.equal((html.match(/class="pattern-counter"/g)||[]).length,note.steps.flatMap(s=>s.actions||[]).length);
+    assert.match(html,/loading="lazy" decoding="async"/);
     assert.ok(html.includes('data-banner="'+key+'"')&&html.includes('data-notes="'+key+'"'));
     assert.doesNotMatch(html,/data-pattern="/);
     assert.deepEqual(linked(html),linked(pveResults('frontier',key)));

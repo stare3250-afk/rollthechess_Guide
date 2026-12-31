@@ -1224,6 +1224,29 @@ content.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&e.target.matches('.pve-find input')){e.preventDefault();e.target.closest('.pve-page').querySelector('[data-seek]').click();}
 });
 // The pattern guide is separate from the post list, its filters and its unread counts.
+function frontierCounter([slug,trigger,advice]){
+  const name=heroList.find(hero=>hero.slug===slug)?.name||slug;
+  const base=byId.get('pick')?.url;
+  const person=`<img src="./party/portraits/${esc(slug)}.webp" alt="" width="35" height="35" loading="lazy" decoding="async">${esc(name)}`;
+  const link=base?`<a ${ext(base+'apostle/'+slug+'.html')} aria-label="${esc(name)} 스킬 가이드 새 탭 열기">${person}${svg('out')}</a>`:`<span>${person}</span>`;
+  return `<div class="pattern-counter">${link}<div><em>${esc(trigger)}</em><p>${esc(advice)}</p></div></div>`;
+}
+function frontierPicture([slug,alt,w,h]){
+  return `<button type="button" class="pattern-photo" aria-haspopup="dialog" aria-label="${esc(alt)} 확대">
+    <img src="./art/frontier/${esc(slug)}.webp" alt="${esc(alt)}" width="${w}" height="${h}" loading="lazy" decoding="async">
+    ${svg('find')}</button>`;
+}
+function frontierStep(step,i){
+  const {cue,skill,tip,pics=[],calls=[],actions=[],warn}=step;
+  const photos=pics.length?`<div class="pattern-photos">${pics.map(frontierPicture).join('')}</div>`:'';
+  return `<li data-step="${i}" tabindex="-1">
+    <h5><b>${esc(cue)}</b>${esc(skill)}</h5>
+    <div class="pattern-example">${photos}<p>${esc(tip)}</p></div>
+    ${calls.map(([title,text])=>`<p class="pattern-call"><strong>${esc(title)}</strong>${esc(text)}</p>`).join('')}
+    ${actions.length?`<div class="pattern-counters">${actions.map(frontierCounter).join('')}</div>`:''}
+    ${warn?`<p class="pattern-warning">${esc(warn)}</p>`:''}
+  </li>`;
+}
 function frontierTactics(key){
   const note=catalog.frontierPatterns[key];
   const refs=note.refs.map(([label,id])=>[label,byId.get(id)?.url]).filter(([,url])=>url);
@@ -1232,12 +1255,39 @@ function frontierTactics(key){
     <header><small>${esc(note.name)} · ${esc(note.basis)}</small>
       <h4>${esc(note.headline)}</h4><p>${esc(note.intro)}</p>
     </header>
+    <div class="pattern-jumps" role="group" aria-label="공략 바로가기">
+      ${note.steps.map(({jump},i)=>jump?`<button type="button" data-go-step="${i}">${esc(jump)}${svg('next')}</button>`:'').join('')}
+    </div>
+    <ol>${note.steps.map(frontierStep).join('')}</ol>
     <div class="pattern-hint">${svg('note')}${esc(note.caption)}</div>
-    <ol>${note.steps.map(([cue,skill,tip])=>`<li>
-      <b>${esc(cue)}</b><div><strong>${esc(skill)}</strong><p>${esc(tip)}</p></div>
-    </li>`).join('')}</ol>
     <div class="pattern-refs"><span>참고 자료</span>${refs.map(([label,url])=>`<a ${ext(url)}>${esc(label)}${svg('out')}</a>`).join('')}</div>
   </article>`;
+}
+function showBattlePhoto(photo){
+  const dialog=document.createElement('dialog'),source=photo.querySelector('img');
+  dialog.className='battle-zoom';
+  dialog.setAttribute('aria-label',source.alt);
+  dialog.innerHTML=`<div class="battle-view"><img src="${esc(source.src)}" alt="${esc(source.alt)}"></div>
+    <div class="battle-tools"><p>${esc(source.alt)}</p>
+    <button type="button" data-size aria-pressed="false">확대</button><button type="button" data-close>닫기</button></div>`;
+  const view=dialog.querySelector('.battle-view'),size=dialog.querySelector('[data-size]');
+  const leave=()=>dialog.close();
+  dialog.addEventListener('click',e=>{
+    if(e.target===dialog||e.target.closest('[data-close]'))return leave();
+    if(!e.target.closest('[data-size],.battle-view img'))return;
+    const zoom=view.classList.toggle('zoomed');
+    size.setAttribute('aria-pressed',String(zoom));
+    size.textContent=zoom?'축소':'확대';
+    view.scrollLeft=(view.scrollWidth-view.clientWidth)/2;
+    view.scrollTop=(view.scrollHeight-view.clientHeight)/2;
+  });
+  dialog.addEventListener('close',()=>{
+    window.removeEventListener('hashchange',leave);
+    dialog.remove();
+  },{once:true});
+  window.addEventListener('hashchange',leave);
+  document.body.append(dialog);
+  dialog.showModal();
 }
 function frontierGuide(section){
   const notes=catalog.frontierPatterns;
@@ -1267,9 +1317,16 @@ function frontierGuide(section){
   </details>`;
 }
 content.addEventListener('click',e=>{
-  const button=e.target.closest('[data-pattern],[data-fold-pattern]');
+  const button=e.target.closest('[data-pattern],[data-fold-pattern],[data-go-step],.pattern-photo');
   if(!button)return;
   const panel=button.closest('.frontier-guide');
+  if(button.classList.contains('pattern-photo'))return showBattlePhoto(button);
+  if(button.hasAttribute('data-go-step')){
+    const dest=panel.querySelector('[data-step="'+button.dataset.goStep+'"]');
+    dest.focus({preventScroll:true});
+    dest.scrollIntoView({block:'start',behavior:canMove()&&!reducedMotion?.matches?'smooth':'instant'});
+    return;
+  }
   if(button.hasAttribute('data-fold-pattern')){
     panel.open=false;
     panel.querySelector('summary').focus({preventScroll:true});

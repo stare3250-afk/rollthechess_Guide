@@ -852,7 +852,16 @@ html[data-theme=dark] .starter-nav button[aria-current]{color:#1e1923;background
 .guide-cast img+img{border-left:1px solid #ffffffaa}
 html[data-theme=dark] :is(#content,.sheet-body) .guide-cast{background:linear-gradient(135deg,#394971,#594362)}
 .guide-art[data-preview]:is([src$="/arena.webp"],[src$="/clone.webp"]){object-position:15% 55%}
-.pin-image>.guide-cast{width:100%;height:100%;min-height:0}
+.pin-image>:is(.guide-cast,.frontier-crayon){width:100%;height:100%;min-height:0}
+/* Center the black helmet in the 850 × 392 battle frame. Keep the status bar out of wide cards. */
+.frontier-crayon{display:block;position:relative;overflow:hidden}
+.orb>.frontier-crayon{width:100%;height:100%;border-radius:inherit}
+:is(#content,.sheet-body,.paper-turn,.leaving-list,.phone-note) .frontier-crayon>img:not([data-fallback]){
+  position:absolute;left:50%;top:50%;transform:translate(-70%,var(--helmet-y,-29.59%));
+  height:var(--helmet-zoom,270%);width:auto;max-width:none;max-height:none;aspect-ratio:auto;border-radius:0
+}
+.guide-art.frontier-crayon{--helmet-y:-31.9%;--helmet-zoom:294%}
+.frontier-crayon>img[data-fallback]{width:100%;height:100%;object-fit:contain}
 .reading-row .guide-art{width:32px;height:32px}
 .arrival-links small{display:grid;justify-items:center;gap:3px;text-align:center;word-break:keep-all}
 .arrival-links .guide-art{width:60px;height:34px;border-radius:6px}

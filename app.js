@@ -1244,7 +1244,7 @@ function pvePage(key,part){
     <div class="r-sections">
     ${bosses.length?`<nav class="pve-portraits" aria-label="${name} 보스별 공략">
       <a href="#all/pve/${mode}${common?'/common':''}"${active(common?section===common.id:!section)}><span class="orb plain">${svg('list')}</span><span>${common?'공통':'전체'}</span><small>${common?common.rows.length:pveCount(groups)}편</small></a>
-      ${bosses.map(g=>`<a href="#all/pve/${mode}/${g.id}"${active(section===g.id)}><span class="orb"><img src="./art/bosses/${g.art}.webp" alt="" width="84" height="84"></span><span>${esc(g.name)}</span><small>${g.rows.length?g.rows.length+"편":"준비 중"}</small></a>`).join('')}
+      ${bosses.map(g=>`<a href="#all/pve/${mode}/${g.id}"${active(section===g.id)}><span class="orb">${guideImage('bosses/'+g.art+'.webp',true)}</span><span>${esc(g.name)}</span><small>${g.rows.length?g.rows.length+"편":"준비 중"}</small></a>`).join('')}
     </nav>`:''}
     <div class="r-reading">
     <div class="r-top"><h3><span class="boss-name">${esc(label)}</span><span class="boss-total">${rows.filter(g=>!onlyBossGuides||(!g.memo&&!g.stat)).length+"편"}</span></h3>
@@ -1652,6 +1652,13 @@ function subjectCover(g){
   if(/침략/.test(g.title))return 'invasion-party';
   return menu||topicCovers[g.topics?.[0]];
 }
+function guideImage(src,portrait=false){
+  const attrs=portrait?'width="84" height="84"':'loading="lazy" decoding="async"';
+  if(src==='bosses/crayon-frontier.webp'){
+    return `<picture class="${portrait?'':'guide-art '}frontier-crayon"><img src="./art/${src}?v=2" alt="" ${attrs}${portrait?'':' data-preview'}></picture>`;
+  }
+  return `<img ${portrait?'':'class="guide-art" data-preview '}src="./art/${esc(src)}" alt="" ${attrs}>`;
+}
 const previewCache=new WeakMap();
 function guidePreview(entry){
   const g=byId.get(entry.id)||entry;
@@ -1668,7 +1675,7 @@ function guidePreview(entry){
   }else{
     const art=preset||subjectCover(g)||'guides/beginner';
     const src=shortcut?'shortcuts/'+shortcut:art+'.webp'+(art==='archive'?'?v=2':art==='guides/board'?'?v=49':'');
-    html=`<img class="guide-art" data-preview src="./art/${esc(src)}" alt="" loading="lazy" decoding="async">`;
+    html=guideImage(src);
   }
   previewCache.set(g,html);
   return html;
@@ -2856,7 +2863,7 @@ mobile && window.addEventListener('resize',onScroll);
 
 // Reserve the image's final size. On a failed request keep the notebook
 // illustration in place, even when the browser supplies a broken-image glyph.
-const paperImages='.cover-photo img, .guide-art, .guide-cast img, .guide-photo img, .starter-art img';
+const paperImages='.cover-photo img, .guide-art, .guide-cast img, .frontier-crayon img, .guide-photo img, .starter-art img';
 content.addEventListener('error',e=>{
   const img=e.target;
   if(img.matches?.(paperImages)&&!img.hasAttribute('data-fallback')){

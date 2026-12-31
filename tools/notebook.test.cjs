@@ -357,7 +357,7 @@ const letters=run('catalog.letters');
 const panel={dataset:{collection:'treasure'},input:{value:''},list:{},out:{},querySelector(k){return k==='input'?this.input:k==='output'?this.out:this.list}};
 const panelUI=run('filterReading');
 const pvePage=run('pvePage'),pveResults=run('pveResults');
-const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0-9-]+\.webp"[^>]*><\/span><span>([^<]+)<\/span>/g),m=>m[1]);
+const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0-9-]+\.webp(?:\?v=\d+)?"[^>]*>(?:<\/picture>)?<\/span><span>([^<]+)<\/span>/g),m=>m[1]);
 assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니펠(죽음)']);
 assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);
 assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common','archive','external']);
@@ -469,6 +469,10 @@ for(const term of ['MEOW 마그맛1','먀오 클리어 스펙','MEOW 스팩 조�
   assert.ok(linked(run('results('+JSON.stringify(term)+')')).includes('pve-3542620'));
 }
 const crayon=pvePage('frontier','crayon');
+assert.match(crayon,/class="frontier-crayon"><img src="\.\/art\/bosses\/crayon-frontier\.webp/);
+assert.doesNotMatch(crayon,/crayon-clash\.webp/);
+assert.match(pvePage('clash','crayon'),/crayon-clash\.webp/);
+assert.doesNotMatch(pvePage('clash','crayon'),/crayon-frontier\.webp/);
 assert.deepEqual(linked(crayon),['pve-3822679','pve-2115550','pve-2103847','pve-2091848']);
 assert.ok(!linked(run('results("치피저")')).includes('pve-3248061'));
 assert.ok(linked(run('results("치피저")')).includes('pve-4020888'));

@@ -55,7 +55,7 @@ function bindPhoneSize(dialog){
   const grip=dialog.querySelector('.phone-resize');
   const key='rollthechess.reader-size.1';
   const savedSize={};
-  let drag=null;
+  let drag=null,resizeFrame=0;
   try{
     const input=JSON.parse(localStorage.getItem(key));
     for(const layout of ['normal','wide']){
@@ -84,7 +84,10 @@ function bindPhoneSize(dialog){
   function reset(){draw(null);remember(null);}
   function end(commit){
     if(!drag)return;
-    if(commit&&drag.box)remember(drag.box);
+    if(resizeFrame)cancelAnimationFrame(resizeFrame);
+    resizeFrame=0;
+    // Flush the last move even when the mouse was released between frames.
+    if(commit&&drag.box)remember(resized(drag.box.w,drag.box.h));
     drag=null;
     dialog.classList.remove('resizing');
     draw(savedSize[layout()]);
@@ -97,7 +100,11 @@ function bindPhoneSize(dialog){
   });
   grip.addEventListener('pointermove',e=>{
     if(e.pointerId!==drag?.id)return;
-    drag.box=resized(drag.w+2*(e.clientX-drag.x),drag.h+2*(e.clientY-drag.y));
+    drag.box={w:drag.w+2*(e.clientX-drag.x),h:drag.h+2*(e.clientY-drag.y)};
+    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{
+      resizeFrame=0;
+      draw(drag.box);
+    });
   });
   for(const name of ['pointerup','pointercancel','lostpointercapture']){
     grip.addEventListener(name,e=>{if(e.pointerId===drag?.id)end(name==='pointerup');});
@@ -149,13 +156,18 @@ function startPhone(){
   function animate(open,done){
     zoom?.cancel();
     zoom=null;
-    if(!canMove()){done?.();return;}
-    const thumb=dock.getBoundingClientRect(),box=dialog.getBoundingClientRect();
-    const dx=thumb.left+thumb.width/2-box.left-box.width/2;
-    const dy=thumb.top+thumb.height/2-box.top-box.height/2;
-    const from='translate('+dx+'px,'+dy+'px) rotate(-10deg) scale('+dock.offsetWidth/box.width+','+dock.offsetHeight/box.height+')';
-    const anim=zoom=dialog.animate([{transform:from,opacity:.82},{transform:'translateY(-5px) scale(1.012)',opacity:1,offset:.82},{transform:'none',opacity:1}],
-      {duration:open?400:260,direction:open?'normal':'reverse',easing:open?'cubic-bezier(.24,.78,.28,1)':'cubic-bezier(.7,0,.87,.48)'});
+    if(!canMove()||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){done?.();return;}
+    // Keep the launcher zoom for the dialer. A full-size article or embedded
+    // page slides in at its final resolution, even when the dock is hidden.
+    let start={transform:'translateY(24px)',opacity:.45};
+    if(!current&&window.innerWidth>700){
+      const thumb=dock.getBoundingClientRect(),box=dialog.getBoundingClientRect();
+      const dx=thumb.left+thumb.width/2-box.left-box.width/2;
+      const dy=thumb.top+thumb.height/2-box.top-box.height/2;
+      start={transform:'translate('+dx+'px,'+dy+'px) scale('+dock.offsetWidth/box.width+','+dock.offsetHeight/box.height+')',opacity:1};
+    }
+    const anim=zoom=dialog.animate([start,{transform:'none',opacity:1}],
+      {duration:open?(current?180:250):150,direction:open?'normal':'reverse',easing:open?'cubic-bezier(.2,.76,.3,1)':'ease-out'});
     // A finished animation can fire cancel later. A stale close must never
     // dismiss a newly opened dialog or return focus to its previous trigger.
     anim.onfinish=anim.oncancel=()=>{
@@ -316,8 +328,8 @@ function startPhone(){
     if(g)article(g,direct);else homeScreen();
     if(fresh){
       clock();
-      dialog.showModal();
       document.documentElement.classList.add('phone-open');
+      dialog.showModal();
       animate(true);
     }else{
       dialog.querySelector('[data-phone="home"]').focus({preventScroll:true});

@@ -82,13 +82,17 @@ const quickBook=(()=>{
         const v=s.bold?'<strong>'+esc(s.text)+'</strong>':esc(s.text);
         return dest?'<a '+dest+'>'+v+'</a>':v;
       }).join('')+'</p>';
-    }).join('');
+    });
+    // Paint the opening paragraphs before laying out the rest of a long guide.
+    // Split only between blocks so links, numbering and the original button stay intact.
+    const tail=blocks.length>40?blocks.splice(24):null;
     const meta=esc(post.author)+(post.date?' · '+esc(post.date):'');
-    return '<div class="quick-page"><div class="quick-heading"><span>트릭컬 갤러리</span><span>빠른 보기</span></div>'+
+    const html='<div class="quick-page"><div class="quick-heading"><span>트릭컬 갤러리</span><span>빠른 보기</span></div>'+
       '<h3>'+esc(post.title)+'</h3><div class="quick-meta">'+meta+'</div>'+
-      '<div class="quick-copy">'+blocks+'</div>'+
-      '<div class="quick-cite"><strong>디시인사이드 · 트릭컬 갤러리 원문</strong><a '+ext(g.url)+'>'+esc(post.title)+' '+svg('out')+'</a>'+
+      '<div class="quick-copy">'+blocks.join('')+'</div>'+
+      '<div class="quick-cite"'+(tail?' hidden':'')+'><strong>디시인사이드 · 트릭컬 갤러리 원문</strong><a '+ext(g.url)+'>'+esc(post.title)+' '+svg('out')+'</a>'+
       '<div>'+meta+'</div><small>'+esc(post.checked.replaceAll('-','.'))+' 원문 수집</small></div></div>';
+    return {html,tail};
   }
   function mount(g,screen,fail,onReady){
     const no=number(g.url);
@@ -99,7 +103,7 @@ const quickBook=(()=>{
     panel.tabIndex=0;
     panel.innerHTML='<div role="status" class="quick-loading">본문 불러오는 중…</div>';
     screen.append(panel);
-    let disposed=false,observer,resize,raf;
+    let disposed=false,observer,resize,raf,first=true,lastHeight=0;
     const timer=setTimeout(()=>{if(!disposed)fail()},1600);
     const dispose=()=>{
       disposed=true;clearTimeout(timer);
@@ -107,50 +111,72 @@ const quickBook=(()=>{
       if(raf)cancelAnimationFrame(raf);
       panel.remove();
     };
+    function request(img){
+      if(!img.dataset.file)return;
+      const file=img.dataset.file;
+      delete img.dataset.file;
+      img.fetchPriority=first?'high':'auto';
+      first=false;
+      img.onerror=()=>{
+        if(disposed)return;
+        img.parentElement.hidden=true;
+        img.parentElement.nextElementSibling.hidden=false;
+      };
+      img.src=root+'media/'+file;
+    }
+    // The height arrives after layout, including on the first paint. Changing
+    // just the width of the phone does not change the preload distance.
+    function observe(height){
+      if(disposed||!height||(observer&&Math.abs(height-lastHeight)<32))return;
+      lastHeight=height;
+      observer?.disconnect();
+      const ahead=Math.round(height*(saver ? .5 : 2));
+      observer=new IntersectionObserver((entries,self)=>{
+        if(disposed||self!==observer)return;
+        for(const e of entries)if(e.isIntersecting){
+          self.unobserve(e.target);request(e.target);
+        }
+      },{root:panel,rootMargin:'240px 0px '+ahead+'px 0px'});
+      for(const img of panel.querySelectorAll('img[data-file]'))observer.observe(img);
+    }
+    function watchPictures(){
+      const pictures=Array.from(panel.querySelectorAll('img[data-file]'));
+      if(first&&pictures.length)request(pictures.shift());
+      if(!pictures.length)return;
+      if(!window.IntersectionObserver){
+        for(const img of pictures){img.loading='lazy';request(img)}
+      }else if(observer){
+        for(const img of pictures)observer.observe(img);
+      }else if(!window.ResizeObserver){
+        observe(panel.clientHeight||window.innerHeight);
+      }else if(!resize){
+        resize=new ResizeObserver(([entry])=>observe(entry.contentRect.height));
+        resize.observe(panel);
+      }
+    }
     function draw(post){
       if(disposed)return;
       clearTimeout(timer);
       if(!valid(post,no))return fail();
-      panel.innerHTML=markup(post,g);
+      const {html,tail}=markup(post,g);
+      panel.innerHTML=html;
       onReady?.();
-      const pictures=Array.from(panel.querySelectorAll('img[data-file]'));
-      function request(img,first=false){
-        if(!img.dataset.file)return;
-        const file=img.dataset.file;
-        delete img.dataset.file;
-        img.fetchPriority=first?'high':'auto';
-        img.onerror=()=>{
-          if(disposed)return;
-          img.parentElement.hidden=true;
-          img.parentElement.nextElementSibling.hidden=false;
-        };
-        img.src=root+'media/'+file;
-      }
-      if(!pictures.length)return;
-      request(pictures[0],true);
-      if(!window.IntersectionObserver){
-        for(const img of pictures.slice(1)){img.loading='lazy';request(img)}
-        return;
-      }
-      function observe(){
+      watchPictures();
+      if(!tail)return;
+      const copy=panel.querySelector('.quick-copy');
+      // Keep long posts responsive, but make the whole text searchable within
+      // a few frames even for exceptionally large collections.
+      const batch=Math.max(24,Math.ceil(tail.length/8));
+      let offset=0;
+      function append(){
         if(disposed)return;
-        observer?.disconnect();
-        const ahead=Math.round((panel.clientHeight||window.innerHeight)*(saver ? .5 : 2));
-        observer=new IntersectionObserver(entries=>{
-          for(const e of entries)if(e.isIntersecting&&!disposed){
-            observer.unobserve(e.target);request(e.target);
-          }
-        },{root:panel,rootMargin:'240px 0px '+ahead+'px 0px'});
-        for(const img of pictures)if(img.dataset.file)observer.observe(img);
+        copy.insertAdjacentHTML('beforeend',tail.slice(offset,offset+batch).join(''));
+        offset+=batch;
+        watchPictures();
+        if(offset<tail.length)raf=requestAnimationFrame(append);
+        else panel.querySelector('.quick-cite').hidden=false;
       }
-      observe();
-      if(window.ResizeObserver){
-        resize=new ResizeObserver(()=>{
-          if(raf)cancelAnimationFrame(raf);
-          raf=requestAnimationFrame(observe);
-        });
-        resize.observe(panel);
-      }
+      raf=requestAnimationFrame(()=>{raf=requestAnimationFrame(append)});
     }
     load().then(posts=>draw(posts[no])).catch(()=>{if(!disposed)fail()});
     return {panel,dispose};

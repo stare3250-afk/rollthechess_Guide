@@ -119,8 +119,11 @@ html.phone-open{overflow:hidden}
   max-height:calc(100vh - 2 * var(--gap-y));max-height:calc(100dvh - 2 * var(--gap-y));
   isolation:isolate
 }
-#phone::backdrop{background:#20314365;backdrop-filter:blur(2.5px)}
-#phone[open]::backdrop{animation:phone-dim .22s ease-out}
+/* Keep the notebook dim without filtering the whole viewport under the reader. */
+#phone::backdrop{background:#20314380}
+@media(prefers-reduced-motion:no-preference){
+  html[data-motion=on] #phone[open]::backdrop{animation:phone-dim .15s ease-out}
+}
 @keyframes phone-dim{from{opacity:0}to{opacity:1}}
 #phone.wide{--auto-width:clamp(1120px,89vw,1600px)}
 #phone.wide .phone-glass:before{width:175px}

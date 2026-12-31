@@ -29,6 +29,15 @@ const ctx={URL,content,$:select,navigator:{userAgent:"Android Mobile"},window:{.
   byId:new Map([...data.guides,...data.chapters.map(g=>({...g,part:true,parent:'level'})),...data.letters.map(g=>({...g,part:true,parent:'treasure'}))].map(g=>[g.id,g])),
   collections:new Map([['level',{rows:data.chapters,label:'성장 연재'}],['treasure',{rows:data.letters,label:'편지'}]])};
 const opened=[];
+const frames=new Map();
+let frameId=0;
+ctx.requestAnimationFrame=fn=>{frames.set(++frameId,fn);return frameId};
+ctx.cancelAnimationFrame=id=>frames.delete(id);
+function tick(){
+  const batch=[...frames.values()];
+  frames.clear();
+  for(const fn of batch)fn();
+}
 ctx.window.markGuideRead=id=>opened.push(id);
 const mobile=ctx.window,stack=[{guideRelease:'known'}];
 const bosses=data.bosses.map(g=>({...g,parent:'pve',part:true}));
@@ -153,6 +162,17 @@ assert.equal(click('tasks'),false);assert.ok(!dialog.open);
 select('#phone-dock').emit('click',{});button('auto');button('close');ctx.navigator.userAgent='Desktop';ctx.window.innerWidth=1280;
 assert.ok(click('board'));assert.ok(dialog.classList.contains('wide'));assert.match(screen.child.src,/2628374#container$/);
 const grip=select('.phone-resize');
+// Coalesce mouse moves, cancel an unfinished drag, and persist only on release.
+grip.emit('pointerdown',{pointerId:4,button:0,clientX:100,clientY:100});
+for(let x=101;x<=126;x++)grip.emit('pointermove',{pointerId:4,clientX:x,clientY:110});
+assert.equal(frames.size,1);
+assert.equal(dialog.offsetWidth,600);
+tick();
+assert.equal(dialog.offsetWidth,652);
+grip.emit('pointermove',{pointerId:4,clientX:150,clientY:110});
+grip.emit('pointercancel',{pointerId:4});
+assert.equal(frames.size,0);
+assert.equal(dialog.offsetWidth,600);
 function drag(x,y,event='pointerup'){
   grip.emit('pointerdown',{pointerId:3,button:0,clientX:200,clientY:300});
   grip.emit('pointermove',{pointerId:3,clientX:200+x,clientY:300+y});
@@ -261,7 +281,10 @@ async function checkQuick(){
     const el=element();
     if(tag==='article'){
       files=['a','b'].map(c=>({dataset:{file:c.repeat(32)+'.webp'}}));
-      el.querySelectorAll=()=>files;
+      el.querySelectorAll=()=>files.filter(img=>img.dataset.file);
+      el.copy={insertAdjacentHTML(_,html){el.innerHTML+=html}};
+      el.cite={hidden:true};
+      el.querySelector=k=>k==='.quick-copy'?el.copy:el.cite;
       el.clientHeight=600;
       el.remove=()=>{el.disposed=true};
     }
@@ -308,7 +331,7 @@ async function checkQuick(){
   assert.equal(files[1].src,undefined);
   assert.equal(observer.options.root,panel);
   assert.match(observer.options.rootMargin,/1200px/);
-  observer.callback([{target:files[1],isIntersecting:true}]);
+  observer.callback([{target:files[1],isIntersecting:true}],observer);
   assert.ok(files[1].src);
   panel.scrollTop=241;
   button('mode');assert.equal(panel.hidden,true);
@@ -320,6 +343,43 @@ async function checkQuick(){
   button('close');
   click('tasks');click('board');await settle();
   assert.equal(screen.child.className,'quick-article');assert.equal(hits,1);
+  button('close');
+  const post=sample.posts[2628374];
+  post.blocks.push(...Array.from({length:82},(_,i)=>({line:[{text:'line-'+i+'!'}]})));
+  let resize;
+  ctx.ResizeObserver=ctx.window.ResizeObserver=class{
+    constructor(fn){resize=this;this.fn=fn}
+    observe(el){this.root=el}
+    height(height){this.fn([{contentRect:{height}}])}
+    disconnect(){this.done=true}
+  };
+  click('board');await settle();
+  const large=screen.child;
+  assert.match(large.innerHTML,/line-0!/);
+  assert.doesNotMatch(large.innerHTML,/line-81!/);
+  assert.equal(resize.root,large);
+  resize.height(620);
+  const initial=observer;
+  resize.height(620);
+  assert.equal(observer,initial);
+  resize.height(800);
+  assert.ok(initial.done);
+  assert.match(observer.options.rootMargin,/1600px/);
+  initial.callback([{target:files[1],isIntersecting:true}],initial);
+  assert.equal(files[1].src,undefined);
+  tick();tick();
+  assert.match(large.innerHTML,/line-24!/);
+  assert.doesNotMatch(large.innerHTML,/line-81!/);
+  for(let i=0;i<10;i++)tick();
+  assert.equal(large.innerHTML.match(/line-\d+!/g).length,82);
+  assert.equal(large.cite.hidden,false);
+  button('close');assert.ok(resize.done);
+  click('board');await settle();
+  const partial=screen.child;
+  tick();button('home');tick();
+  assert.ok(partial.disposed);
+  assert.equal(frames.size,0);
+  assert.doesNotMatch(partial.innerHTML,/line-81!/);
   button('close');
   sample.posts[2628374].checked='2020-01-01';
   click('board');await settle();assert.match(screen.child.src,/2628374#container$/);

@@ -298,7 +298,7 @@ html[data-theme=dark] #phone::before,html[data-theme=dark] #phone::after{backgro
 html[data-theme=dark] .phone-handle::before{background:#aec2e0}
 html[data-theme=dark] .phone-resize::before{background:repeating-linear-gradient(135deg,transparent 0 3px,#98aecf 3px 5px)}
 html[data-theme=dark] .phone-bar i{box-shadow:inset 0 0 0 1px var(--surface)}
-html[data-theme=dark] #phone::backdrop{background:#050e21a6;backdrop-filter:blur(3px)}
+html[data-theme=dark] #phone::backdrop{background:#050e21b3}
 
 /* Only the local reader is themed. Leave article images and remote frames intact. */
 html[data-theme=dark] #phone .phone-glass{background:var(--deep)}

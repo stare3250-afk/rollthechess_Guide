@@ -232,7 +232,7 @@ for(const k of linked(shortcuts))assert.ok(linked(run('home()')).includes(k));
 assert.ok(shortcuts.includes('href="https://m.dcinside.com/board/rollthechess/3202523"'));
 assert.ok(linked(run('results("트릭컬 도우미")')).includes('helper'));
 assert.match(shortcuts,/href="https:\/\/lsbim\.github\.io\/foods\/"/);
-assert.deepEqual(linked(run('results("음식 취향")')),['food-web']);
+assert.deepEqual(linked(run('results("음식 취향")')),['common-4061977','food-web']);
 assert.ok(linked(run('results("사도 선호 음식표")')).includes('food-web'));
 for(const search of ['PC클라','pc 클라이언트','피씨클라']){
   assert.deepEqual(linked(run('results("'+search+'")')).sort(),['pc-arca','pc-freeze','pc-shortcut']);
@@ -558,7 +558,7 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
 }
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
+assert.deepEqual(linked(activities),['arena-4063281','arena-4062752','arena-4062101','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-4058483','adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
@@ -641,7 +641,7 @@ assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
 assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);
 {
   const old=['4053177','4043407','3521788','3933378'];
-  const added=['3805982','3810326','3790561','3630722','3618105','3648411',
+  const added=['4061919','3805982','3810326','3790561','3630722','3618105','3648411',
     '3387691','3385670','3955454','3943986','3936984','3934923'];
   const expected=[...old,...added].map(n=>'pve-'+n).sort();
   for(const query of ['마그맛2','마그맛 2','마그2','마2','마그맛 2단계']){
@@ -667,7 +667,7 @@ assert.match(uros,/art\/bosses\/uros\.webp/);
 assert.match(uros,/도발만으로 열반 감소/);
 assert.equal((uros.match(/class="pattern-cross"/g)||[]).length,3);
 assert.match(uros,/2026년 7월 예시.*급발진 제공 시/);
-assert.deepEqual(urosIds,['pve-3521788','pve-3421426','pve-2787057','pve-2773641']);
+assert.deepEqual(urosIds,['pve-4061919','pve-3521788','pve-3421426','pve-2787057','pve-2773641']);
 for(const term of ['우로스','프티 우로스','E0'])
   assert.deepEqual(linked(pveResults('frontier','common',term)),urosIds);
 assert.deepEqual(linked(pveResults('frontier','uros','',true)),urosIds.filter(id=>id!=='pve-2787057'));
@@ -781,9 +781,9 @@ const latestLessons=run('directoryPage("newbie","all")');
 assert.deepEqual(cardIds(latestLessons),partitions[0]);
 assert.ok(latestLessons.includes('class="menu-back" href="#all/newbie"'));
 assert.ok(run('all("growth","newbie")').includes('href="#all/newbie/all" data-topic=""'));
-assert.deepEqual(cardIds(run('directoryPage("advanced","board")')).sort(),['advanced-4020394','advanced-4055973','board-crit']);
-assert.deepEqual(cardIds(run('directoryPage("advanced","growth")')).sort(),['lunch','rank']);
-assert.deepEqual(cardIds(run('directoryPage("advanced","battle")')),['advanced-4036219']);
+assert.deepEqual(cardIds(run('directoryPage("advanced","board")')).sort(),['advanced-4020394','advanced-4055973','advanced-4061190','advanced-4061197','board-crit']);
+assert.deepEqual(cardIds(run('directoryPage("advanced","growth")')).sort(),['advanced-4061953','lunch','rank']);
+assert.deepEqual(cardIds(run('directoryPage("advanced","battle")')),['advanced-4063233','advanced-4063229','advanced-4062878','advanced-4061239','advanced-4036219']);
 assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));
 for(const id of groups){
   const pool=cardIds(run('all("","'+id+'")'));

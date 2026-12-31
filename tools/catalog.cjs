@@ -74,6 +74,12 @@ function validate(data){
     slug(activity.picture)&&/^pickups\/[a-z0-9-]+\.jpg$/.test(activity.cover)&&
     fs.existsSync(path.join(root,'art',activity.cover)),'콘텐츠별 공략 표지 확인');
   audiences.add(activity.id);
+  const archive=data.archiveCover;
+  requireThat(archive?.id==='archive'&&archive.cover==='archive'&&[archive.label,archive.caption,archive.name].every(validText)&&
+    slug(archive.picture)&&fs.existsSync(path.join(root,'art','archive.webp')),'기록소 표지 확인');
+  requireThat(data.archiveGroups&&Object.keys(data.archiveGroups).length&&
+    Object.entries(data.archiveGroups).every(([id,label])=>slug(id)&&validText(label)),'기록소 분류 확인');
+  audiences.add(archive.id);
   requireThat(new Set(indexGroups.map(g=>g.cover)).size===indexGroups.length,'분류 표지 중복');
   const images=new Map();
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
@@ -95,6 +101,8 @@ function validate(data){
     requireThat(validText(g.summary)&&validText(g.tags),'요약 또는 검색어 확인 '+g.id);
     requireThat(Array.isArray(g.topics)&&g.topics.length&&g.topics.every(k=>Object.hasOwn(topics,k))
        &&new Set(g.topics).size===g.topics.length,'주제 확인 '+g.id);
+    if(g.audience==='archive'||'archiveGroup' in g)
+      requireThat(!g.inline&&slug(g.archiveGroup)&&Object.hasOwn(data.archiveGroups,g.archiveGroup),'기록소 항목 확인 '+g.id);
     if('section' in g)requireThat(Object.hasOwn(sections,g.section),'입문 분류 확인 '+g.id);
     if('no' in g)requireThat(g.section&&Number.isInteger(g.no)&&g.no>=1&&g.no<=14,'번호 확인 '+g.id);
     if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
@@ -121,7 +129,7 @@ function validate(data){
         (data.shortcuts.some(([id])=>id===g.id)||(galleryPost(parent)&&galleryPost(g))),
         '통합 공략 링크 확인 '+g.id);
     }
-    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline','added'].includes(k),'알 수 없는 항목 '+k);
+    for(const k of Object.keys(g))requireThat(['id','title','summary','tags','url','edition','topics','section','no','basis','date','checked','imageX','audience','parent','reviewNote','inline','added','archiveGroup'].includes(k),'알 수 없는 항목 '+k);
   }
   for(const g of entries)if('parent' in g){
     requireThat(!g.section&&guides.some(p=>!p.parent&&p.id===g.parent),'보충 자료의 원글 확인 '+g.id);
@@ -283,16 +291,17 @@ function main([cmd='check',arg]){
   const bossCount=stopped('pve')?0:Object.values(data.pveMenus).flat().flatMap(group=>group.ids).filter(id=>!stopped(id)).length;
   console.log('일반 공략 '+cards.length+'편 / 검토 대기 '+(data.held||[]).length+'개 / 기존 목차 수록 '+order.length+'개 / 공식 '+data.official.length+'개');
   console.log('성장 연재 '+data.chapters.length+'편 / 애장품 편지 '+data.letters.length+'건 / 보스 PvE '+bossCount+'편');
-  const directory=[...data.indexGroups,data.contentCover];
-  console.log(directory.map(a=>a.label+' '+cards.filter(g=>g.audience===a.id).length+'편').join(' | '));
+  const directory=[...data.indexGroups,data.contentCover,data.archiveCover];
+  const belongs=(g,id)=>id==='archive'?!!g.archiveGroup:g.audience===id;
+  console.log(directory.map(a=>a.label+' '+cards.filter(g=>belongs(g,a.id)).length+'편').join(' | '));
   console.log(Object.entries(data.topics).map(([k,v])=>v+' '+cards.filter(g=>g.topics.includes(k)).length+'편').join(' | '));
   if(cmd==='check'||cmd==='add')return;
-  requireThat(!arg||directory.some(a=>a.id===arg),'대상은 newbie, advanced, contents, common 중 하나로 지정하세요.');
+  requireThat(!arg||directory.some(a=>a.id===arg),'대상은 newbie, advanced, contents, common, archive 중 하나로 지정하세요.');
   if(cmd==='held'){
-    for(const g of data.held||[])if(!arg||g.audience===arg)console.log([g.id,g.title,g.reviewNote,g.url].join('\t'));
+    for(const g of data.held||[])if(!arg||belongs(g,arg))console.log([g.id,g.title,g.reviewNote,g.url].join('\t'));
     return;
   }
-  const pool=data.guides.filter(g=>!arg||g.audience===arg);
+  const pool=data.guides.filter(g=>!arg||belongs(g,arg));
   const rows=cmd==='list'?pool:pool.filter(g=>!g.checked).sort((a,b)=>priority(b)-priority(a));
   for(const g of rows)console.log([g.id,g.title,g.audience,g.topics.join(','),g.basis||'-',g.checked||'미기록',g.url].join('\t'));
 }

@@ -95,9 +95,9 @@ assert.doesNotMatch(front,/feed-switch|aria-controls="home-(news|stats)"/);
 assert.match(front,/id="home-news"[\s\S]*?lounge-board[\s\S]*?id="home-stats"/);
 const covers=run('all("")');
 assert.doesNotMatch(covers,/data-guide=|class="result"|class="jump"/);
-assert.equal((covers.match(/data-cover=/g)||[]).length,6);
-assert.equal((covers.match(/<img /g)||[]).length,6);
-for(const id of ['newbie','advanced','contents','common','pve'])assert.ok(covers.includes('href="#all/'+id+'"'));
+assert.equal((covers.match(/data-cover=/g)||[]).length,7);
+assert.equal((covers.match(/<img /g)||[]).length,7);
+for(const id of ['newbie','advanced','contents','common','archive','pve'])assert.ok(covers.includes('href="#all/'+id+'"'));
 assert.match(covers,/심화 공략/);
 assert.equal((run('beginner()').match(/class="number"/g)||[]).length,14);
 assert.match(run('results("평농")'),/data-guide="farm"/);
@@ -266,18 +266,23 @@ assert.match(run('all("growth","newbie")'),/data-collection="level"/);
 assert.doesNotMatch(run('all("hero","advanced")'),/data-guide="treasure"/);
 const crepeRecords=['crepe-theme-4055467','letter-140','adventure-4054929'];
 assert.deepEqual(linked(run('results("크레페(맛들림)")')).filter(id=>crepeRecords.includes(id)),crepeRecords);
-const archive=run('all("archive","common")');
+const archive=run('all("","archive")');
 const archiveIds=cardIds(archive);
-const commonRecords=archiveIds.filter(id=>run(`byId.get("${id}").audience==="common"`));
-assert.match(archive,/data-topic="archive" aria-current="page"/);
+const primaryRecords=archiveIds.filter(id=>run(`byId.get("${id}").audience==="archive"`));
+assert.match(archive,/data-film="archive"/);
+assert.match(archive,/data-cover="archive" href="#all"/);
+assert.match(archive,/data-topic="" aria-current="page"/);
+assert.doesNotMatch(archive,/scene-replay/);
+assert.ok(covers.includes('./art/archive.webp'));
 assert.match(archive,/data-arrival="archive"/);
-assert.deepEqual(archiveIds,Array.from(run('directoryEntries.filter(g=>g.topics.includes("archive")).sort(newestFirst).map(g=>g.id)')));
+assert.deepEqual(archiveIds,Array.from(run('directoryEntries.filter(g=>g.archiveGroup).sort(newestFirst).map(g=>g.id)')));
 for(const id of ['crepe-theme-4055467','common-4040051','common-4059261','common-4059180','common-4023249','adventure-4054929']){
   assert.ok(archiveIds.includes(id)&&linked(run('results("기록소")')).includes(id),id);
 }
 for(const topic of ['','story']){
   const html=run(`all("${topic}","common")`);
-  assert.match(html,/class="result archive-link"><a href="#topic\/archive\/common"/);
+  assert.doesNotMatch(html,/archive-link|data-topic="archive"/);
+  assert.match(html,/data-cover="archive" href="#all\/archive"/);
   assert.ok(cardIds(html).includes('story-map')&&!cardIds(html).some(id=>archiveIds.includes(id)));
 }
 assert.ok(!archiveIds.includes('treasure')&&!archiveIds.includes('dec-close-2026'));
@@ -290,7 +295,7 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
 const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0-9-]+\.webp"[^>]*><\/span><span>([^<]+)<\/span>/g),m=>m[1]);
 assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니펠(죽음)']);
 assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);
-assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common','external']);
+assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common','archive','external']);
 assert.equal((covers.match(/class="directory-pair"/g)||[]).length,3);
 assert.ok(covers.includes('data-cover="external" href="#topic/external"'));
 for(const view of ['all("","newbie")','all("start","newbie")','all("start")']){
@@ -321,6 +326,12 @@ const byPublication=ids=>{
 };
 const activities=run('all("","contents")');
 assert.deepEqual(linked(archive),byPublication(archiveIds));
+for(const id of ['theater','event','apostle']){
+  const filtered=run(`all("","archive","${id}")`);
+  assert.ok(filtered.includes('href="#all/archive/'+id+'" data-topic="'+id+'" aria-current="page"'));
+  assert.deepEqual(cardIds(filtered),archiveIds.filter(key=>run(`byId.get("${key}").archiveGroup==="${id}"`)));
+}
+assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
 assert.deepEqual(linked(activities),['minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure-4020468','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
@@ -343,13 +354,13 @@ assert.deepEqual(linked(run('results("캬롯의 정원")')),['garden','upgrade']
 assert.deepEqual(linked(run('all("","contents","bad-id")')),linked(activities));
 // Compare counts with real entries, including grouped notes and merged links.
 const counts=Object.fromEntries([...covers.matchAll(/data-cover="(\w+)"[\s\S]*?class="cover-count">(\d+)편/g)].map(m=>[m[1],Number(m[2])]));
-assert.equal(Object.keys(counts).length,6);
+assert.equal(Object.keys(counts).length,7);
 for(const [id,total] of Object.entries(counts)){
   const html=id==='external'?run('all("external")'):run('all("",'+JSON.stringify(id)+')');
   const expected=id==='pve'?run('Object.values(catalog.pveMenus).flat().flatMap(g=>g.ids).filter(id=>byId.has(id)).length'):cardIds(html).length;
-  assert.equal(total,expected+(id==='common'?commonRecords.length:0),id);
+  assert.equal(total,expected,id);
   assert.ok(html.includes('class="r-count">'+total+'편'),id);
-  assert.equal((html.match(/data-cover=/g)||[]).length,6);
+  assert.equal((html.match(/data-cover=/g)||[]).length,7);
   assert.ok(html.includes('class="directory-back"'),id);
 }
 assert.deepEqual(cardIds(run('all("external")')).sort(),Array.from(run('directoryEntries.filter(g=>sourceKind(g)).map(g=>g.id)')).sort());
@@ -451,7 +462,7 @@ run('saved.clear()');
 const everyone=Array.from(run('guides.filter(g=>g.id!=="beginner").map(g=>g.id)'));
 const groups=['newbie','advanced','common'];
 const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
-partitions.push(cardIds(activities),commonRecords);
+partitions.push(cardIds(activities),primaryRecords);
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
 // Two article thumbnails also appear in the new groups.
 assert.deepEqual([...groups,'contents'].flatMap(k=>artIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'artifact','adventure'].sort());
@@ -472,7 +483,7 @@ for(const id of groups){
   for(const topic of run('Object.keys(topics).concat("build")')){
     const topicIds=cardIds(run('all("'+topic+'")'));
     const view=run('all("'+topic+'","'+id+'")');
-    assert.deepEqual(cardIds(view),id==='common'&&topic==='archive'?topicIds:topicIds.filter(t=>pool.includes(t)));
+    assert.deepEqual(cardIds(view),topicIds.filter(t=>pool.includes(t)));
     assert.ok(view.includes('href="#all/'+id+'"'));
   }
 }

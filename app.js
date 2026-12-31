@@ -183,20 +183,22 @@ if(byId.has('pve'))for(const old of catalog.legacyBosses){
   byId.set(old.id,{...old,parent:'pve',part:true,short:old.title,topics:['battle'],audience:'pve'});
 }
 const activityCover={...catalog.contentCover,name:'교단·생활',label:'생활'};
-const audiences=new Map([...indexGroups,activityCover,catalog.pveCover].map(group=>[group.id,group]));
+const audiences=new Map([...indexGroups,activityCover,catalog.pveCover,catalog.archiveCover].map(group=>[group.id,group]));
 // External resources are a view of existing posts, not a second set of entries.
 const externalCover={id:'external',label:'외부',name:'외부 자료',picture:'resources',
   cover:'guides/pick',caption:'도구 · 외부 글'};
 const directorySections=[
   {title:'성장 단계별',ids:['newbie','advanced']},
   {title:catalog.contentCover.name,ids:['contents','pve']},
-  {title:'자료 모음',ids:['common','external']}
+  {title:'자료 모음',ids:['common','archive','external']}
 ];
 // Keep the gallery index accessible from #begin and existing bookmarks.
 const directoryEntries=guides.filter(g=>g.id!=='beginner');
 // One post, one bookmark. Replays from content menus also appear in the archive.
-const isArchive=g=>g.topics.includes('archive');
-const archiveEntries=directoryEntries.filter(isArchive).sort(newestFirst);
+const archiveEntries=directoryEntries.filter(g=>g.archiveGroup).sort(newestFirst);
+const archiveMenus=Object.entries(catalog.archiveGroups).map(([id,name])=>({
+  id,name,rows:archiveEntries.filter(g=>g.archiveGroup===id)
+})).filter(m=>m.rows.length);
 const forAudience=id=>id?directoryEntries.filter(g=>g.audience===id):directoryEntries;
 const hasTopic=(g,id)=>id==='external'?!!sourceKind(g):!id||(id==='build'?g.topics.some(t=>t==='hero'||t==='growth'):g.topics.includes(id));
 const listRoute=(topic,id)=> (topic?'#topic/'+topic:'#all')+(id?'/'+id:'');
@@ -398,7 +400,10 @@ function arrivalCounts(list){
   for(const g of list){
     if(!unreadArrival(g))continue;
     add(g.audience);
-    if(isArchive(g))add('archive');
+    if(g.archiveGroup){
+      if(g.audience!=='archive')add('archive');
+      add('archive-'+g.archiveGroup);
+    }
     if(sourceKind(g))add('external');
     const menu=contentByGuide.get(g.id);
     if(menu)add('activity-'+menu.id);
@@ -1079,7 +1084,8 @@ function beginner(){
     (byId.has('beginner')?group('갤러리 원문',item(byId.get('beginner')),1):'');
 }
 const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],sourceKind(g),...g.topics.map(t=>topics[t]),audiences.get(g.audience).name,
-  g.audience==='pve'?'보스':g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':g.audience==='contents'?'콘텐츠 컨텐츠 '+contentByGuide.get(g.id).name:'공통 공용'].join(' '));
+  g.archiveGroup?'기록소 다시 보기 '+catalog.archiveGroups[g.archiveGroup]:'',
+  g.audience==='pve'?'보스':g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':g.audience==='contents'?'콘텐츠 컨텐츠 '+contentByGuide.get(g.id).name:g.audience==='common'?'공통 공용':''].join(' '));
 const terms = new Map(searchableGuides.map(g=>[g.id,searchText(g)]));
 for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(link));
 function bossMatch(g,text){
@@ -1404,7 +1410,7 @@ function guideArt(group){
   if(group.id==='contents')return './art/'+group.cover;
   return './art/'+(['newbie','advanced'].includes(group.id)?'scenes/'+group.id:group.cover)+'.webp';
 }
-// Start decoding the six covers on intent, before a click commits the turn.
+// Start decoding the directory covers on intent, before a click commits the turn.
 // A visitor staying on Home shouldn't have to fetch the directory on load.
 let coversWarmed=false;
 function warmDirectory(e){
@@ -1420,6 +1426,7 @@ function warmDirectory(e){
 }
 for(const event of ['pointerover','focusin'])tabs.addEventListener(event,warmDirectory,{passive:true});
 function directoryCount(id){
+  if(id==='archive')return archiveEntries.length;
   if(id==='pve')return pveCount([...pveModes.values()].flatMap(m=>m.groups));
   if(id==='contents')return contentMenus.reduce((n,m)=>n+m.rows.length,0);
   if(id==='external')return directoryEntries.filter(g=>sourceKind(g)).length;
@@ -1437,7 +1444,7 @@ function filmBanner(id,selection){
         <div><h2>${esc(g.name)}</h2><span class="r-count">${count}편</span></div>
         <p>${selection?esc(selection.label)+' · '+selection.count+'편':esc(g.caption)}</p>
       </div>
-      ${id==='contents'||id==='external'?'':`<button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
+      ${id==='contents'||id==='external'||id==='archive'?'':`<button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3Q4 1 6 2L17 9Q18.5 10 17 11L6 18Q4 19 4 17Z"/></svg>
       </button>`}
     </div>
@@ -1451,17 +1458,19 @@ function guideCovers(topic,audience,counts=arrivalCounts(newGuides())){
     const external=id==='external';
     const g=external?externalCover:audiences.get(id);
     const active=current===id;
-    const keep=topic&&topic!=='external'&&id!=='contents'&&forAudience(id).some(guide=>hasTopic(guide,topic));
+    const keep=topic&&topic!=='external'&&id!=='contents'&&id!=='archive'&&forAudience(id).some(guide=>hasTopic(guide,topic));
     const href=active?'#all':external?'#topic/external':listRoute(keep?topic:'',id);
     const total=compact?'':directoryCount(id)+'편';
     const count=total?`<span class="cover-count">${total}</span>`:'';
-    const caption=id==='contents'?contentMenus.map(m=>`<span>${esc(m.name)}</span>`).join(''):esc(g.caption);
+    const caption=id==='contents'?contentMenus.map(m=>`<span>${esc(m.name)}</span>`).join(''):
+      id==='common'||id==='archive'?esc(g.caption).replace(/( · [^·]+)$/,'<span class="long-label">$1</span>'):esc(g.caption);
+    const title=compact?esc(g.label):['common','external'].includes(id)?'<span>'+esc(g.label)+'<span class="long-label"> 자료</span></span>':esc(g.name);
     const added=counts.get(id)||0;
     const baseLabel=esc(g.name)+(total?' '+total:'')+(active?' 접기':'');
     return `<a class="cover-choice ${g.picture}" data-cover="${id}" href="${href}"
         aria-label="${baseLabel}${added?' 새 공략 '+added+'편':''}" data-base-label="${baseLabel}" ${active?'aria-current="page"':''}>
         <span class="cover-photo"><img src="${guideArt(g)}" alt="" decoding="async"></span>
-        <span class="cover-copy"><strong>${esc(compact?g.label:g.name)}${count}</strong>${compact?'':`<span>${caption}</span>`}</span>
+        <span class="cover-copy"><strong>${title}${count}</strong>${compact?'':`<span>${caption}</span>`}</span>
         ${arrivalBadge(id,added)}<span class="cover-arrow">${svg('next')}</span>
       </a>`;
   };
@@ -1489,27 +1498,33 @@ function contentPage(current){
     }).join('')}
   </section>`;
 }
-function archiveLink(){
-  return `<div class="result archive-link"><a href="#topic/archive/common">
-    <span class="archive-box">${svg('archive')}</span>
-    <div><strong>기록소 <span>${archiveEntries.length}편</span></strong>
-      <small>테마극장 · 이벤트 · 모험회 다시 보기</small></div>${svg('next')}
-  </a></div>`;
+function archivePage(mode){
+  const selected=archiveMenus.find(m=>m.id===mode);
+  const list=selected?.rows||archiveEntries;
+  const counts=arrivalCounts(newGuides());
+  const tab=(id,label)=>{
+    const path='#all/archive'+(id?'/'+id:'');
+    const active=id===(selected?.id||'')?' aria-current="page"':'';
+    const key='archive-'+id;
+    return `<a href="${path}" data-topic="${id}"${active}>${esc(label)}${id?arrivalBadge(key,counts.get(key)):''}</a>`;
+  };
+  return guideCovers('','archive',counts)+`<section class="guide-list archive-list">
+    ${filmBanner('archive',selected&&{label:selected.name,count:list.length})}
+    <nav class="jump" aria-label="기록 선택">${tab('','전체')}${archiveMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
+    ${guideRows(list,false)}
+  </section>`;
 }
 function all(topic,audience='',mode='',boss=''){
+  if(audience==='archive')return archivePage(mode);
   if(audience==='contents')return contentPage(mode);
   if(audience==='pve')return guideCovers('','pve')+pvePage(mode,boss);
   const build=topic==='build';
   if(!build&&!Object.hasOwn(topics,topic))topic='';
   if(!audiences.has(audience))audience='';
-  const counts=arrivalCounts(newGuides());
-  const covers=guideCovers(topic,audience,counts);
+  const covers=guideCovers(topic,audience);
   if(!topic&&!audience)return '<div class="heading sr"><h2>전체 공략</h2></div>'+covers;
   const pool=forAudience(audience);
-  const common=audience==='common';
-  const archive=common&&topic==='archive';
-  const list=archive?archiveEntries:pool.filter(g=>hasTopic(g,topic)).sort(newestFirst);
-  const grouped=common&&(!topic||topic==='story')&&list.some(isArchive);
+  const list=pool.filter(g=>hasTopic(g,topic)).sort(newestFirst);
   const name=build?'사도 · 육성':topics[topic]||audiences.get(audience).name;
   const filters=[['','모든 주제'],...Object.entries(topics)];
   if(build)filters.splice(4,0,['build',name]);
@@ -1518,14 +1533,13 @@ function all(topic,audience='',mode='',boss=''){
     external?filmBanner('external'):
     `<div class="list-head"><div class="heading"><h2>${svg('list')}${esc(name)}</h2><span>${list.length}편</span></div></div>`;
   const topicNav=external?'':`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
-    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${id==='external'&&audience?'외부만':esc(label)}${id==='archive'?arrivalBadge('archive',counts.get('archive')):''}</a>`
+    `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${id==='external'&&audience?'외부만':esc(label)}</a>`
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
     [...new Set(guides.map(sourceKind).filter(Boolean))].flatMap((kind,i)=>{
       const rows=list.filter(g=>sourceKind(g)===kind);
       return rows.length?[group(kind,rows.map(g=>item(g,0,!audience)).join(''),i)]:[];
     }).join(''):
-    grouped?archiveLink()+guideRows(list.filter(g=>!isArchive(g)),false):
     list.length?guideRows(list,!audience):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
   const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 제공하는 자료예요. 최신 정보는 각 출처에서 확인해 주세요.</p>':'';
@@ -2351,7 +2365,8 @@ function changeDirectory(origin){
   if(!list)return;
   const topic=list.querySelector('.jump [aria-current]')?.dataset.topic;
   const side=direction(origin.audience,id,directorySections.flatMap(section=>section.ids));
-  const dir=side||direction(origin.topic,topic,[...Object.keys(topics),'build'])||1;
+  const order=id==='archive'?['',...archiveMenus.map(m=>m.id)]:[...Object.keys(topics),'build'];
+  const dir=side||direction(origin.topic,topic,order)||1;
   leaveList(origin,dir);
   if(side&&active)tween(active,[
     {transform:'translateY(4px) scale(.94)'},{transform:'translateY(-3px) scale(1.02)',offset:.62},
@@ -2510,6 +2525,9 @@ content.addEventListener('error',e=>{
   }
 },true);
 function render(animate=true,resetScroll=false){
+  if(/^#topic\/archive(?:\/common)?\/?$/.test(location.hash)){
+    history.replaceState(history.state,'','#all/archive');
+  }
   // Keep previously shared links pointing to the original study section.
   if(/^#topic\/base(?:\/(?:newbie|advanced|common|contents))?$/.test(location.hash)){
     history.replaceState(history.state,'',contentPath(location.hash.endsWith('/advanced')?'garden':''));

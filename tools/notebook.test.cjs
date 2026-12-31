@@ -191,7 +191,7 @@ for(const g of run('catalog.held')){
 }
 assert.ok(linked(run('results("패키지 계산기")')).includes('package'));
 assert.deepEqual(linked(run('results("에르핀 편지")')),Array.from(run('catalog.letters.filter(g=>g.title.startsWith("에르핀")).map(g=>g.id)')));
-assert.equal(linked(run('results("에르핀*")')).length,3);
+assert.equal(linked(run('results("에르핀*")')).length,4);
 assert.ok(linked(run('results("성장 40지")')).includes('level-2974883'));
 assert.ok(linked(run('results("왕사탕 빙고")')).includes('lunch'));
 assert.ok(linked(run('results("구글 플레이 엔비디아")')).includes('pc-freeze'));
@@ -308,7 +308,7 @@ const byPublication=ids=>{
 const activities=run('all("","contents")');
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','lab-gold','headquarters','clone-4036194','garden','upgrade','farm']);
+assert.deepEqual(linked(activities),['minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-4054929','adventure-materials','adventure-4020468','adventure','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-4058483','adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
@@ -350,9 +350,9 @@ for(const id of ['newbie','advanced','common']){
   if(id!=='common')assert.ok(html.includes('art/scenes/'+id+'.webp'));
 }
 const r41=pvePage('frontier','r41');
-const r41Ids=['pve-4053177','pve-4048814','pve-4046410','pve-4044848','pve-4043407','pve-4042310','pve-4041280','pve-4041053'];
+const r41Ids=['pve-4058885','pve-4053177','pve-4048814','pve-4046410','pve-4044848','pve-4043407','pve-4042310','pve-4041280','pve-4041053'];
 assert.doesNotMatch(r41,/공략 준비 중/);
-assert.match(r41,/class="boss-total">8편/);
+assert.match(r41,/class="boss-total">9편/);
 assert.match(r41,/2026년 12월 정규 시즌 · 12\/31 10:59까지/);
 assert.match(r41,/<button data-seek aria-expanded="false"/);
 assert.deepEqual(linked(r41),r41Ids);
@@ -389,7 +389,7 @@ assert.ok(linked(pveResults('clash','lily','크브 30지')).includes('pve-400289
 assert.equal(linked(pveResults('clash','','크레용사용')).length,4);
 assert.equal(linked(pvePage('clash')).length,15);
 assert.equal(linked(pveResults('clash','','',true)).length,10);
-assert.equal(linked(pvePage('abyss')).length,9);
+assert.equal(linked(pvePage('abyss')).length,11);
 assert.equal(linked(pvePage('clash2')).length,7);
 assert.deepEqual(linked(pvePage('archive')),linked(pvePage('clash2')));
 assert.equal(linked(pvePage('clash2','tower')).length,4);

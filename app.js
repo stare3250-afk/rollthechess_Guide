@@ -1203,6 +1203,8 @@ function refreshBoss(page){
   const {mode,section}=page.dataset, input=page.querySelector('.pve-find input'), only=page.querySelector('[data-only]').getAttribute('aria-pressed')==='true';
   page.querySelector('.pve-results').innerHTML=pveResults(mode,section,input.value,only);
   const term=input.value.trim();
+  const guide=page.querySelector('.frontier-guide');
+  if(guide)guide.hidden=!!term;
   page.querySelector('.boss-total').textContent=page.querySelectorAll('.boss-line').length+'편';
   page.querySelector('.boss-name').textContent=term?'검색 결과':page.dataset.label;
 }
@@ -1220,6 +1222,63 @@ content.addEventListener('click',e=>{
 });
 content.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&e.target.matches('.pve-find input')){e.preventDefault();e.target.closest('.pve-page').querySelector('[data-seek]').click();}
+});
+// The pattern guide is separate from the post list, its filters and its unread counts.
+function frontierTactics(key){
+  const note=catalog.frontierPatterns[key];
+  const refs=note.refs.map(([label,id])=>[label,byId.get(id)?.url]).filter(([,url])=>url);
+  if(note.skill)refs.unshift(['사도 스킬 가이드 · mediate1082','https://mediate1082.github.io/trickcal-guide/recommend.html#content/'+note.skill]);
+  return `<article class="pattern-notes" data-notes="${esc(key)}">
+    <header><small>${esc(note.name)} · ${esc(note.basis)}</small>
+      <h4>${esc(note.headline)}</h4><p>${esc(note.intro)}</p>
+    </header>
+    <div class="pattern-hint">${svg('note')}${esc(note.caption)}</div>
+    <ol>${note.steps.map(([cue,skill,tip])=>`<li>
+      <b>${esc(cue)}</b><div><strong>${esc(skill)}</strong><p>${esc(tip)}</p></div>
+    </li>`).join('')}</ol>
+    <div class="pattern-refs"><span>참고 자료</span>${refs.map(([label,url])=>`<a ${ext(url)}>${esc(label)}${svg('out')}</a>`).join('')}</div>
+  </article>`;
+}
+function frontierGuide(section){
+  const notes=catalog.frontierPatterns;
+  if(!notes)return '';
+  const keys=Object.keys(notes), one=keys.includes(section);
+  const previous=content.querySelector('.frontier-guide[open]');
+  const last=previous?.querySelector('[data-notes]')?.dataset.notes;
+  const key=one?section:keys.includes(last)?last:keys[0];
+  const group=one?notes[key].name:'보스';
+  const switches=one?'':`<div class="pattern-select" role="group" aria-label="패턴 공략 선택">
+    ${keys.map(id=>`<button type="button" data-pattern="${esc(id)}" aria-pressed="${id===key}">${esc(notes[id].name)}</button>`).join('')}
+  </div>`;
+  return `<details class="frontier-guide" data-banner="${one?esc(key):'all'}"${previous?' open':''}>
+    <summary>
+      <span class="pattern-art" aria-hidden="true">${(one?[key]:keys).map(k=>`<i data-portrait="${esc(k)}"></i>`).join('')}</span>
+      <span class="pattern-copy">
+        <small>${svg('swords')}엘리아스 프론티어</small>
+        <strong>${esc(group)} 패턴 공략</strong>
+        <span class="pattern-action"><span>펼쳐보기</span><span>접기</span>${svg('next')}</span>
+      </span>
+    </summary>
+    <div class="pattern-body">
+      ${switches}
+      <div class="pattern-current" aria-live="polite">${frontierTactics(key)}</div>
+      <button type="button" data-fold-pattern>패턴 공략 접기${svg('next')}</button>
+    </div>
+  </details>`;
+}
+content.addEventListener('click',e=>{
+  const button=e.target.closest('[data-pattern],[data-fold-pattern]');
+  if(!button)return;
+  const panel=button.closest('.frontier-guide');
+  if(button.hasAttribute('data-fold-pattern')){
+    panel.open=false;
+    panel.querySelector('summary').focus({preventScroll:true});
+    panel.scrollIntoView({block:'start',behavior:'instant'});
+    return;
+  }
+  if(button.getAttribute('aria-pressed')==='true')return;
+  for(const tab of panel.querySelectorAll('[data-pattern]'))tab.setAttribute('aria-pressed',String(button===tab));
+  panel.querySelector('.pattern-current').innerHTML=frontierTactics(button.dataset.pattern);
 });
 function pvePage(key,part){
   const mode=key==='archive'?'clash2':key==='all'||pveModes.has(key)?key:'frontier';
@@ -1252,6 +1311,7 @@ function pvePage(key,part){
       <button data-seek aria-expanded="false" aria-label="${name} 공략 검색">${svg('find')}${svg('cross')}</button>
     </div>
     <label class="pve-find" hidden>${svg('find')}<input type="search" aria-label="${name} 전체 검색" placeholder="${name} 전체에서 보스명·조건 검색" maxlength="50" autocomplete="off"></label>
+    ${mode==='frontier'?frontierGuide(section):''}
     <div class="pve-results" aria-live="polite">${pveResults(mode,section,'',onlyBossGuides)}</div>
 
     </div></div>

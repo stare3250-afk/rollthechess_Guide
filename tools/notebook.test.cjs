@@ -357,6 +357,33 @@ const letters=run('catalog.letters');
 const panel={dataset:{collection:'treasure'},input:{value:''},list:{},out:{},querySelector(k){return k==='input'?this.input:k==='output'?this.out:this.list}};
 const panelUI=run('filterReading');
 const pvePage=run('pvePage'),pveResults=run('pveResults');
+// Pattern notes have their own navigation. They must never count as another post.
+{
+  const notes=run('catalog.frontierPatterns');
+  const groups=run('catalog.pveMenus.frontier.filter(g=>g.art)');
+  for(const section of ['', 'common']){
+    const html=pvePage('frontier',section);
+    assert.match(html,/data-banner="all"/);
+    assert.deepEqual([...html.matchAll(/data-pattern="(\w+)"/g)].map(m=>m[1]),Object.keys(notes));
+    assert.deepEqual(linked(html),linked(pveResults('frontier',section)));
+  }
+  for(const [key,note] of Object.entries(notes)){
+    const group=groups.find(g=>g.id===key);
+    assert.ok(group&&note.steps.length>=4);
+    assert.ok(note.steps.every(row=>row.length===3&&row.every(part=>part.trim())));
+    const html=pvePage('frontier',key);
+    assert.ok(html.includes('data-banner="'+key+'"')&&html.includes('data-notes="'+key+'"'));
+    assert.doesNotMatch(html,/data-pattern="/);
+    assert.deepEqual(linked(html),linked(pveResults('frontier',key)));
+    for(const [,id] of note.refs)assert.ok(group.ids.includes(id)&&run('byId.has("'+id+'")'));
+    assert.equal((html.match(/class="pattern-notes"/g)||[]).length,1);
+  }
+  assert.match(pvePage('frontier','r41'),/recommend\.html#content\/frontier_r41"/);
+  assert.match(pvePage('frontier','nipel'),/recommend\.html#content\/frontier"/);
+  assert.match(pvePage('frontier','meow'),/빨간 느낌표/);
+  assert.match(pvePage('frontier','crayon'),/각성 무적/);
+  for(const other of ['all','clash','clash2','abyss'])assert.doesNotMatch(pvePage(other),/frontier-guide/);
+}
 const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0-9-]+\.webp(?:\?v=\d+)?"[^>]*>(?:<\/picture>)?<\/span><span>([^<]+)<\/span>/g),m=>m[1]);
 assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니펠(죽음)']);
 assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);

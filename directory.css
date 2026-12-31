@@ -326,7 +326,9 @@ html[data-theme=dark] .memory{--color:#8ee2d5}
   :is(#content,.sheet-body) .archive-list .jump{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 :is(#content,.sheet-body) .archive-list .jump a[data-topic]{padding-inline:2px}
+.theater-portrait{display:flex;flex:none;overflow:hidden;border-radius:7px}
 .theater-menu .menu-entry img{object-position:50% 29%}
+.theater-portrait img[src$="/nipel.webp"]{object-position:50% 58%;transform:scale(1.6)}
 .theater-menu .menu-text>span{letter-spacing:-.04em}
 .theater-album{
   margin:9px 0 5px;padding:0 12px;

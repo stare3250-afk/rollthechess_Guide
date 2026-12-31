@@ -1935,21 +1935,21 @@ function contentPage(current){
 // event can have several posts (story, dialogue and CG) uploaded months apart.
 // Use gallery numbers so older guide IDs and existing bookmarks stay intact.
 const theaterPrograms={
-  1:{album:3697729,cover:'butter',hint:'버터 · 티그 · 나이아',order:[
+  1:{album:3697729,cover:'party/portraits/erpin',hint:'에르핀',order:[
     1547615,399162, 1665168, 1687685,3389345, 399177, 399169,
     357746, 387953, 406132, 436229, 979433
   ],extra:974958},
-  2:{album:3787292,cover:'orr',hint:'오르 · 디아나 · 시저',order:[
+  2:{album:3787292,cover:'party/portraits/uros',hint:'우로스',order:[
     1953867, 2012639,2018572, 2328891, 2367184,2374084, 2475268
   ]},
-  3:{album:3793394,cover:'elena',hint:'엘레나 · 미로 · 아사나',order:[
+  3:{album:3793394,cover:'art/bosses/nipel',hint:'니펠',order:[
     2554665, 2625005, 2669615,2672444, 2714301, 2752481,2794742,
     2882233,2882242,3389051, 3037209,3037181, 3037224,3037197, 3193410, 3082645,
     3538570,3138055,3159287, 3240789, 3318006,3368778, 3362354, 3402346,3367088,
     3444831,3406668, 3530322,3453017, 3536186,3500994, 3572032, 3612045,
     3649652, 3686891, 3742691, 3855863
   ]},
-  4:{album:3910004,cover:'coffe',hint:'코페 · 두두 · 아이리스',order:[
+  4:{album:3910004,cover:'party/portraits/yomi',hint:'요미',order:[
     3907975, 3939716, 3971460, 4014401, 4055467
   ],extra:3879599}
 };
@@ -1970,9 +1970,9 @@ function theaterPage(part){
   if(!selected){
     const cards=theaterYears.map(({year,cover,hint,rows})=>{
       const badge='theater-year-'+year;
-      const image=cover?'./party/portraits/'+cover+'.webp':'./art/archive.webp?v=2';
+      const image=cover?'./'+cover+'.webp':'./art/archive.webp?v=2';
       return `<a class="menu-entry" href="#all/archive/theater/${year}">
-        <img src="${image}" alt="" width="92" height="60" decoding="async">
+        <span class="theater-portrait"><img src="${image}" alt="" width="92" height="60" decoding="async"></span>
         <span class="menu-text"><strong>${year}년차</strong> <small>${rows.length}편</small>${hint?`<span>${esc(hint)}</span>`:''}</span>
         ${arrivalBadge(badge,counts.get(badge))}${svg('next')}
       </a>`;

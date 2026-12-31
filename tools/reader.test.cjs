@@ -437,6 +437,15 @@ async function checkQuick(){
   click('theater-3971460');await settle();button('close');
   assert.equal(requests,1);
   sample.posts[2628374].checked='2020-01-01';
+  click('board');await settle();
+  assert.equal(screen.child.className,'quick-article');
+  assert.match(screen.child.innerHTML,/2020\.01\.01 원문 수집/);
+  assert.ok(files[0].src);
+  button('close');
+  sample.posts[2628374].checked='2020-02-31';
+  click('board');await settle();assert.match(screen.child.src,/2628374#container$/);
+  button('close');
+  delete sample.posts[2628374];
   click('board');await settle();assert.match(screen.child.src,/2628374#container$/);
   button('close');
   console.log('빠른 보기·그림 우선순위·원문 전환·출처·오래된 자료와 전환 중 응답 검사 통과');

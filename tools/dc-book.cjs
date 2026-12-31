@@ -276,6 +276,10 @@ async function collectPages(queue,posts,{read=get,parsePage=extract,wait=sleep,w
   }
   return {ready,failed,deferred,stopped};
 }
+function validCheckDate(value){
+  return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&
+    Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+}
 // The catalogue reviewer can supply a public page it has already read.
 // Rebuild the data from allowlisted fields only. Never trust file names,
 // checked dates in the future, or a request to read another gallery.
@@ -285,9 +289,7 @@ function reviewedPages(bundle,allowed,posts,today=stamp()){
   for(const [no,p] of Object.entries(bundle.posts)){
     if(!allowed.has(no)||posts[no]?.checked>=p?.checked)continue;
     const fail=()=>{throw Error(no+' 검토 자료 형식 오류')};
-    if(p?.no!==no||typeof p.checked!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.checked)||
-       !(Date.parse(p.checked)<=Date.parse(today))||new Date(p.checked).toISOString().slice(0,10)!==p.checked)fail();
-    if(Date.parse(p.checked)<=Date.parse(today)-7*86400000)continue;
+    if(p?.no!==no||!validCheckDate(p.checked)||p.checked>today)fail();
     const {title,author,date,checked}=p;
     if(![title,author,date].every(x=>typeof x==='string'&&x.trim()&&x.length<=500)||
        !/^\d{4}\.\d{2}\.\d{2}$/.test(date)||!Array.isArray(p.blocks)||p.blocks.length>6000)fail();
@@ -332,7 +334,9 @@ async function run(dir){
   const book=fs.existsSync(target)?JSON.parse(fs.readFileSync(target,'utf8')):{posts:{}};
   migrateVideoLabels(book);
   const previous=book.posts;
-  const posts=Object.fromEntries(Object.entries(previous).filter(([no,p])=>allowed.has(no)&&p.no===no));
+  // Keep the last successful copy and its media until excluded or confirmed gone.
+  const posts=Object.fromEntries(Object.entries(previous).filter(([no,p])=>
+    allowed.has(no)&&p?.no===no&&validCheckDate(p.checked)));
   let good=0,blocked=0;
   const pending=path.join(dir,'pending.json');
   const bundle=fs.existsSync(pending)?JSON.parse(fs.readFileSync(pending,'utf8')):{version:1,posts:{}};
@@ -393,7 +397,6 @@ async function run(dir){
   }
   if(Object.keys(pendingPosts).length)fs.writeFileSync(pending,JSON.stringify({version:1,posts:pendingPosts})+'\n');
   else if(fs.existsSync(pending))fs.unlinkSync(pending);
-  for(const [no,p] of Object.entries(posts))if(!(Date.parse(p.checked)>Date.now()-7*86400000))delete posts[no];
   const used=new Set(Object.values(posts).flatMap(p=>p.blocks.map(b=>b.file).filter(Boolean)));
   if(Object.keys(partial).length){
     for(const saved of Object.values(partial))for(const b of saved)used.add(b.file);

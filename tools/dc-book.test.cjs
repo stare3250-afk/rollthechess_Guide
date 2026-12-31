@@ -15,7 +15,9 @@ test('공개 검토 자료는 수록 번호만 허용하고 원격 파일명이�
   delete copy.blocks[0].src;
   assert.equal(p.blocks[0].src,source);
   assert.deepEqual(read(p,{17:{checked:'2026-12-30'}}),[]);
-  assert.deepEqual(read({...p,checked:'2026-12-23'}),[]);
+  const delayed={...p,checked:'2026-12-23'};
+  assert.deepEqual(read(delayed)[0][2],delayed);
+  assert.deepEqual(read(delayed,{17:p}),[]);
   for(const bad of [{no:'11'},{checked:'2027-01-01'},{blocks:[]},{blocks:[{file:'../../name.webp'}]},
     {blocks:[{src:'https://example.org/viewimage.php'}]},{blocks:[{src:source+'&token=1'}]},
     {blocks:[{line:[{text:'글',href:'javascript:alert(1)'}]}]}])assert.throws(()=>read({...p,...bad}));
@@ -36,6 +38,25 @@ test('검토한 글을 추가할 때 원문 재요청 없이 기존 본문을 �
   assert.equal(result.status,0,result.stderr);
   assert.equal(fs.existsSync(pending),false);
   assert.deepEqual(JSON.parse(fs.readFileSync(target)).posts,{...posts,[no]:next});
+});
+test('403으로 갱신이 멈춰도 오래된 본문·확인일·이미지는 보존하고 제외 자료만 정리한다',t=>{
+  const {spawnSync}=require('node:child_process');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'retained-')),dir=path.join(root,'reader-data');
+  const media=path.join(dir,'media'),target=path.join(dir,'book.json');
+  fs.mkdirSync(media,{recursive:true});t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const saved={no:'3877086',checked:'2020-01-01',title:'편지',author:'작가',date:'2019.12.31',
+    blocks:[{line:[{text:'본문'}]},{file:'a'.repeat(32)+'.webp',w:120,h:80}]};
+  const removed={...saved,no:'3202523',blocks:[{file:'b'.repeat(32)+'.webp',w:120,h:80}]};
+  const posts={[saved.no]:saved,[removed.no]:removed};
+  for(const p of Object.values(posts))fs.writeFileSync(path.join(media,p.blocks.at(-1).file),'image');
+  fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:2,posts}));
+  const code="global.fetch=async()=>new Response(null,{status:403,headers:{'cf-mitigated':'challenge'}});"+
+    "process.argv=['node',require.resolve('./dc-book.cjs'),process.argv[1]];require('node:module').runMain()";
+  const result=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',env:{...process.env,GITHUB_STEP_SUMMARY:'',ONLY_MISSING:'true'}});
+  assert.equal(result.status,2,result.stderr);
+  assert.match(result.stderr,/HTTP 403/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(target)).posts,{[saved.no]:saved});
+  assert.deepEqual(fs.readdirSync(media),[saved.blocks[1].file]);
 });
 test('갱신일은 원문 제목·본문·그림이 달라진 한국 날짜만 기록',()=>{
   const now=Date.parse('2026-12-24T15:01:00Z');
@@ -107,11 +128,11 @@ test('연속 403은 첫 거부부터 집계하고 남은 번호는 미시도로 
   assert.equal(Object.keys(r.posts).length,4);
 });
 test('개별 거부는 기존 자료를 유지하고 다른 공개 글은 수집한다',async()=>{
-  const r=await simulate([403,200,403,404,200]);
+  const r=await simulate([403,200,403,404,200,410]);
   assert.deepEqual(r.ready.map(x=>x[0]),['101','104']);
   assert.deepEqual(r.failed,['100','102']);
   assert.equal(r.stopped,false);
-  assert.ok(r.posts['100']&&!r.posts['103']);
+  assert.ok(r.posts['100']&&!r.posts['103']&&!r.posts['105']);
 });
 test('인증과 속도 제한은 즉시 중단해도 먼저 읽은 본문은 보존한다',async()=>{
   for(const status of [401,429]){

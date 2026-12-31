@@ -56,8 +56,11 @@ const quickBook=(()=>{
     else setTimeout(load,450);
   }
   function valid(p,no){
+    // The date identifies the last successful check. The published index controls removal.
     return p?.no===no&&typeof p.title==='string'&&typeof p.author==='string'&&
-      Date.parse(p.checked)>Date.now()-7*86400000&&Array.isArray(p.blocks)&&
+      typeof p.checked==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.checked)&&
+      Number.isFinite(Date.parse(p.checked))&&new Date(p.checked).toISOString().slice(0,10)===p.checked&&
+      Array.isArray(p.blocks)&&
       p.blocks.length>0&&p.blocks.length<=6000&&p.blocks.every(b=>
         b.original===true||(/^[a-f0-9]{32}\.webp$/.test(b.file)&&Number.isInteger(b.w)&&b.w>0&&Number.isInteger(b.h)&&b.h>0)||
         (Array.isArray(b.line)&&b.line.every(s=>typeof s.text==='string')));

@@ -119,7 +119,7 @@ async function httpError(res){
 // No external link is followed. Only the constructed article URL and vetted
 // gallery image hosts are fetched. Bound both download and decoded size.
 async function get(url,referer){
-  const res=await fetch(url,{signal:AbortSignal.timeout(12000),redirect:'manual',
+  const res=await fetch(url,{signal:AbortSignal.timeout(referer?45000:12000),redirect:'manual',
     headers:{'user-agent':'RollthechessGuide/1.0 (+https://stare3250-afk.github.io/rollthechess_Guide/)',
       accept:referer?'image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8':'text/html,application/xhtml+xml;q=0.9',
       'accept-language':'ko-KR,ko;q=0.9',...(referer?{referer}:{})}});
@@ -181,39 +181,46 @@ async function images(post,old,dir,read=get,wait=sleep){
     if(!groups.has(key))groups.set(key,{key,src,blocks:[]});
     groups.get(key).blocks.push(block);
   }
-  const pending=[];
-  let stop;
-  async function save(){
-    const {key,blocks,result}=pending.shift();
-    const {input,error}=await result;
-    if(stop)throw stop;
+  let stop,encoding=Promise.resolve();
+  const active=new Set(),retry=[];
+  async function download(group,repeated){
+    const {key,src,blocks}=group;
     try{
-      if(error)throw error;
-      const {data,...out}=await encode(input);
-      fs.writeFileSync(path.join(dir,out.file),data);
-      for(const b of blocks)Object.assign(b,{key,...out});
+      const dataIn=await read(src,article(post.no));
+      // Older, high-resolution pictures can be slow. Let other transfers
+      // finish while waiting for one, without decoding animations in parallel.
+      const save=encoding.then(async()=>{
+        const {data,...out}=await encode(dataIn);
+        fs.writeFileSync(path.join(dir,out.file),data);
+        for(const b of blocks)Object.assign(b,{key,...out});
+      });
+      encoding=save.catch(()=>{});
+      await save;
     }catch(err){
+      if(err.stop||[401,403,429].includes(err.status)){stop=err;return}
       if(/pixel limit|그림 크기 초과|변환 크기 초과|WebP.*limit/i.test(err.message)){
         console.warn(post.no,'큰 그림은 원문 연결',err.message);
         for(const b of blocks){b.original=true;b.large=true}
+      }else if(!repeated&&(err.name==='TimeoutError'||err.status>=500)){
+        retry.push(group);
       }else missing.push(err.message);
     }
   }
-  async function download(src){
-    try{return {input:await read(src,article(post.no))}}
-    catch(error){
-      if(error.stop||[401,403,429].includes(error.status))stop=error;
-      return {error};
+  async function transfer(batch,repeated){
+    for(const group of batch){
+      if(active.size===5)await Promise.race(active);
+      if(stop)break;
+      await wait(450);
+      if(stop)break;
+      const task=download(group,repeated);
+      active.add(task);
+      task.finally(()=>active.delete(task));
     }
-  }
-  for(const group of groups.values()){
-    if(pending.length===3)await save();
+    await Promise.all(active);
     if(stop)throw stop;
-    await wait(450);
-    if(stop)throw stop;
-    pending.push({...group,result:download(group.src)});
   }
-  while(pending.length)await save();
+  await transfer(groups.values(),false);
+  if(retry.length)await transfer(retry,true);
   // Do not replace a working version with an incomplete image set.
   if(missing.length)throw Error('이미지 '+missing.length+'장 실패 ('+missing[0]+')');
 }
@@ -304,6 +311,18 @@ function reviewedPages(bundle,allowed,posts,today=stamp()){
   }
   return ready;
 }
+// Keep only content-addressed WebP files for attachments still in the queue.
+// Incomplete posts are never placed in the reader index.
+function partialImages(post,blocks,media){
+  const keys=new Set(post.blocks.filter(b=>b.src).map(b=>digest(b.src)));
+  const saved=new Map();
+  for(const {key,file,w,h} of blocks){
+    if(!keys.has(key)||!pic.test(file)||!Number.isSafeInteger(w)||w<=0||
+       !Number.isSafeInteger(h)||h<=0||!fs.existsSync(path.join(media,file)))continue;
+    saved.set(key,{key,file,w,h});
+  }
+  return [...saved.values()];
+}
 async function run(dir){
   if(!path.isAbsolute(dir)||path.basename(dir)!=='reader-data')throw Error('reader-data 전용 경로 필요');
   const media=path.join(dir,'media'),target=path.join(dir,'book.json');
@@ -319,6 +338,9 @@ async function run(dir){
   const bundle=fs.existsSync(pending)?JSON.parse(fs.readFileSync(pending,'utf8')):{version:1,posts:{}};
   const reviewed=reviewedPages(bundle,allowed,posts);
   const pendingPosts=Object.fromEntries(reviewed.map(([no])=>[no,bundle.posts[no]]));
+  const progress=path.join(dir,'partial.json');
+  const previousPart=fs.existsSync(progress)?JSON.parse(fs.readFileSync(progress,'utf8')):{};
+  const partial={};
   let pauseMedia=false,stopped=false;
   // Leave time for the workflow to publish completed posts before its deadline.
   const deadline=Date.now()+24*60*1000;
@@ -329,8 +351,11 @@ async function run(dir){
   async function publish(ready){
     for(const [no,id,post] of ready){
       if(Date.now()>=deadline)pauseMedia=true;
+      const input=pendingPosts[no];
+      const kept=input?partialImages(input,previousPart[no]||[],media):[];
+      const cache=kept.length?{blocks:[...(posts[no]?.blocks||[]),...kept]}:posts[no];
       try{
-        await images(post,posts[no],media,pauseMedia?async()=>{throw paused}:get);
+        await images(post,cache,media,pauseMedia?async()=>{throw paused}:get);
         if(post.blocks.some(b=>b.large)&&!post.blocks.some(b=>b.file||b.line))throw Error('원문에서만 열리는 그림');
         posts[no]={...post,checked:post.checked||stamp(),revised:revisionDay(posts[no],post)};
         delete pendingPosts[no];
@@ -338,6 +363,10 @@ async function run(dir){
         good++;
         if(post.blocks.some(b=>b.file))blocked=0;
       }catch(err){
+        if(input){
+          const saved=partialImages(input,[...kept,...post.blocks],media);
+          if(saved.length)partial[no]=saved;
+        }
         if(err.deferred){deferred.push(no);continue}
         failed.push(no);console.warn(no,id,'그림',err.message);
         if(err.stop||[401,429].includes(err.status)||(err.status===403&&++blocked>=2))pauseMedia=true;
@@ -366,6 +395,10 @@ async function run(dir){
   else if(fs.existsSync(pending))fs.unlinkSync(pending);
   for(const [no,p] of Object.entries(posts))if(!(Date.parse(p.checked)>Date.now()-7*86400000))delete posts[no];
   const used=new Set(Object.values(posts).flatMap(p=>p.blocks.map(b=>b.file).filter(Boolean)));
+  if(Object.keys(partial).length){
+    for(const saved of Object.values(partial))for(const b of saved)used.add(b.file);
+    fs.writeFileSync(progress,JSON.stringify(partial)+'\n');
+  }else if(fs.existsSync(progress))fs.unlinkSync(progress);
   for(const name of fs.readdirSync(media))if(pic.test(name)&&!used.has(name))fs.unlinkSync(path.join(media,name));
   fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:book.revisionPolicy,posts})+'\n');
   const missing=[...allowed.keys()].filter(no=>!posts[no]);
@@ -378,4 +411,4 @@ async function run(dir){
   if(stopped||pauseMedia||missing.length||Object.keys(pendingPosts).length||(failed.length&&!good))process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,reviewedPages};
+module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,reviewedPages,partialImages};

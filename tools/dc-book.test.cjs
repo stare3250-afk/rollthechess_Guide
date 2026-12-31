@@ -187,20 +187,20 @@ test('정정 대상과 글 번호가 같아도 실제로 내용이 바뀌었으�
   assert.equal(post.revised,'2026-12-26');
   assert.equal(book.revisionPolicy,2);
 });
-test('그림 다운로드를 세 장으로 제한하고 순서·간격·중복을 유지한다',async t=>{
+test('그림 다운로드를 다섯 장으로 제한하고 순서·간격·중복을 유지한다',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'reader-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const buf=fs.readFileSync(path.join(__dirname,'../art/guides/board.webp'));
-  const blocks=[1,2,3,4,5,3].map(i=>({src:source+i}));
+  const blocks=[1,2,3,4,5,3,6].map(i=>({src:source+i}));
   const waits=[];let active=0,peak=0;
   await images({no:'10',blocks},null,dir,async url=>{
     peak=Math.max(peak,++active);
     await new Promise(r=>setTimeout(r,url.endsWith('1')?30:5));
     active--;return buf;
   },async ms=>waits.push(ms));
-  assert.equal(peak,3);
-  assert.deepEqual(waits,[450,450,450,450,450]);
-  assert.equal(new Set(blocks.map(b=>b.key)).size,5);
+  assert.equal(peak,5);
+  assert.deepEqual(waits,[450,450,450,450,450,450]);
+  assert.equal(new Set(blocks.map(b=>b.key)).size,6);
   assert.deepEqual(blocks[2],blocks[5]);
   assert.ok(blocks.every(b=>b.file&&b.w&&b.h&&!b.src));
 });
@@ -211,4 +211,25 @@ test('그림 요청을 거절하면 이후 첨부를 요청하지 않는다',asy
     calls++;throw Object.assign(Error('제한'),{status:403});
   },()=>new Promise(r=>setImmediate(r))),/제한/);
   assert.equal(calls,1);
+});
+test('느린 그림만 다시 받고 미완료 글은 변환한 그림을 이어 쓴다',async t=>{
+  const {partialImages}=require('./dc-book.cjs');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'reader-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const buf=fs.readFileSync(path.join(__dirname,'../art/guides/board.webp'));
+  const fresh=()=>({no:'27',blocks:[{src:source},{src:source+'2'}]});
+  const post=fresh(),calls=[];
+  await assert.rejects(images(post,null,dir,async url=>{
+    calls.push(url);
+    if(url===source)throw new DOMException('timeout','TimeoutError');
+    return buf;
+  },async()=>{}),/이미지 1장 실패/);
+  assert.deepEqual(calls,[source,source+'2',source]);
+  const kept=partialImages(fresh(),[...post.blocks,{...post.blocks[1],file:'../board.webp'}],dir);
+  assert.equal(kept.length,1);
+  assert.equal(partialImages({blocks:[{src:source}]},kept,dir).length,0);
+  const done=fresh();
+  await images(done,{blocks:kept},dir,async src=>{calls.push(src);return buf},async()=>{});
+  assert.equal(calls.length,4);assert.equal(calls.at(-1),source);
+  assert.ok(done.blocks.every(b=>b.file));
 });

@@ -82,6 +82,19 @@ function validate(data){
   audiences.add(archive.id);
   requireThat(new Set(indexGroups.map(g=>g.cover)).size===indexGroups.length,'분류 표지 중복');
   const images=new Map();
+  function validateImage(g){
+    if('imageX' in g){
+      requireThat(Number.isInteger(g.imageX)&&g.imageX>=0&&g.imageX<=100,'이미지 위치 확인 '+g.id);
+      const src=path.join(root,'art','guides',g.id+'.webp');
+      requireThat(fs.existsSync(src),'공략 이미지 누락 '+g.id);
+      const bytes=fs.readFileSync(src);
+      requireThat(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'&&
+        bytes.readUInt32LE(4)===bytes.length-8,'WebP 형식 확인 '+g.id);
+      const key=bytes.toString('base64');
+      requireThat(!images.has(key),'같은 이미지 중복 '+images.get(key)+' / '+g.id);
+      images.set(key,g.id);
+    }
+  }
   for(const table of [topics,sections])for(const [k,v] of Object.entries(table))
     requireThat(slug(k)&&validText(v),'분류 확인 '+k);
   for(const row of [...entries,...official,...chapters,...letters,...bosses,...legacyBosses]){
@@ -110,17 +123,7 @@ function validate(data){
     if('basis' in g)requireThat(validText(g.basis),'기준 시점 확인 '+g.id);
     if('date' in g)requireThat(validPostDate(g.date),'공략 작성일 확인 '+g.id);
     if('edition' in g)requireThat(g.edition==='./guides/'+g.id+'.html'&&fs.existsSync(path.join(root,g.edition)),'공략 편집본 확인 '+g.id);
-    if('imageX' in g){
-      requireThat(Number.isInteger(g.imageX)&&g.imageX>=0&&g.imageX<=100,'이미지 위치 확인 '+g.id);
-      const src=path.join(root,'art','guides',g.id+'.webp');
-      requireThat(fs.existsSync(src),'공략 이미지 누락 '+g.id);
-      const bytes=fs.readFileSync(src);
-      requireThat(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'&&
-        bytes.readUInt32LE(4)===bytes.length-8,'WebP 형식 확인 '+g.id);
-      const key=bytes.toString('base64');
-      requireThat(!images.has(key),'같은 이미지 중복 '+images.get(key)+' / '+g.id);
-      images.set(key,g.id);
-    }
+    validateImage(g);
     if('checked' in g)requireThat(/^\d{4}-\d{2}-\d{2}$/.test(g.checked)&&
       new Date(g.checked).toISOString().slice(0,10)===g.checked,'확인일 오류 '+g.id);
     if('inline' in g){
@@ -140,6 +143,7 @@ function validate(data){
     requireThat(ids.has(parent),'모음글 누락 '+parent);
     for(const r of rows){
       requireThat(slug(r.id)&&!ids.has(r.id),'목차 ID 확인 '+r.id);
+      validateImage(r);
       if(parent==='pve'){
         requireThat(linkKey(r.url)==='dc/rollthechess/'+r.id.slice(4)&&r.id.startsWith('pve-'),'보스 글 번호 확인 '+r.id);
         requireThat([r.mode,r.tags].every(validText),'보스 분류·검색어 확인 '+r.id);

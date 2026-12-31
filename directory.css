@@ -841,3 +841,26 @@ html[data-theme=dark] .starter-nav button[aria-current]{color:#1e1923;background
   .starter-nav a{margin-left:0}
   :is(#content,.paper-turn,.leaving-list) .starter-cards .paired-actions a{font-size:12px;padding-inline:6px}
 }
+
+/* The same preview follows a post from New guides into the lists and history. */
+:is(#content,.paper-turn,.leaving-list) .guide-cast{
+  display:flex;overflow:hidden;isolation:isolate;
+  background:linear-gradient(135deg,#d6eaf9,#fce8d7)
+}
+.guide-cast img{display:block;min-width:0;flex:1 1 0;width:100%;height:100%;object-fit:cover;object-position:50% 27%}
+.guide-cast img+img{border-left:1px solid #ffffffaa}
+html[data-theme=dark] #content .guide-cast{background:linear-gradient(135deg,#394971,#594362)}
+.guide-art[data-preview]:is([src$="/arena.webp"],[src$="/clone.webp"]){object-position:15% 55%}
+.pin-image>.guide-cast{width:100%;height:100%;min-height:0}
+.reading-row .guide-art{width:32px;height:32px}
+.arrival-links small{display:grid;justify-items:center;gap:3px;text-align:center;word-break:keep-all}
+.arrival-links .guide-art{width:60px;height:34px;border-radius:6px}
+#content .result.boss-line>a{gap:12px}
+.boss-line>a>.guide-art{width:74px;height:47px}
+.note-row .guide-art{width:61px;height:39px}
+@media(max-width:700px){
+  .arrival-links .guide-art{width:49px;height:30px}
+  #content .result.boss-line>a{gap:8px}
+  .boss-line>a>.guide-art{width:clamp(43px,13vw,60px);height:38px}
+  .note-row .guide-art{width:42px;height:34px}
+}

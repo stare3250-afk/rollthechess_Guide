@@ -385,7 +385,7 @@ function additionsPanel(list){
       lastDay=g.added;
       lines.push(`<h3><time datetime="${lastDay}">${lastDay.slice(5).replace('-','.')} 추가</time></h3>`);
     }
-    lines.push(`<a ${guideLink(g)}${g.parent==='pve'?' data-original':''}><small>${esc(additionLabel(g))}</small><span>${esc(g.title)}</span><b class="arrival-read"${unreadArrival(g)?' hidden':''}>읽음</b>${svg('next')}</a>`);
+    lines.push(`<a ${guideLink(g)}${g.parent==='pve'?' data-original':''}><small>${guidePreview(g)}${esc(additionLabel(g))}</small><span>${esc(g.title)}</span><b class="arrival-read"${unreadArrival(g)?' hidden':''}>읽음</b>${svg('next')}</a>`);
   }
   return `<details class="arrival-note">
     <summary><strong>새 공략 <b${unread.length?'':' hidden'}>${unread.length}</b></strong><span>${unread.length?esc(unread[0].title):'모두 읽음'}</span>${svg('next')}</summary>
@@ -557,7 +557,7 @@ function pinShelf({picks,mixed,hasSaved}=shelfSelection()){
       const copy=mobile?.matches?title:`<div class="entry-copy">${title}${hint?'<small>'+esc(hint)+'</small>':''}</div>`;
       return `<article class="pin ${ribbonTheme(g)}">
         <a ${id==='macro'&&inlineLinks.has(id)?'data-guide="macro" data-pair href="#topic/start/newbie"':guideLink(g)} title="${esc(g.title)}">
-          <span class="pin-image">${illustration(g,true)||shortcutIcon(id)||supplement(g)||svg('home')}</span>
+          <span class="pin-image">${illustration(g,true)||shortcutIcon(id)||guidePreview(g)}</span>
           ${copy}${stamps(g,true)}
         </a>
         <button type="button" class="ribbon" data-id="${id}" title="${markLabel(g)}" aria-label="${markLabel(g)}" aria-pressed="${saved.has(id)}">${svg('mark')}</button>
@@ -573,7 +573,7 @@ function recentList(){
       const g=byId.get(id),topic=g.topics[0];
       const color=['start','daily','story'].includes(topic)?0:['hero','growth','tools'].includes(topic)?1:2;
       return `<a class="recent-item shade-${color}" ${guideLink(g)}>
-        ${illustration(g)}<div><span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong>${stamps(g,true)}</div>${svg('out')}</a>`;
+        ${guidePreview(g)}<div><span>${esc(topics[topic])}</span><strong>${esc(g.title)}</strong>${stamps(g,true)}</div>${svg('out')}</a>`;
     }).join('')}</section>`;
 }
 // Never let a failed feed request block the notebook or replace its local snapshot.
@@ -899,7 +899,7 @@ function filterReading(panel){
   const list=panel.querySelector('.reading-list');
   list.innerHTML=rows.map(g=>`<div class="reading-row">
     <a ${guideLink(g)}>
-      <span class="reading-info">
+      ${g.parent==='treasure'||g.imageX!=null?guidePreview(g):''}<span class="reading-info">
         <strong>${esc(g.short)}</strong>
         <span class="reading-meta">${stamps(g,true)}${g.parent==='treasure'?`<small>${esc(letterSource(g.url))}</small>`:''}</span>
       </span>${svg('out')}</a>
@@ -945,7 +945,7 @@ function guideNotes(parent,notes){
     const audience=audiences.get(g.audience);
     return `<div class="note-row">
       <a ${guideLink(g)}>
-        ${supplementPicture(g)}
+        ${(g.imageX==null&&supplementPicture(g))||guidePreview(g)}
         <span class="note-text"><span class="note-title"><span class="audience-tag ${audience.picture}">${esc(audience.label)}</span>${esc(g.title)}</span>
           <span class="note-summary">${esc(g.summary).replace(/ · (\d{4}\.\d{2})$/, ' <span class="note-date">· $1</span>')}</span>${stamps(g)}</span>
         ${svg('out')}
@@ -975,11 +975,6 @@ function guideRows(list,scope=''){
     const row=item(g,scope==='study'?g.no:0,scope);
     return attached.has(g.id)?`<div class="guide-bundle">${row}${guideNotes(g,attached.get(g.id))}</div>`:row;
   }).join('');
-}
-function supplement(g){
-  if(!g.parent)return '';
-  const type=g.part?({level:'연재',treasure:'편지',pve:'보스'})[g.parent]:g.topics.includes('pc')?'PC':g.topics.includes('tools')?'도구':'보충';
-  return `<span class="extra-tag ${audiences.get(g.audience).picture}">${type}</span>`;
 }
 // A row has one short label, but stays in every applicable topic filter.
 // Topic IDs are shared with the menu, including for newly added articles.
@@ -1029,8 +1024,9 @@ function item(g,n=0,scope='',includePanel=true){
   const labelled=lesson?' data-lesson':label?' data-labelled':'';
   const summary=lesson&&starterHints[g.id]||g.summary;
   const art=illustration(g);
-  const picture=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplementPicture(g,!!label);
-  const thumb=label?`<span class="list-side">${picture}</span>`:picture||supplement(g);
+  const picture=art?`<span class="thumb">${art}${num}</span>`:num||shortcutIcon(g.id)||supplementPicture(g,!!label)||
+    `<span class="thumb">${guidePreview(g)}</span>`;
+  const thumb=label?`<span class="list-side">${picture}</span>`:picture;
   const alternative=inlineLinks.get(g.id);
   if(alternative){
     const external=sourceKind(g);
@@ -1179,7 +1175,7 @@ function bossRow(g){
   const type=g.stat?'통계':g.memo?'일반':'공략';
   return `<div class="result boss-line">
     <a ${guideLink(g)} data-original title="${g.basis?esc(g.basis)+' · ':''}디시 원문 새 탭에서 열기">
-      <div><span class="boss-title"><span class="boss-type" data-tone="${g.stat?'stats':g.memo?'memo':'pve'}">${type}</span><strong>${esc(g.title)}</strong></span>
+      ${guidePreview(g)}<div><span class="boss-title"><span class="boss-type" data-tone="${g.stat?'stats':g.memo?'memo':'pve'}">${type}</span><strong>${esc(g.title)}</strong></span>
         <span class="bydate"><span class="boss-source">디시 원문${svg('out')}</span>
           <span>${esc(g.author)}</span>
           <time data-revision="${g.id}"${currentEntry(g.id)?' datetime="'+currentEntry(g.id).date+'"':' hidden'}>${revisionText(currentEntry(g.id))}</time>
@@ -1601,6 +1597,82 @@ const menuImages={
   external:{tools:'guides/pick',posts:'guides/artifact'},
   pve:{frontier:'bosses/r41',clash:'bosses/cerberus',clash2:'bosses/cover',abyss:'guides/abyss'}
 };
+// Resolve once per article. Keep URLs local and independent of reader-data,
+// so even a new video-only post has a thumbnail on the first render.
+const articleCovers=new Map();
+for(const [id,menus] of submenus){
+  for(const menu of menus){
+    const cover=menuImages[id]?.[menu.id];
+    if(cover)for(const g of menu.rows)articleCovers.set(g.id,cover);
+  }
+}
+for(const {groups} of pveModes.values()){
+  for(const group of groups)if(group.art){
+    for(const g of group.rows)articleCovers.set(g.id,'bosses/'+group.art);
+  }
+}
+const topicCovers={
+  start:'guides/beginner',daily:'guides/tasks',story:'guides/story',hero:'guides/pick',
+  growth:'guides/level',battle:'guides/artifact',base:'guides/headquarters',
+  money:'guides/currency',tools:'guides/utilities',pc:'guides/adventure'
+};
+function namedPortraits(g){
+  // A free-text tag may mention counters or unrelated search terms.
+  // Use complete names and known aliases in the displayed title only.
+  const title=g.short||g.title;
+  if(!title)return [];
+  if(g.parent==='treasure'){
+    const hero=heroIndex.get(clean(title));
+    return hero?[hero.slug]:[];
+  }
+  if(/안\s*쓰|없이|제외|뺀\s|빼고|미사용/.test(title))return [];
+  const names=new Set();
+  const text=title.replace(/마에스트로\s+2호/g,'마에스트로2호').replace(/시온\s+더\s+다크불릿/g,'시온더다크불릿');
+  for(const word of text.match(/[가-힣a-zA-Z0-9]+(?:\([가-힣a-zA-Z0-9]+\)[가-힣]*)?/g)||[]){
+    const token=clean(word);
+    const base=token.replace(/(?:이만|으로|에게|한테|이랑|에서|의|가|이|는|은|을|를|과|와|로|랑|만|도|a[0-9]+)$/,'');
+    const name=heroIndex.has(token)?token:base;
+    const hero=heroIndex.get(name);
+    if(hero&&name.length>=2&&name!=='캐시')names.add(hero.slug);
+    if(names.size===2)break;
+  }
+  return [...names];
+}
+function subjectCover(g){
+  if(g.parent==='level')return 'guides/level';
+  if(g.parent==='treasure')return 'guides/treasure';
+  if(/생산 랩/.test(g.title))return 'lab';
+  if(g.archiveGroup==='event')return 'archive';
+  const menu=articleCovers.get(g.id);
+  if(menu&&(g.audience==='pve'||g.audience==='contents'||g.archiveGroup))return menu;
+  if(/패키지/.test(g.title))return 'shortcuts/package';
+  if(/보드|황크/.test(g.title))return 'guides/board';
+  if(/왕사탕|도시락/.test(g.title))return 'guides/lunch';
+  if(/스펠|카드 강화/.test(g.title))return 'guides/spell';
+  if(/침략/.test(g.title))return 'invasion-party';
+  return menu||topicCovers[g.topics?.[0]];
+}
+const previewCache=new WeakMap();
+function guidePreview(entry){
+  const g=byId.get(entry.id)||entry;
+  if(g.imageX!=null)return illustration(g);
+  if(previewCache.has(g))return previewCache.get(g);
+  const preset=supplementArt.get(g.id)||listArt.get(g.id);
+  const shortcut=shortcutArt[g.id]?.file;
+  if(g.inline&&!preset&&!shortcut&&byId.has(g.parent))return guidePreview(byId.get(g.parent));
+  const portraits=preset||shortcut?[]:namedPortraits(g);
+  let html;
+  if(portraits.length){
+    const faces=portraits.map(slug=>`<img src="./party/portraits/${esc(slug)}.webp" alt="" loading="lazy" decoding="async">`);
+    html=`<span class="guide-art guide-cast" aria-hidden="true">${faces.join('')}</span>`;
+  }else{
+    const art=preset||subjectCover(g)||'guides/beginner';
+    const src=shortcut?'shortcuts/'+shortcut:art+'.webp'+(art==='archive'?'?v=2':art==='guides/board'?'?v=49':'');
+    html=`<img class="guide-art" data-preview src="./art/${esc(src)}" alt="" loading="lazy" decoding="async">`;
+  }
+  previewCache.set(g,html);
+  return html;
+}
 const menuHints={
   advanced:{board:'황크 효율 · 치명타 배분',growth:'랭크작 · 왕사탕 도시락',battle:'공격력 감소 · 생존 비교'},
   common:{daily:'매일 챙길 보상과 할 일',money:'엘리프 · 골드 · 패키지',tools:'스킬 비교 · 침략 도우미',pc:'화면 멈춤 · 바로 실행',story:'스토리맵 제작자 안내'},
@@ -2733,7 +2805,7 @@ mobile && window.addEventListener('resize',onScroll);
 
 // Reserve the image's final size. On a failed request keep the notebook
 // illustration in place, even when the browser supplies a broken-image glyph.
-const paperImages='.cover-photo img, .guide-art, .guide-photo img, .starter-art img';
+const paperImages='.cover-photo img, .guide-art, .guide-cast img, .guide-photo img, .starter-art img';
 content.addEventListener('error',e=>{
   const img=e.target;
   if(img.matches?.(paperImages)&&!img.hasAttribute('data-fallback')){

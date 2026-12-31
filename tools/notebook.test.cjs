@@ -106,9 +106,46 @@ const artGuides=Array.from(run('directoryEntries.filter(g=>g.imageX!=null).map(g
 assert.deepEqual(artIds(covers),['pick']);
 assert.deepEqual(artIds(run('pinShelf()')),Array.from(run('catalog.suggestions')));
 assert.deepEqual(artIds(run('results("평농")')),['farm']);
-assert.deepEqual(artIds(front),['beginner',...run('catalog.suggestions')]);
+assert.deepEqual(artIds(front.replace(/<details class="arrival-note">[\s\S]*?<\/details>/g,'')),['beginner',...run('catalog.suggestions')]);
 assert.match(run('beginner()'),/tasks\.webp[^>]*><span class="number">09<\/span>/);
 assert.equal(run('illustration({id:"no-image"})'),'');
+// A freshly registered guide needs neither an external image URL nor reader-data.
+const fixedArtIds=html=>artIds(html.replace(/<img [^>]*\bdata-preview\b[^>]*>/g,''));
+{
+  const preview=run('guidePreview');
+  const added=Array.from(run('[...byId.values()].filter(g=>g.added)'));
+  const panel=run('additionsPanel')(added);
+  for(const g of run('byId.values()')){
+    const html=preview(g);
+    const images=[...html.matchAll(/<img [^>]*src="([^"]+)"[^>]*>/g)];
+    assert.ok(images.length>=1&&images.length<=2,g.id);
+    for(const [img,src] of images){
+      assert.match(src,/^\.\/(art|party\/portraits)\/[a-z0-9/-]+\.(?:webp|png)(?:\?v=\d+)?$/);
+      assert.ok(fs.existsSync(path.resolve(__dirname,'..',src.split('?')[0])),g.id+' '+src);
+      assert.match(img,/loading="lazy" decoding="async"/);
+    }
+    if(g.imageX!=null)assert.equal(html,run('illustration')(g));
+    if(!g.added)continue;
+    const link=panel.split('data-guide="'+g.id+'"')[1]?.split('</a>')[0];
+    assert.ok(link?.includes(html),g.id+' on Home');
+    if(!g.inline){
+      const row=run('item')(g,0,'index',false);
+      for(const [,src] of images)assert.ok(row.includes('src="'+src+'"'),g.id+' in list');
+    }
+  }
+  for(const {slug} of run('heroList'))
+    assert.ok(fs.existsSync(path.resolve(__dirname,'../party/portraits',slug+'.webp')),slug);
+  const sample=title=>preview({id:'sample-post',title,topics:['battle']});
+  assert.match(sample('슈팡과 크레페(맛들림)의 대전'),/shoupan\.webp.*crepe-tasteful\.webp/);
+  assert.match(sample('우억이만 믿고 가는 덱'),/ui-memory\.webp/);
+  assert.match(sample('왕르핀·왕르핀·슈팡·크레페'),/erpin-royale\.webp.*shoupan\.webp/);
+  assert.doesNotMatch(sample('왕르핀을 뺀 편성'),/portraits/);
+  assert.doesNotMatch(sample('캐시 상점'),/portraits/);
+  assert.match(preview({id:'sample-post',title:'슈팡',imageX:65}),/guides\/sample-post\.webp.*--focus:65%/);
+  assert.match(preview({id:'clone-4036194'}),/guides\/clone\.webp/);
+  assert.match(preview({id:'pve-3542620'}),/bosses\/meow\.webp/);
+  assert.match(preview({id:'arena-4023142'}),/guides\/arena\.webp/);
+}
 const linked=html=>Array.from(html.matchAll(/data-guide="([a-z0-9-]+)"/g),m=>m[1]);
 const cardIds=html=>Array.from(html.matchAll(/class="save" type="button" data-id="([a-z0-9-]+)"/g),m=>m[1]);
 // The label must lead to a filter that includes its own post, without
@@ -498,7 +535,7 @@ const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
 partitions.push(cardIds(activities),primaryRecords,cardIds(run('all("external")')));
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
 // The plain directory has no extra copy of any PvE guide.
-assert.deepEqual([...groups,'contents','archive'].flatMap(k=>artIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'adventure','board','spell'].sort());
+assert.deepEqual([...groups,'contents','archive'].flatMap(k=>fixedArtIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'adventure','board','spell'].sort());
 const photoFiles=html=>Array.from(html.matchAll(/class="guide-photo"><img src="\.\/art\/([^"]+)\.webp"/g),m=>m[1]);
 assert.deepEqual(photoFiles(run('beginner()')),['board/gate','board/crit']);
 assert.deepEqual(photoFiles(run('mobileStudy()')),['board/gate','board/crit']);

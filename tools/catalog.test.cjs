@@ -61,6 +61,7 @@ for(const mutate of [
   a=>a.guides.find(g=>g.id==='rank').archiveGroup='event',
   a=>a.guides.find(g=>g.id==='rank').audience='external',
   a=>a.indexGroups[0].rows[0][3]='missing',a=>a.guides[0].imageX=-1,
+  a=>a.bosses[0].imageX=101,a=>a.letters[0].imageX=-1,a=>a.chapters[0].imageX=50,
   a=>a.indexGroups[1].id='common',a=>a.indexGroups[1].rows[0][2]='#topic/build/newbie',
   a=>a.indexGroups[0].cover='missing',a=>a.indexGroups[0].cover=a.indexGroups[1].cover,
   a=>a.indexGroups[2].rows[0][2]='#topic/money/common',a=>a.indexGroups[0].rows[0][2]='abyss',

@@ -2,6 +2,31 @@
 
 게임 화면과 캐릭터의 권리는 에피드게임즈에 있습니다. 공략집에 수록된 글의 전투 화면에서 패턴을 알아보기 쉬운 한 장면씩 골랐습니다. 이미지 순서는 수록 시점의 공략집 자료 기준입니다.
 
+## [M.E.O.W 마그맛 가이드](https://gall.dcinside.com/rollthechess/3063100)
+
+- `meow-static.webp` — 1번째 이미지
+- `meow-sound.webp` — 4번째 이미지
+- `meow-reload.webp` — 5번째 이미지
+- `meow-laser.webp` — 7번째 이미지
+- `meow-drones.webp` — 6번째 이미지
+
+## [생존과 딜링을 챙기는 프론티어 먀오 공략(2차수정)](https://gall.dcinside.com/rollthechess/3630722)
+
+- `meow-team.webp` — 3번째 이미지
+
+## [볼청년용 프론티어 크레용사용 공략 (마그맛)(1차수정)](https://gall.dcinside.com/rollthechess/3805982)
+
+- `crayon-rift.webp` — 1번째 이미지
+- `crayon-truck.webp` — 2번째 이미지의 55번째 프레임
+- `crayon-charge.webp` — 3번째 이미지의 157번째 프레임
+- `crayon-range.webp` — 7번째 이미지
+
+## [크레용사용 마그맛2 in300 하위권 온몸비틀기 가이드](https://gall.dcinside.com/rollthechess/3810326)
+
+- `crayon-phase.webp` — 1번째 이미지의 145번째 프레임
+
+균열 색상과 상쇄 조건은 [크레용사용 균열 실험](https://gall.dcinside.com/rollthechess/3243907), 감전·분신·보호막의 발동 조건은 [사도 스킬 가이드](https://mediate1082.github.io/trickcal-guide/), 강화형 보스의 패턴은 [엘리아스 프론티어](https://www.namu.moe/w/트릭컬%20리바이브/콘텐츠/엘리아스%20프론티어)와 대조했습니다.
+
 ## [볼청년용 마그맛2 우로스 공략](https://gall.dcinside.com/rollthechess/3521788)
 
 - `uros-team.webp` — 1번째 이미지

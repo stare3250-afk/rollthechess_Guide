@@ -269,7 +269,7 @@ assert.ok(run('all("","pve")').includes('data-cover="pve" href="#all"'));
 assert.ok(run('results("보스 PvE")').includes('data-guide="pve" href="#all/pve"'));
 assert.deepEqual(linked(run('results("보스 PvE")')),['pve']);
 assert.deepEqual(linked(run('results("크브 저항컷 미달")')),['pve-4006020']);
-assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4053177','pve-4046410','pve-4043407','pve-4041280']);
+assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4053177','pve-4046410','pve-4043407','pve-4041280','pve-3955454','pve-3387691','pve-3385670']);
 assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'));
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
@@ -600,9 +600,9 @@ for(const id of ['newbie','advanced','common']){
   if(id!=='common')assert.ok(html.includes('art/scenes/'+id+'.webp'));
 }
 const r41=pvePage('frontier','r41');
-const r41Ids=['pve-4058885','pve-4053177','pve-4048814','pve-4046410','pve-4044848','pve-4043407','pve-4042310','pve-4041280','pve-4041053'];
+const r41Ids=['pve-4058885','pve-4053177','pve-4048814','pve-4046410','pve-4044848','pve-4043407','pve-4042310','pve-4041280','pve-4041053','pve-3955454','pve-3387691','pve-3385670'];
 assert.doesNotMatch(r41,/공략 준비 중/);
-assert.match(r41,/class="boss-total">9편/);
+assert.match(r41,/class="boss-total">12편/);
 assert.match(r41,/2026년 12월 정규 시즌 · 12\/31 10:59까지/);
 assert.match(r41,/<button data-seek aria-expanded="false"/);
 assert.deepEqual(linked(r41),r41Ids);
@@ -632,13 +632,33 @@ assert.match(crayon,/class="frontier-crayon"><img src="\.\/art\/bosses\/crayon-f
 assert.doesNotMatch(crayon,/crayon-clash\.webp/);
 assert.match(pvePage('clash','crayon'),/crayon-clash\.webp/);
 assert.doesNotMatch(pvePage('clash','crayon'),/crayon-frontier\.webp/);
-assert.deepEqual(linked(crayon),['pve-3822679','pve-2115550','pve-2103847','pve-2091848']);
+assert.deepEqual(linked(crayon),['pve-3822679','pve-3810326','pve-3805982','pve-3790561','pve-2115550','pve-2103847','pve-2091848']);
 assert.ok(!linked(run('results("치피저")')).includes('pve-3248061'));
 assert.ok(linked(run('results("치피저")')).includes('pve-4020888'));
 assert.ok(run('byId.has("pve-3248061")')); // Existing bookmarks still resolve.
 assert.match(crayon,/<strong>프론티어 크레용사용 패턴 정리<\/strong>/);
 assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
 assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);
+{
+  const old=['4053177','4043407','3521788','3933378'];
+  const added=['3805982','3810326','3790561','3630722','3618105','3648411',
+    '3387691','3385670','3955454','3943986','3936984','3934923'];
+  const expected=[...old,...added].map(n=>'pve-'+n).sort();
+  for(const query of ['마그맛2','마그맛 2','마그2','마2','마그맛 2단계']){
+    assert.deepEqual(linked(pveResults('frontier','common',query)).sort(),expected);
+    assert.deepEqual(linked(run('results("'+query+'")')).sort(),expected);
+  }
+  assert.deepEqual(linked(run('results("마2호")')),['letter-043']);
+  assert.deepEqual(linked(pveResults('frontier','','마그맛 1')).sort(),['pve-3542620','pve-4053177']);
+  assert.deepEqual(linked(pveResults('frontier','','마그맛 2 먀오')),['pve-3648411','pve-3630722','pve-3618105']);
+  assert.deepEqual(linked(pveResults('all','','크레용사용 마그2')),['pve-3810326','pve-3805982','pve-3790561']);
+  assert.deepEqual(linked(pveResults('frontier','','니펠 마2 파트라')),['pve-3943986']);
+  assert.deepEqual(linked(pveResults('frontier','','흑뉴아 마2 드론')).sort(),['pve-3387691','pve-4053177']);
+  assert.match(crayon,/균열.*트럭.*기 모으기/s);
+  const meow=pvePage('frontier','meow');
+  assert.match(meow,/정전기 60중첩.*기절시키는 음파/s);
+  assert.doesNotMatch(meow,/화염방사기를 쓰기 전에 막으세요/);
+}
 const uros=pvePage('frontier','uros');
 const urosIds=linked(uros);
 assert.match(uros,/data-banner="uros"/);

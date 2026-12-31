@@ -1162,12 +1162,18 @@ const searchText=g=>clean([g.title,g.tags,g.summary,g.basis,marks[statusOf(g)],s
   g.audience==='pve'?'보스':g.audience==='newbie'?'뉴비가이드 입문자 초보 초심자':g.audience==='advanced'?'숙련자 공략 고인물':g.audience==='contents'?'콘텐츠 컨텐츠 '+contentByGuide.get(g.id).name:g.audience==='common'?'공통 공용':''].join(' '));
 const terms = new Map(searchableGuides.map(g=>[g.id,searchText(g)]));
 for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(link));
+// Normalize before scoring as well as filtering. Keep the apostle 마- 2호 searchable.
+function normalizeMagma(text){
+  return text.normalize('NFKC').replace(/(?:마그맛?\s*|마)([12])(?!\d|\s*(?:페|호))(?:\s*단계)?/gu,' 마그맛$1 ').trim();
+}
 function bossMatch(g,text){
-  const forced=text.split(/\s+/).map(q=>bossKeys.get(clean(q))).find(Boolean);
+  // A level is metadata. Matching "2" against a date or phase would give unrelated rows.
+  const words=normalizeMagma(text).split(/\s+/).map(clean).filter(Boolean);
+  const forced=words.map(word=>bossKeys.get(word)).find(Boolean);
   if(forced&&!g.bossArt?.startsWith(forced))return false;
   const year=(g.date||g.basis||'').slice(0,4);
   const fields=[year&&year+'년',year&&year.slice(2)+'년',g.title,g.tags,g.author,g.mode,g.date,g.basis,g.memo?'일반':'공략'].join(' ');
-  return text.split(/\s+/).map(clean).filter(Boolean).every(t=>matchesWords(fields,t));
+  return words.every(t=>/^마그맛[12]$/.test(t)?g.magmaStages?.includes(Number(t.at(-1))):matchesWords(fields,t));
 }
 // Both the phone index and the notebook resolve the same saved IDs.
 const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mode,{
@@ -1179,13 +1185,13 @@ const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mo
 }]));
 const pveCount=groups=>groups.reduce((count,group)=>count+group.rows.length,0);
 const bossKeys=new Map(Object.entries({
- r41:['R41','흑뉴아','흑리뉴아'],meow:['MEOW','먀오','미야옹','야옹이'],crayon:['크래용사용','크레용사용','용사용'],uros:['우로스','E0','E0우로스'],nipel:['니펠','니펠죽음','죽음','초죽음'],lily:['릴1리','릴리','릴일리'],cerberus:['크브','크르브르스']
+ r41:['R41','흑뉴아','흑리뉴아'],meow:['MEOW','MEOWR41','먀오','미야옹','야옹이'],crayon:['크래용사용','크레용사용','용사용'],uros:['우로스','E0','E0우로스'],nipel:['니펠','니펠죽음','죽음','초죽음'],lily:['릴1리','릴리','릴일리'],cerberus:['크브','크르브르스']
 }).flatMap(([key,names])=>names.map(name=>[clean(name),key])));
 let onlyBossGuides=false;
 function bossRow(g){
   const year=g.date.slice(0,4);
   const date=yearOld(g)?`<b class="year-tag" data-year="${year}">작성 1년 경과</b> ${g.date}`:g.date;
-  const type=g.stat?'통계':g.memo?'일반':'공략';
+  const type=g.stat?'통계':g.memo?'일반':g.magmaStages?.length?'마그맛 '+g.magmaStages.join('·'):'공략';
   return `<div class="result boss-line">
     <a ${guideLink(g)} data-original title="${g.basis?esc(g.basis)+' · ':''}디시 원문 새 탭에서 열기">
       ${guidePreview(g)}<div><span class="boss-title"><span class="boss-type" data-tone="${g.stat?'stats':g.memo?'memo':'pve'}">${type}</span><strong>${esc(g.title)}</strong></span>
@@ -1581,6 +1587,7 @@ content.addEventListener('click',e=>{
 });
 
 function results(text){
+  text=normalizeMagma(text);
   const raw=clean(text),{hero,intent,topic}=text.includes('*')?{}:findHero(raw);
   const profile=heroResult(hero,raw,intent,topic);
   if(hero&&!intent)text=hero.name;

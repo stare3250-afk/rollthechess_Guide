@@ -214,7 +214,7 @@ html[data-theme=dark] .guide-covers .cover-copy strong:before{opacity:.43}
   #content .guide-list:not(.pve-page) .jump:has(>a:nth-child(8):last-child) a{padding-inline:2px;white-space:nowrap}
 }
 @media(min-width:1001px){
-  #content .guide-list:not(.pve-page) .jump:has(>a:nth-child(7)):not(:has(>a:nth-child(10))) a{flex:1 0 auto;padding-inline:9px}
+  #content .guide-list:not(.pve-page) .jump:has(>a:nth-child(7)):not(:has(>a:nth-child(9))) a{flex:1 0 auto;padding-inline:9px}
 }
 
 #content .compact .resources{--tape:#f4c76e;--crop:50% 42%}
@@ -456,4 +456,141 @@ html[data-theme=dark] .memory{--color:#8ee2d5}
   #content .guide-list:not(.pve-page) .jump:has(>a:nth-child(8):last-child) a{
     font-size:11.5px;letter-spacing:-.05em;padding-inline:0
   }
+}
+
+/* Density controls stay outside the links and the sheet's animated rows. */
+.list-bar,.layout-switch,.topic-toggle,.layout-switch button{
+  display:flex;align-items:center
+}
+.list-bar{
+  flex-wrap:wrap;gap:10px 14px;margin:0 0 2px;padding:0 0 12px;
+  border-bottom:2px solid var(--dir-seam,#c6cbd2)
+}
+#content .guide-list .list-bar .jump{flex:1;min-width:0;border:0;padding:0;gap:6px}
+#content .guide-list .list-bar .jump a{font-size:14px;padding-inline:8px;min-height:38px}
+#content .activity-list .list-bar .jump a{flex:1 0 auto}
+#content .guide-list .list-bar .jump:has(a:nth-child(10)){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+#content .guide-list .list-bar .jump:has(a:nth-child(9)) a{padding-inline:2px;letter-spacing:-.05em}
+.layout-switch{
+  gap:2px;flex:none;padding:3px;border-radius:10px;margin-left:auto;
+  border:1px solid var(--dir-edge,#d6dce2);background:#efeee8
+}
+.topic-toggle,.layout-switch button{
+  justify-content:center;gap:6px;letter-spacing:-.02em;white-space:nowrap;
+  font:700 14px/1.25 var(--body);color:var(--pencil)
+}
+.layout-switch button{
+  border-radius:7px;min-height:32px;padding:0 10px;
+  transition:color .15s,background .15s,box-shadow .15s
+}
+.layout-switch button:is(:hover,:focus-visible){color:var(--ink)}
+.layout-switch button[aria-pressed=true]{
+  background:#fff;box-shadow:0 1px 4px #35312429; color:#1a3454
+}
+.topic-toggle{display:none}
+.topic-toggle .icon,.layout-switch .icon{color:inherit;flex:none;width:17px;height:17px;stroke-width:2.1}
+html[data-theme=dark] .layout-switch{background:#121f34;border-color:#3d526c}
+html[data-theme=dark] .layout-switch button[aria-pressed=true]{background:#354e6e;color:#fff}
+#content .heading:has(.layout-switch){flex-wrap:wrap}
+#content .activity-list .list-bar{margin-bottom:10px}
+@media(max-width:1100px){
+  .list-bar{gap:9px;padding-bottom:9px}
+  .topic-toggle{
+    display:flex;min-width:0;min-height:40px;gap:7px;padding:6px 11px;
+    background:var(--dir-card);border:1px solid var(--dir-edge);
+    border-radius:9px;color:var(--ink);position:relative
+  }
+  .topic-toggle .icon:last-child{width:14px;transform:rotate(90deg);transition:transform .18s}
+  .topic-toggle[aria-expanded=true] .icon:last-child{transform:rotate(-90deg)}
+  .topic-toggle[aria-expanded=true]{border-color:var(--pencil)}
+  .topic-toggle[aria-expanded=false]:has(+.jump .arrival-mark:not([hidden])):before{
+    content:'';position:absolute;top:-3px;right:-3px;width:7px;height:7px;
+    border-radius:50%;background:#e44538;box-shadow:0 0 0 2px var(--dir-card)
+  }
+  #content .guide-list .list-bar .jump{flex:0 0 100%;order:3}
+  #content .guide-list .list-bar .jump:has(a:nth-child(9)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #content .guide-list .list-bar .jump:has(a:nth-child(9)) a:nth-child(2){grid-column:auto}
+  .list-bar .topic-toggle[aria-expanded=false]+nav.jump{display:none!important}
+  #content .guide-list .list-bar .jump a{font-size:clamp(12px,3.35vw,15px);padding-inline:3px;flex:1 0 auto}
+  #content .guide-list .list-bar .jump:has(>a:nth-child(8):last-child) a{padding-inline:1px}
+  #content .guide-list:not(.pve-page) .film-banner{margin-bottom:9px}
+}
+@media(max-width:700px){
+  #content>.heading:has(.layout-switch){padding:14px 0 12px;gap:6px}
+  .heading:has(.layout-switch) h2{font-size:1.12rem}
+  .layout-switch button,.topic-toggle{font-size:13px}
+  .layout-switch button{padding:0 9px;gap:5px}
+  .topic-toggle{padding-inline:9px}
+}
+@media(max-width:379px){
+  .list-bar{column-gap:4px}
+  .layout-switch button{padding:0 7px}
+  .heading .layout-switch .icon,.topic-toggle .icon:first-child{display:none}
+  .topic-toggle{padding-inline:7px;gap:4px}
+  #content .guide-list .list-bar .jump:has(>a:nth-child(8):last-child) a{font-size:11.5px}
+}
+
+/* Compact mode keeps the complete headline, warnings, source and revision. */
+html[data-guide-layout=compact]{
+  --scan-font:clamp(18px,1.45vw,21px);
+  --scan-rule:#cbd4df;--scan-paper:#fffef9b8;--scan-hover:#fff3d5;
+}
+html[data-guide-layout=compact][data-theme=dark]{
+  --scan-rule:#3f5572;--scan-paper:#162239c4;--scan-hover:#283d5a
+}
+html[data-guide-layout=compact] .result[data-labelled]{
+  --row-pad:13px;--tab-h:26px;--rail:66px;--space:13px;background:var(--scan-paper);
+  border-color:var(--scan-rule)
+}
+html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div>small,
+html[data-guide-layout=compact] .activity-set>.result>a[data-guide]>.thumb,
+html[data-guide-layout=compact] .result[data-labelled] :is(.list-side>*,.paired-body>small),
+html[data-guide-layout=compact] .guide-list .guide-notes :is(.guide-photo,.note-summary){display:none}
+html[data-guide-layout=compact] .result[data-labelled] .list-side{padding:0}
+html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div{
+  display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px
+}
+html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div>:is(.guide-stamps,time,.note-parent){
+  margin-top:0
+}
+html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div>.note-parent{flex-basis:100%}
+html[data-guide-layout=compact] #content :is(.result[data-labelled],.activity-set>.result) :is(a[data-guide]>div,.paired-body)>strong{
+  color:var(--ink);font-size:var(--scan-font);letter-spacing:-.024em;line-height:1.4;
+  text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere
+}
+html[data-guide-layout=compact] .result[data-labelled]>.save{align-self:flex-start;height:44px;margin-top:calc(var(--row-pad) - 9px)}
+html[data-guide-layout=compact] .result[data-labelled].paired-guide>.save{margin-top:-9px}
+html[data-guide-layout=compact] .result[data-labelled]>a[data-guide]{min-height:52px}
+html[data-guide-layout=compact] #content .activity-set>.result>a[data-guide]{padding:12px 0;min-height:50px}
+html[data-guide-layout=compact] #content .result[data-labelled]>.reading{margin:0 0 10px}
+html[data-guide-layout=compact] .result[data-labelled]>.reading summary{
+  min-height:38px;padding:5px 12px;font-size:.92rem
+}
+html[data-guide-layout=compact] .guide-list .guide-notes{
+  margin:0 0 9px 38px;border-radius:7px
+}
+html[data-guide-layout=compact] .guide-list .guide-bundle>.guide-notes:before{
+  left:-23px;width:15px;height:21px;border-width:0 0 2px 2px
+}
+html[data-guide-layout=compact] .guide-list .guide-notes .note-row>a{padding:5px 0}
+html[data-guide-layout=compact] .guide-list .guide-notes .note-row{margin-left:10px}
+html[data-guide-layout=compact] .guide-list .guide-notes .note-title{font-size:.95rem}
+html[data-guide-layout=compact] .guide-list .guide-notes .note-row>a .note-title::before{
+  position:static;width:auto;margin-right:7px;padding:2px 5px;vertical-align:1px
+}
+@media(hover:hover){
+  html[data-guide-layout=compact] .result[data-labelled]:hover{background:var(--scan-hover)}
+}
+@media(max-width:700px){
+  html[data-guide-layout=compact]{--scan-font:clamp(16px,4.37vw,18.5px)}
+  html[data-guide-layout=compact] .result[data-labelled]{
+    --rail:clamp(45px,12.5vw,58px);--tab-h:23px;--space:clamp(7px,2.4vw,12px);--row-pad:13px
+  }
+  html[data-guide-layout=compact] #content .activity-list .result[data-labelled]{--rail:clamp(55px,15.6vw,66px)}
+  html[data-guide-layout=compact] :is(.result[data-labelled],.activity-set>.result)>a[data-guide]>div{gap:4px 7px}
+  html[data-guide-layout=compact] .guide-list .guide-notes{margin-left:23px}
+  html[data-guide-layout=compact] .guide-list .guide-bundle>.guide-notes:before{left:-16px;width:10px}
+  html[data-guide-layout=compact] .guide-list .guide-notes .note-title{font-size:clamp(14px,3.85vw,16px)}
+  html[data-guide-layout=compact] #content .result[data-labelled]>.save{margin-top:3px}
+  html[data-guide-layout=compact] #content .result[data-labelled].paired-guide>.save{margin-top:-10px}
 }

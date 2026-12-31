@@ -1050,7 +1050,30 @@ function item(g,n=0,scope='',includePanel=true){
     ${includePanel?collectionPanel(g.id):''}
   </div>`;
 }
-const heading=(title,num,icon='')=>`<div class="heading"><h2>${icon?svg(icon):''}${esc(title)}</h2>${num===undefined?'':`<span>${num}개</span>`}</div>`;
+// Switching density must not rebuild an open collection or clear its query.
+const layoutKey='rollthechess.guideLayout.1';
+let guideLayout='compact';
+try{if(localStorage.getItem(layoutKey)==='detail')guideLayout='detail';}catch{}
+document.documentElement.dataset.guideLayout=guideLayout;
+function layoutSwitch(){
+  const choice=(id,label,icon)=>`<button type="button" data-layout-choice="${id}" aria-pressed="${guideLayout===id}">${svg(icon)}${label}</button>`;
+  return `<div class="layout-switch" role="group" aria-label="공략 보기 방식">${choice('compact','간단히','list')}${choice('detail','자세히','detail')}</div>`;
+}
+function listBar(nav,label){
+  const toggle=nav?`<button type="button" class="topic-toggle" aria-expanded="false" aria-controls="list-topics">${svg('filter')}<span>${esc(label)}</span>${svg('next')}</button>`:'';
+  return `<div class="list-bar">${toggle}${nav}${layoutSwitch()}</div>`;
+}
+function changeLayout(next){
+  if(next===guideLayout||!['compact','detail'].includes(next))return;
+  guideLayout=next;
+  document.documentElement.dataset.guideLayout=next;
+  try{localStorage.setItem(layoutKey,next);}catch{/* Keep the choice in this tab. */}
+  for(const button of content.querySelectorAll('[data-layout-choice]')){
+    button.setAttribute('aria-pressed',String(button.dataset.layoutChoice===next));
+  }
+  updateBackTop();
+}
+const heading=(title,num,icon='',layout=false)=>`<div class="heading"><h2>${icon?svg(icon):''}${esc(title)}</h2>${num===undefined?'':`<span>${num}개</span>`}${layout?layoutSwitch():''}</div>`;
 const group=(name,html,shade=0)=>`<section class="subgroup shade-${shade%5}"><h3>${esc(name)}</h3>${html}</section>`;
 function contentShortcut(menu){
   const first=menu.rows[0];
@@ -1437,7 +1460,7 @@ function results(text){
   const features=homeMatches(q,tokens).filter(hit=>!hit.record||hit.record!==intent);
   const total=features.length+found.length+channels.length+(profile?1:0);
   $('#status').textContent='검색 결과 '+total+'개';
-  return heading('검색 결과',total,'find')+(total?
+  return heading('검색 결과',total,'find',found.some(g=>g.parent!=='pve'))+(total?
     profile+features.map(featureRow).join('')+found.map(g=>item(g,0,'index',!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
@@ -1530,7 +1553,7 @@ function contentPage(current){
   const tab=(id,label)=>`<a data-topic="${id}" href="${contentPath(id)}"${id===(selected?.id||'')?' aria-current="page"':''}>${esc(label)}${arrivalBadge('activity-'+id,counts.get('activity-'+id))}</a>`;
   return guideCovers('','contents',counts)+`<section class="guide-list activity-list">
     ${filmBanner('contents',selected&&{label:selected.name,count:selected.rows.length})}
-    <nav class="jump" aria-label="콘텐츠 선택">${tab('','전체')}${contentMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
+    ${listBar(`<nav class="jump" id="list-topics" aria-label="콘텐츠 선택">${tab('','전체')}${contentMenus.map(m=>tab(m.id,m.name)).join('')}</nav>`,selected?.name||'전체 콘텐츠')}
     ${entries.map(m=>{
       if(m.rows.length===1)return guideRows(m.rows,'activity');
       return `<section class="activity-set" aria-label="${esc(m.name)}">
@@ -1550,7 +1573,7 @@ function archivePage(mode){
   };
   return guideCovers('','archive',counts)+`<section class="guide-list archive-list">
     ${filmBanner('archive',selected&&{label:selected.name,count:list.length})}
-    <nav class="jump" aria-label="기록 선택">${tab('','전체')}${archiveMenus.map(m=>tab(m.id,m.name)).join('')}</nav>
+    ${listBar(`<nav class="jump" id="list-topics" aria-label="기록 선택">${tab('','전체')}${archiveMenus.map(m=>tab(m.id,m.name)).join('')}</nav>`,selected?.name||'전체 기록')}
     ${guideRows(list,'archive')}
   </section>`;
 }
@@ -1573,7 +1596,7 @@ function all(topic,audience='',mode='',boss=''){
     external?filmBanner('external'):
     `<div class="list-head"><div class="heading"><h2>${svg('list')}${esc(name)}</h2><span>${list.length}편</span></div></div>`;
   const topicName=(id,label)=>id==='pc'?'PC 클라<span class="pc-full">이언트</span>':id==='external'&&audience?'외부만':esc(label);
-  const topicNav=external?'':`<nav class="jump" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
+  const topicNav=external?'':`<nav class="jump" id="list-topics" aria-label="주제 선택">${filters.filter(([id])=>(id||audience)&&(id===topic||pool.some(g=>hasTopic(g,id)))).map(([id,label])=>
     `<a href="${listRoute(id,audience)}" data-topic="${id}" ${id===topic?'aria-current="page"':''}>${topicName(id,label)}</a>`
   ).join('')}</nav>`;
   const rows=topic==='external'&&list.length?
@@ -1584,7 +1607,7 @@ function all(topic,audience='',mode='',boss=''){
     list.length?guideRows(list,audience?'subject':'index'):
     empty('이 주제에 해당하는 글이 없어요','다른 대상을 고르거나 모든 주제를 살펴보세요.','모든 주제 보기',listRoute('',audience));
   const note=topic==='external'?'<p class="guide-hint">다른 사이트에서 제공하는 자료예요. 최신 정보는 각 출처에서 확인해 주세요.</p>':'';
-  return covers+`<section class="guide-list">${top}${topicNav}${note}${rows}</section>`;
+  return covers+`<section class="guide-list">${top}${listBar(topicNav,topic?name:'모든 주제')}${note}${rows}</section>`;
 }
 function bookmarkPage(){
   const settings=`<div class="history-settings">
@@ -1599,7 +1622,7 @@ function bookmarkPage(){
   const entries=saved.size?
     Array.from(saved).reverse().map(id=>item(byId.get(id),0,'index',false)).join(''):
     empty('저장한 공략이 없어요','공략 목록에서 책갈피 아이콘을 눌러 보세요.','공략 둘러보기');
-  return heading('책갈피',saved.size,'mark')+(mobile?.matches?entries+settings:settings+entries);
+  return heading('책갈피',saved.size,'mark',[...saved].some(id=>byId.get(id)?.parent!=='pve'))+(mobile?.matches?entries+settings:settings+entries);
 }
 
 // The cover stays behind the stack. Tabs, text and footer turn as one sheet.
@@ -2668,6 +2691,18 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
 document.addEventListener('click',e=>{
   if(interceptBossTap(e)||window.partyIntro?.click(e)||window.guideScenes?.click(e))return;
   respondToClick(e);
+  const layout=e.target.closest('[data-layout-choice]');
+  if(layout){
+    changeLayout(layout.dataset.layoutChoice);
+    return;
+  }
+  const topicsButton=e.target.closest('.topic-toggle');
+  if(topicsButton){
+    const open=topicsButton.getAttribute('aria-expanded')!=='true';
+    topicsButton.setAttribute('aria-expanded',String(open));
+    if(open&&!reducedMotion?.matches)pulse(topicsButton.nextElementSibling,[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],150);
+    return;
+  }
   const schedule=e.target.closest('[data-schedule]');
   if(schedule){
     window.guideAgenda.openEvent(schedule.dataset.schedule,lounge?.events);

@@ -581,6 +581,29 @@ click('tasks');assert.deepEqual(Array.from(fallback('recent')),['tasks']);
   assert.match(button.title,/책갈피 추가$/);
   assert.equal(ui('saved.size'),0);
 }
+// Both views must link to the same guides and preserve reading collections.
+{
+  const ui=setup(store),key=ui('layoutKey');
+  const page=ui('all("","newbie")');
+  assert.match(page,/data-layout-choice="compact" aria-pressed="true"/);
+  assert.match(page,/aria-expanded="false" aria-controls="list-topics"/);
+  assert.match(page,/id="list-topics" aria-label="주제 선택"/);
+  assert.doesNotMatch(ui('all("","pve")'),/data-layout-choice/);
+  ui('changeLayout("detail")');
+  assert.equal(store.getItem(key),'detail');
+  assert.equal(ui('document.documentElement.dataset.guideLayout'),'detail');
+  assert.deepEqual(linked(ui('all("","newbie")')),linked(page));
+  const reopened=setup(store);
+  assert.match(reopened('all("","archive")'),/data-layout-choice="detail" aria-pressed="true"/);
+  reopened('changeLayout("invalid")');
+  assert.equal(store.getItem(key),'detail');
+  reopened('changeLayout("compact")');
+  assert.equal(store.getItem(key),'compact');
+  store.removeItem(key);
+  const limited=setup({getItem:blocked,setItem:blocked,removeItem:blocked});
+  limited('changeLayout("detail")');
+  assert.equal(limited('document.documentElement.dataset.guideLayout'),'detail');
+}
 // A new tab does not inherit sessionStorage. A choice on the ribbon should
 // still win over the PC's default, and turning it off must also be remembered.
 function motionPreferences(){

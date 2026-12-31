@@ -188,5 +188,8 @@ const rows=[
  ["힐데","우울","중열","서포터",[],"마법","hilde",{"recovery":[91,0,498],"reach":5,"steady":8,"extra":4},3,false,{"heal":{"duration":6,"conditional":true},"opening":[400,0,41],"hpProc":{"pct":20,"attacks":3,"note":"세 번째 공격마다 체력 비율이 가장 낮은 한 명에게 20%"}}],
  ["비비(신성)","공명","중열","딜러",["신비"],"마법","vivi-divine",{"hit":[143,100,1600],"reach":6,"steady":8,"extra":9},3,true,{"invasionPick":true,"area":1,"opening":[400,300,25]}],
  // 첫 영역이 좁은 점은 reach에 유지하고 영역 내 공격력 부여의 강도를 높게 평가한다.
- ["우로스","공명","후열","서포터",["우로롱"],"물리","uros",{"effect":10,"reach":5,"steady":7,"extra":4},3,true,{"opening":[400,200,25]}]
+ ["우로스","공명","후열","서포터",["우로롱"],"물리","uros",{"effect":10,"reach":5,"steady":7,"extra":4},3,true,{"opening":[400,200,25]}],
+ // 아르엘 / mediate1082/trickcal-guide @ 60f94d1. Lv.1 실측 전까지 기존 엘다인 탱커 5명의 항목별 중앙값 사용.
+ // 별님 1명의 공속은 기본 지원에, 물공은 편성에만 반영한다. 저학년 재생은 자신에게만 적용.
+ ["아르엘","우울","전열","탱커",["Arel"],"물리","arel",{"stats":[2859,268,258],"regen":[2,15],"help":[60,6,1]},3,true,{"opening":[400,0,25],"hitSP":1,"formation":"star","provisional":true,"invasionReason":"기초 능력치 추정 · 예상 별님이 물리 딜러면 편성 +2점"}]
 ];

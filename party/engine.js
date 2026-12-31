@@ -164,7 +164,7 @@ const pool=rows.map(([name,trait,lane,role,aliases,attack,file,profile,stars,eld
  const score=base+investment+growth+reviveBonus+enhanceBonus+laneBonus+(hpProc?.bonus||0)+guardCredit+(skills.invasionDelta||0);
  const areaPoints=skills.areaPoints??(skills.area?5:0);
  const formation=skills.formation;
- const partnerCap=formation==='physical'||formation==='roaming'?2:formation==='backDealer'||formation==='amelia'?1:0;
+ const partnerCap=formation==='physical'||formation==='star'||formation==='roaming'?2:formation==='backDealer'||formation==='amelia'?1:0;
  const barrier=shieldRating(shield,ticks);
  const tank=+(role==='탱커'),deal=+(role==='딜러');
  return {id,name,short:name==='시온 더 다크불릿'?'시온':name,trait,c:traits.indexOf(trait),lane,l:lanes.indexOf(lane),
@@ -236,13 +236,21 @@ function charged(p,mask){
 }
 sources.forEach((p,i)=>p.feedBit=1<<i);
 // "Highest ATK" proxy with gear prioritized on the main damage dealer.
+function priorityDealer(ids){
+ let lead=null;
+ for(const id of ids){
+  const p=pool[id];
+  if(p.deal&&(!lead||p.priority>lead.priority||(p.priority===lead.priority&&p.id<lead.id)))lead=p;
+ }
+ return lead;
+}
 // Ring effects use same-lane allies, not guaranteed coverage of six.
 function spImpact(t,details=false){
- let team=0,focus=0,direct=0,lead=null;
+ const lead=priorityDealer(t.ids);
+ let team=0,focus=0,direct=0;
  const nearby=[0,0,0],report=[];
  for(let i=0;i<t.ids.length;i++){
   const p=pool[t.ids[i]],f=p.feed,l=t.positions[i];
-  if(p.deal&&(!lead||p.priority>lead.priority||(p.priority===lead.priority&&p.id<lead.id)))lead=p;
   if(!f||f.lane!=null&&f.lane!==l)continue;
   if(f.target==='leader')direct|=p.feedBit;
   else if(f.target==='all')team|=p.feedBit;
@@ -388,6 +396,7 @@ function partnerPoints(p,l,t){
  switch(p.formation){
   case 'row':return t.cols[l]===1?(p.healer?-1:-2):0;
   case 'backDealer':return +(t.backDealers>+(l===0&&p.deal));
+  case 'star':return priorityDealer(t.ids)?.phys?2:0;
   case 'physical':return t.rangedPhysical>+(l!==2&&p.phys)?2:0;
   case 'amelia':return +t.ids.includes(ameliaId);
   case 'roaming':return t.cols[l]>1?2:0;

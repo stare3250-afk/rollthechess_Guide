@@ -1184,7 +1184,9 @@ async function feedback(){
   assert.match(check('stamps(byId.get("tasks"))'),/수정 · 12.25/);
   assert.ok(check('!currentEntry("board")&&!currentEntry("macro")'));
   assert.ok(check('catalog.suggestions.every(id=>!["caution","season","stop"].includes(catalog.statuses[id]))'));
-  assert.equal(check('heroList.length'),140);
+  assert.equal(check('heroList.length'),141);
+  assert.match(check('results("아르엘 음식")'),/따뜻한 아이스 아메리카노[\s\S]+apostle\/arel\.html/);
+  assert.match(check('results("아르엘 추천")'),/recommend\.html#reroll\/reroll_tank/);
   assert.ok(check('heroList.every(h=>findHero(clean(h.name+" 스킬")).hero===h&&findHero(clean(h.name+" 음식")).intent==="food")'));
   assert.ok(check('heroList.every(h=>findHero(clean(h.name)).hero===h&&h.favorite&&h.likes&&h.dislikes&&/^[a-z0-9-]+$/.test(h.slug))'));
   assert.match(check('results("버터 음식")'),/캬라멜 팝콘[\s\S]+apostle\/butter\.html/);

@@ -764,7 +764,7 @@ async function inspect(files){
   if(!scanner){
    status.textContent='사도 비교 자료를 불러오는 중…';
    try{
-    const model=await import('./scan-data.js?v=1');
+    const model=await import('./scan-data.js?v=2');
     if(run!==session)return;
     scanner=buildReader(model);
    }catch{if(run===session)status.textContent='비교 자료를 못 불러왔어. 연결을 확인하고 새로고침해 줘.';return}

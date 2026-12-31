@@ -719,6 +719,24 @@ test('스노키는 전열 동료만 보호하고 혼자 탱킹하면 균형 가�
  assert.ok(compare({rank:ranking(equal)},b)<0);
  assert.equal(evaluate(ids('스노키 코미 시온 힐데 포셔 레비')).soloRoaming,false);
 });
+test('아르엘은 우울 전열 엘다인 탱커이며 별님 예상 대상에만 물리 가점을 적용한다',()=>{
+ const a=hero('아르엘');
+ assert.equal(hero('Arel').id,a.id);
+ assert.deepEqual([a.trait,a.lane,a.role,a.grade],['우울','전열','탱커','엘다인']);
+ assert.deepEqual([a.ticks,...a.ratings,a.score,a.partnerCap],[16,17,3,85,2]);
+ assert.ok(!a.healer&&!a.sustain&&!a.guardCredit&&!a.barrier);
+ for(const [allies,v] of [['왕디',2],['영티',2],['네빡',2],['네빡 왕디',2],['실비아',0],['요미',0],['네빡 왕르핀',0],['왕르핀 네빡',0]]){
+  const team=evaluate(ids('아르엘 '+allies));
+  assert.equal(team.partnerBonus,v,allies);
+  assert.equal(team.rank[1]-ranking({...team,partnerBonus:0})[1],v,allies);
+ }
+ for(const [group,v] of [['아르엘 시온 키샤 요미 네빡 벨라',2],['아르엘 키샤 시온 요미 왕르핀 비비',0]]){
+  const team=recommend(ids(group),new Set());
+  assert.ok(team.ids.includes(a.id));
+  assert.equal(team.partnerBonus,v);
+ }
+ assert.equal(a.score,85);
+});
 test('편성 가점은 본인과 다른 배치, 다른 버전을 구분한다',()=>{
  for(const [s,v] of [['로네(시장)',0],['로네(시장) 키디언',0],['로네(시장) 시온 엘레나',2],
   ['폴랑 머피',1],['폴랑 머피 시온',2],['엘레나 아멜리아',1],['엘레나 사멜리아',0],

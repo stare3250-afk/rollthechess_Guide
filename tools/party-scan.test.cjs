@@ -15,13 +15,13 @@ const {pool,masks,cardReader,useAppearances,mergeDuplicates,rememberAdded,matchR
 // Render a row from the existing label masks. Never depend on a player's screenshot.
 const W=1400,H=386,mid=W/2;
 const names=['란','롤렛','비비','슈로','에르핀(왕도)','아멜리아(R41)'];
-function row(headerWidth,visualOnly=false){
+function row(headerWidth,visualOnly=false,labels=names){
  const data=new Uint8ClampedArray(W*H*4).fill(255);
  function fill(left,top,w,h,value){
   for(let j=top;j<top+h;j++)data.fill(value,(j*W+left)*4,(j*W+left+w)*4);
  }
  fill(mid+473-headerWidth/2,113,headerWidth,18,25);
- for(const [i,name] of names.entries()){
+ for(const [i,name] of labels.entries()){
   const [,w,mask]=masks.find(m=>m[0]===name),bytes=Buffer.from(mask,'base64');
   const x=mid-486+194*i-Math.floor(w/2);
   for(let j=0;j<18;j++)for(let k=0;k<w;k++){
@@ -44,6 +44,11 @@ for(const [width,mode] of [[48,'power'],[66,'name'],[0,'unknown']]){
   assert.deepEqual(Array.from(result.cards,c=>c.checked&&pool[c.named]?.name),names);
  });
 }
+test('아르엘 이름표를 기존 사도와 함께 인식한다',()=>{
+ const labels=[...names.slice(0,-1),'아르엘'];
+ const result=row(66,false,labels);
+ assert.deepEqual(Array.from(result.cards,c=>c.checked&&pool[c.named]?.name),labels);
+});
 test('그림만 비교를 선택하면 이름표를 사용하지 않음',()=>{
  const result=row(48,true);
  assert.equal(result.cards.length,1);

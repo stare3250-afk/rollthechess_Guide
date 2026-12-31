@@ -121,7 +121,7 @@ function gradeMark(p){
 }
 function rowButton(p,view){
  const r=view&&p[view.key];
- const rank=r?(r.tie?'공동 ':'')+r.rank+'위 · '+r.score+'점':'';
+ const rank=r?(r.tie?'공동 ':'')+r.rank+'위 · '+r.score+'점':!view&&rows[p.id][10].provisional?'잠정 '+p.score+'점':'';
  const cadence=r&&view.key==='recovery'?('첫 '+r.ticks+' · 이후 '+r.cycle+'틱'):'';
  const meta=[p.trait,p.lane==='전체열'?'자유':p.lane,duty(p)].join(' ');
  const proc=view?.key==='recovery'&&p.hpProc?'강평 HP +'+(frontMisses.has(p.id)&&rows[p.id][10].heal?.frontMiss==='all'?0:p.hpProc.bonus):'';
@@ -326,6 +326,12 @@ function rangeNote(team){
  const caution=team.sustainScore>=7?'': ' 이 조합은 유지력 가점 3점을 받지 않아.';
  return '<p class="note front-note"><strong>전열 힐 범위 밖</strong>　'+line+'<br>전열에 닿지 않는 범위 힐을 제외했어.'+caution+' <button type="button" id="front-edit">범위 설정</button></p>';
 }
+function starNote(team,p){
+ const lead=priorityDealer(team.ids),bonus=partnerPoints(p,p.l,team);
+ const score=(rows[p.id][10].provisional?'잠정 ':'')+(p.score+bonus)+'점';
+ const target=lead?'예상 별님은 '+lead.short+'. '+(bonus?'기본 '+p.score+'점에 물리 딜러 가점 +'+bonus+'점을 더했어.':'마법 딜러라 공격 속도만 반영했어.'):'주력 딜러가 없어 물리 가점은 제외했어.';
+ return '<p class="note"><strong>'+p.short+' · '+score+'</strong>　'+target+' 실제 별님은 웨이브 시작 전 아르엘을 제외한 공격력 1위 아군이야.</p>';
+}
 function laneView(team){
  let index=0;
  const info=team.ids.map((i,k)=>{
@@ -344,6 +350,7 @@ function laneView(team){
  const counts=team.synergy.counts.flatMap((n,i)=>n?[traits[i]+' '+n+'명'+bonus(n)]:[]).join(' · ');
  return '<div class="board">'+body+'</div><div class="summary"><b>'+counts+'</b><span>체력 · 주는 피해 +'+team.synergy.value+'%</span></div>'+
  (selected.size?rangeNote(team):'')+
+ info.filter(x=>x.p.formation==='star').map(({p})=>starNote(team,p)).join('')+
  info.filter(x=>x.p.hpProc?.full).map(({p})=>'<p class="note"><strong>'+p.short+' · 보조 회복 '+p.score+'점</strong>　'+p.hpProc.note+'. 주력 힐러 자리는 별도로 채워야 해.</p>').join('')+
  info.filter(x=>x.p.reviveBonus).map(({p})=>'<p class="note"><strong>'+p.short+' · 자기 부활</strong>　첫 저학년을 쓴 뒤 웨이브당 한 번 부활해. 기본 SP로는 '+p.ticks+'틱이 걸려.</p>').join('')+
  info.filter(x=>x.p.guardCredit).map(({p})=>'<p class="note"><strong>'+p.short+' · 전체 피감</strong>　저학년으로 아군 전체가 받는 피해를 줄여. 개인 '+p.score+'점에 피감 가점 '+p.guardCredit+'점이 포함돼서 파티에는 '+team.teamGuard+'점만 더했어.</p>').join('')+

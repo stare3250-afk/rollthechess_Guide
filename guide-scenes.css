@@ -127,3 +127,34 @@
 .theater .fx-box{aspect-ratio:1.88}
 .theater .study-viewport img{object-position:10% 40%}
 @media(max-height:430px){.fx-deck{max-height:27%}.theater .fx-deck{bottom:-26%}.theater .fx-letter{font-size:6vh}.theater .fx-divider svg{width:5vh}}
+
+/* Let the light coming from the book carry the archive entrance. */
+.archive-scene{
+  display:grid;place-items:center;color:#fff4d1;
+  background:radial-gradient(ellipse at 50% 44%,#273a69,#121933 62%,#080c1c)
+}
+.archive-stage{
+  width:min(96vw,102vh,940px);display:grid;justify-items:center;
+  gap:clamp(14px,3vh,32px);will-change:transform
+}
+.archive-stage .study-viewport{
+  position:relative;inset:auto;width:100%;height:auto;aspect-ratio:13/9;
+  border-radius:8px;box-shadow:0 0 0 1px #f7d89688,0 12px 42px #04061688;
+  background:#141933
+}
+.archive-stage .study-viewport :is(img,video){object-position:63% 40%}
+.archive-title{
+  display:flex;align-items:center;justify-content:center;gap:.62em;
+  font:700 clamp(26px,min(6vw,5.6vh),52px)/1.25 var(--title);
+  letter-spacing:.065em;text-shadow:0 2px 5px #0a1026
+}
+.archive-title i{
+  width:clamp(48px,15vw,148px);height:1px;position:relative;
+  background:linear-gradient(90deg,transparent,#e8c380)
+}
+.archive-title i::after{content:'';position:absolute;right:0;top:-.1em;width:.2em;height:.2em;background:#ffe7a9;transform:rotate(45deg)}
+.archive-title i:last-child{transform:scaleX(-1)}
+@media(max-aspect-ratio:3/4){
+  .archive-stage{width:94vw}
+  .archive-stage .study-viewport{aspect-ratio:1.04}
+}

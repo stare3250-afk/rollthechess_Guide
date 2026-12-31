@@ -150,7 +150,27 @@ function motionStage(id){
 }
 
 
- // Cache only the two small video files. Each play gets a fresh player and URL.
+ function archiveScene(){
+   const layer=document.createElement('div');
+   layer.className='study-curtain archive-scene';
+   layer.setAttribute('aria-hidden','true');
+   const group=audiences.get('archive');
+   layer.innerHTML=`<div class="archive-stage">
+       <div class="study-viewport"><img src="${guideArt(group)}" alt=""></div>
+       <div class="archive-title"><i></i>${esc(group.name)}<i></i></div>
+     </div><div class="study-skip">눌러서 건너뛰기</div>`;
+   const stage=layer.firstElementChild;
+   const draw=t=>{
+     const enter=slope(t,0,.23),leave=smooth(span(t,1.24,clipLength));
+     layer.style.opacity=smooth(span(t,0,.11))*(1-leave);
+     stage.style.transform=`translateY(${(1-enter)*12-leave*10}px) scale(${.96+.04*enter+.02*leave})`;
+   };
+   draw(0);
+   document.body.append(layer);
+   return {layer,draw};
+ }
+
+ // Cache the short clips. Each play gets a fresh player and URL.
  const clips=new Map(),players=new Map();
  let active=null;
  function release(v){
@@ -194,13 +214,13 @@ function motionStage(id){
      reset();return;
    }
    if(content.querySelector('.guide-covers.expanded')){
-     player('newbie');player('advanced');
+     player('newbie');player('advanced');player('archive');
    }
  }
  const selector='a.cover-choice[data-cover]:not([aria-current]),button.scene-replay';
  function identify(el){
    const id=el?.dataset.cover||el?.closest('.film-banner')?.dataset.film;
-   return ['newbie','advanced','common'].includes(id)?id:null;
+   return ['newbie','advanced','common','archive'].includes(id)?id:null;
  }
  function warm(e){
    if(!bossMotion()||active||navigator.connection?.saveData)return;
@@ -235,7 +255,7 @@ function motionStage(id){
    if(run.replay&&run.origin.isConnected)run.origin.focus({preventScroll:true});
  }
  function play(id,origin,replay){
-   const run=id==='newbie'?notebook(origin):motionStage(id);
+   const run=id==='newbie'?notebook(origin):id==='archive'?archiveScene():motionStage(id);
    active=run;
    run.origin=origin;run.replay=replay;run.hash=location.hash;
    run.layer.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();finish(run);});
@@ -274,7 +294,7 @@ function motionStage(id){
        run.video=null;
        v.replaceWith(poster);release(v);
      }
-     run.timer=setTimeout(fallback,1000);
+     run.timer=setTimeout(fallback,id==='archive'?550:1000);
      v.onplaying=()=>{
        if(active!==run||run.playing||run.video!==v)return;
        run.playing=performance.now();

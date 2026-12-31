@@ -108,8 +108,8 @@ const catalog = {
           "utilities"
         ],
         [
-          "스토리 · 편지",
-          "가이드맵 · 애장품 편지",
+          "스토리",
+          "가이드맵 · 감상 순서",
           "#topic/story/common",
           "story"
         ]
@@ -149,7 +149,7 @@ const catalog = {
     {"id":"beginner","audience":"newbie","imageX":10,"title":"뉴비 필독 가이드","topics":["start"],"summary":"갤러리 원본 목차 · 배너로 공략 열기","tags":"뉴비 뉴비가이드 초보 리세 육성 일일 숙제 입문 공략 모음","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2350355","date":"2025.09.10"},
     {"id":"story","audience":"common","imageX":52,"title":"스토리맵 제작자 안내","topics":["story"],"summary":"제작자가 설명한 감상 순서와 업데이트 내역","tags":"세계관 스토리 순서 스토리 길라잡이 가이드맵","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=2944666","date":"2026.01.26"},
     {"id":"story-map","parent":"story","audience":"common","title":"스토리 가이드맵","topics":["story","tools"],"summary":"에피소드 검색과 감상 순서 확인","tags":"스토리맵 스토리 순서 세계관 스토리 지도 스맵 Ember","url":"https://ember5521.github.io/trickcal-story-guide-ember/"},
-    {"id":"treasure","audience":"common","imageX":51,"title":"사도별 애장품 편지","topics":["story","hero"],"summary":"사도 이름으로 편지 원문과 영상 찾기","tags":"애장품 공략 사도 애장 감상 편지 영상","url":"https://gall.dcinside.com/rollthechess/3877086","date":"2026.10.25"},
+    {"id":"treasure","audience":"archive","archiveGroup":"letters","imageX":51,"title":"사도별 애장품 편지","topics":["story","hero"],"summary":"사도 이름으로 편지 원문과 영상 찾기","tags":"애장품 공략 사도 애장 감상 편지 영상","url":"https://gall.dcinside.com/rollthechess/3877086","date":"2026.10.25"},
     {"id":"utilities","audience":"common","imageX":2,"title":"갤러리 유틸 모음","topics":["tools"],"summary":"계산기·스킬 가이드·도우미 원본 목차","tags":"유틸리티 도구 도우미 유틸 모음","url":"https://gall.dcinside.com/mgallery/board/view?id=rollthechess&no=3147896","date":"2026.03.27"},
     {"id":"helper","parent":"utilities","audience":"common","title":"트릭컬 도우미","topics":["tools"],"summary":"연회장 대화 검색 · 팀 빌더 · 카드 도감","tags":"트릭컬도우미 8.3 안드로이드 앱 연회장 초성 검색 팀빌더 카드도감","url":"https://m.dcinside.com/board/rollthechess/3202523"},
     {"id":"package","parent":"utilities","audience":"common","title":"패키지 효율 계산기","topics":["tools","money"],"summary":"패스·은총·주간 패키지 비교","tags":"패키지계산기 패키지효율 과금 효율표 가성비 패계 패키지계산","url":"https://hn01182-hue.github.io/trickcal-calc/"},
@@ -161,8 +161,8 @@ const catalog = {
     {"id":"adventure-materials","audience":"contents","title":"모험회 재료별 파견 사도","topics":["base"],"summary":"플라스틱·납·기판·유리 등 한 재료를 집중해서 모을 때의 파견 예시","tags":"모험회 재료 파밍 사도 추천 빵주 엘레나 나이아 루포 코페 실비아 혼모노 철사 점토 연구","url":"https://gall.dcinside.com/rollthechess/4041975","checked":"2026-12-26","date":"2026.12.25"},
     {"id":"lab-gold","audience":"contents","title":"생산 랩에서 남는 돌로 골드 상자 얻기","topics":["base","money"],"summary":"돌이 남을 때 톱니바퀴 20개로 반복 제작 업적 달성 · 목재 가공 판매는 손해","tags":"교단 본부 생산랩 제작 골드 수급 무한 업적 톱니 바퀴 잉여 재료 판매 골드상자 쌀먹","url":"https://gall.dcinside.com/rollthechess/4041193","checked":"2026-12-26","date":"2026.12.25"},
     {"id":"xmas-packs-2026","audience":"common","title":"크리스마스 패키지 효율 비교","topics":["money"],"summary":"2026.12.31 10:59 판매 종료 · 왕사탕·보따리·깜짝상자 등 작성자 기준 비교","tags":"크리스마스 가성비 캐시 상점 패키지효율 과금 크레페 2주차 선물 로비","url":"https://gall.dcinside.com/rollthechess/4041748","checked":"2026-12-26","date":"2026.12.25"},
-    {"id":"letter-designs","parent":"treasure","audience":"common","title":"사도 편지지와 펜으로 보는 거주지·종족","topics":["story","hero"],"summary":"친밀도 30에 받는 편지의 배경과 펜 8종 비교 · 미스틱 편지지는 AI 보정본","tags":"애장품 사도별 편지 호감도 30레벨 만렙 교주 정보 거주지 활동지 종족 깃털펜 잉크 미스틱 아일라 모나티엄 시스트 히르니르","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4043162","checked":"2026-12-26","date":"2026.12.26"},
-    {"id":"dec-close-2026","audience":"common","title":"12월 말 주간·월간 보상 체크리스트","topics":["daily"],"summary":"12/31 10:59까지 프론티어 참여와 예술의 쩐당 업적 확인 · 칸나 사복, 월간패스, 연말 쿠폰과 1/1 상점 초기화 점검","tags":"연말 마감 월말 주간퀘 월간 패스 숙제 상점 초기화 엘리베이터 줘팸터 크레페 드림랜드 테극패스 오케스트라 쿠폰 프티 에피카 인형극장 칸나 호른 크리스마스 SANTACUAYO","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4049299","checked":"2026-12-30","date":"2026.12.28","added":"2026-12-28"},
+    {"id":"letter-designs","parent":"treasure","audience":"archive","archiveGroup":"letters","title":"사도 편지지와 펜으로 보는 거주지·종족","topics":["story","hero"],"summary":"친밀도 30에 받는 편지의 배경과 펜 8종 비교 · 미스틱 편지지는 AI 보정본","tags":"애장품 사도별 편지 호감도 30레벨 만렙 교주 정보 거주지 활동지 종족 깃털펜 잉크 미스틱 아일라 모나티엄 시스트 히르니르","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4043162","checked":"2026-12-26","date":"2026.12.26"},
+    {"id":"dec-close-2026","audience":"archive","archiveGroup":"checklist","title":"12월 말 주간·월간 보상 체크리스트","topics":["daily"],"summary":"12/31 10:59까지 프론티어 참여와 예술의 쩐당 업적 확인 · 칸나 사복, 월간패스, 연말 쿠폰과 1/1 상점 초기화 점검","tags":"연말 마감 월말 주간퀘 월간 패스 숙제 상점 초기화 엘리베이터 줘팸터 크레페 드림랜드 테극패스 오케스트라 쿠폰 프티 에피카 인형극장 칸나 호른 크리스마스 SANTACUAYO","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4049299","checked":"2026-12-30","date":"2026.12.28","added":"2026-12-28"},
     {"id":"crepe-theme-4055467","audience":"archive","title":"크레페(맛들림) 테마극장 기록","topics":["story"],"archiveGroup":"theater","summary":"2026.12.17~12.31 테마극장 로비, 대청소에 맛들림 미니게임, 드림랜드와 업적 영상","tags":"크레페 맛들림 맛레페 테마 극장 테극 기록소 스토리 이벤트 청소도구함 상점 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4055467","date":"2026.12.29","checked":"2026-12-29","added":"2026-12-29"},
     {"id":"adventure-4054929","audience":"contents","title":"크레페(맛들림) 모험회 스토리","topics":["base","story"],"archiveGroup":"apostle","summary":"크레페(맛들림)의 모험회 이야기를 영상으로 다시 보기","tags":"크레페 맛들림 맛레페 모험회 스토리 파견 기록소 영상 벨라도나.S","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4054929","date":"2026.12.29","checked":"2026-12-29","added":"2026-12-29"},
     {"id":"adventure-4058483","audience":"contents","title":"모험회 재료별 스킬 배분 비교 · 992와 983","topics":["base"],"summary":"코페·이드·란은 983, 엘레나는 992가 유리한 재료와 칸타 776 사례 · 일정 가중치를 가정한 비공식 계산","tags":"모험회 가중치론 빵주 9·9·2 9·8·3 기판 혼모노 납 플라스틱 탈옥 빛주머니 루포 비비 실비아 포톤RRR","url":"https://gall.dcinside.com/mgallery/board/view/?id=rollthechess&no=4058483","date":"2026.12.30","checked":"2026-12-30","added":"2026-12-30"},
@@ -201,7 +201,7 @@ const catalog = {
   ],
 
   "archiveCover": {"id":"archive","label":"기록소","name":"기록소","picture":"memory","cover":"archive","caption":"테마극장 · 이벤트 · 사도"},
-  "archiveGroups": {"theater":"테마극장","event":"이벤트","apostle":"사도"},
+  "archiveGroups": {"theater":"테마극장","event":"이벤트","apostle":"사도","letters":"애장품 편지","checklist":"체크리스트"},
 
   "contentCover": {"id":"contents","label":"콘텐츠","name":"콘텐츠별 공략","picture":"field","cover":"pickups/fairy.jpg","caption":"정원 · 모험회 · 농장 · 본부"},
   "contentMenus": [

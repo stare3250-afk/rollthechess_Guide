@@ -64,7 +64,7 @@ function letterSource(url){
 function collectionRow(id,row){
   const parent=byId.get(id);
   const letter=id==='treasure';
-  const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,
+  const child={...row,parent:id,part:true,short:row.title,audience:parent.audience,topics:parent.topics,archiveGroup:parent.archiveGroup,
     title:letter?row.title+' · 애장품 편지':row.title,
     summary:row.summary||(letter?letterSource(row.url):'뉴비 성장 길라잡이'),tags:row.tags||(letter?'사도별 편지':'성장 연재')};
   if(id==='pve')child.summary=[row.mode,row.author,row.date].join(' · ');
@@ -1208,7 +1208,7 @@ function matchParts(text){
         found.push(...set.rows.filter(g=>bossMatch(g,specific)));
       continue;
     }
-    const term=clean(text).replace(id==='treasure'?/사도별|사도|애장품|편지|영상|공통/g:/뉴비|성장|길라잡이|연재|공략/g,'');
+    const term=clean(text).replace(id==='treasure'?/사도별|사도|애장품|편지|영상|공통|기록소/g:/뉴비|성장|길라잡이|연재|공략/g,'');
     if(!term)continue;
     for(const g of set.rows){
       const name=clean(g.short);
@@ -1407,6 +1407,7 @@ function empty(title,msg,label,to='#all'){
 // The directory card and its destination share a still. Keep the separate
 // home-page illustrations defined in the catalog.
 function guideArt(group){
+  if(group.id==='archive')return './art/'+group.cover+'.webp?v=2';
   if(group.id==='contents')return './art/'+group.cover;
   return './art/'+(['newbie','advanced'].includes(group.id)?'scenes/'+group.id:group.cover)+'.webp';
 }
@@ -1444,7 +1445,7 @@ function filmBanner(id,selection){
         <div><h2>${esc(g.name)}</h2><span class="r-count">${count}편</span></div>
         <p>${selection?esc(selection.label)+' · '+selection.count+'편':esc(g.caption)}</p>
       </div>
-      ${id==='contents'||id==='external'||id==='archive'?'':`<button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
+      ${id==='contents'||id==='external'?'':`<button type="button" class="film-play ${replay}" aria-label="${esc(g.name)} 진입 연출 다시 보기" title="연출 보기">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3Q4 1 6 2L17 9Q18.5 10 17 11L6 18Q4 19 4 17Z"/></svg>
       </button>`}
     </div>
@@ -2585,6 +2586,11 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   else if(route==='official')body=heading('공식 사이트',official.length,'globe')+channelList();
   else body=home(homeShelf??=shelfSelection());
   content.innerHTML=body;
+  // Only the explicit letter tab opens the long searchable index on entry.
+  if(!text&&route==='all'&&topic==='archive'&&audience==='letters'){
+    const letters=content.querySelector('details[data-collection="treasure"]');
+    if(letters)letters.open=true;
+  }
   window.guideScenes?.prepare();
   if(content.querySelector('.guide-covers a[data-cover=pve]:not([aria-current])'))clashFilm.prepare();else clashFilm.reset();
   if(content.querySelector('.toc')){

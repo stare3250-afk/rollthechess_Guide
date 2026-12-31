@@ -11,7 +11,7 @@ const files=new Map(['index.html','crayon.svg','app.js','pickup-races.js','apost
 
 test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 중에는 갱신 보류',async t=>{
   let release=1,validated=false,documentChecks=0;
-  const art=new Map(['effects.wav','art/invasion-party.webp','art/cover.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides','scenes','board'].flatMap(dir=>
+  const art=new Map(['effects.wav','art/invasion-party.webp','art/cover.webp','art/archive.webp','art/trickcal-logo.webp','art/butter/crayon.webp','art/welcome.webp','art/tools.webp','art/lab.webp',...['shortcuts','pickups','bosses','guides','scenes','board'].flatMap(dir=>
     fs.readdirSync(path.join(root,'art',dir)).filter(n=>/\.(?:jpg|webp|png|mp4)$/.test(n)).map(n=>'art/'+dir+'/'+n)
   )].map(name=>[name,fs.readFileSync(path.join(root,name))]));
   const server=http.createServer((req,res)=>{
@@ -281,7 +281,7 @@ test('재접속 시 새 버전 적용, 변경 없는 파일 재사용, 읽는 �
     assert.equal(await tab.locator('.pve-page .boss-line').count(),total);
     assert.ok(await tab.locator('.book').isVisible());
   };
-  for(const [id,effect] of [['newbie','photo'],['advanced','prism'],['common','theater']]){
+  for(const [id,effect] of [['newbie','photo'],['advanced','prism'],['common','theater'],['archive','archive-scene']]){
     const cover=page.locator('.expanded [data-cover='+id+']');
     const scene=page.locator('.study-curtain.'+effect);
     for(const replay of [false,true]){

@@ -261,7 +261,7 @@ for(const view of ['all("","advanced")','results("치명 배분")']){
   assert.match(html,/class="note-parent">보드 색칠 가이드/);
   assert.deepEqual(boardIds(linked(html)),['board-crit']);
 }
-assert.match(run('all("story","common")'),/data-collection="treasure"/);
+assert.doesNotMatch(run('all("story","common")'),/data-collection="treasure"/);
 assert.match(run('all("growth","newbie")'),/data-collection="level"/);
 assert.doesNotMatch(run('all("hero","advanced")'),/data-guide="treasure"/);
 const crepeRecords=['crepe-theme-4055467','letter-140','adventure-4054929'];
@@ -272,10 +272,11 @@ const primaryRecords=archiveIds.filter(id=>run(`byId.get("${id}").audience==="ar
 assert.match(archive,/data-film="archive"/);
 assert.match(archive,/data-cover="archive" href="#all"/);
 assert.match(archive,/data-topic="" aria-current="page"/);
-assert.doesNotMatch(archive,/scene-replay/);
+assert.match(archive,/class="film-play scene-replay" aria-label="기록소 진입 연출 다시 보기"/);
+assert.ok(fs.statSync(path.resolve(__dirname,'../art/scenes/archive.mp4')).size>0);
 assert.ok(covers.includes('./art/archive.webp'));
 assert.match(archive,/data-arrival="archive"/);
-assert.deepEqual(archiveIds,Array.from(run('directoryEntries.filter(g=>g.archiveGroup).sort(newestFirst).map(g=>g.id)')));
+assert.deepEqual([...archiveIds].sort(),Array.from(run('directoryEntries.filter(g=>g.archiveGroup).map(g=>g.id)')).sort());
 for(const id of ['crepe-theme-4055467','common-4040051','common-4059261','common-4059180','common-4023249','adventure-4054929']){
   assert.ok(archiveIds.includes(id)&&linked(run('results("기록소")')).includes(id),id);
 }
@@ -285,7 +286,13 @@ for(const topic of ['','story']){
   assert.match(html,/data-cover="archive" href="#all\/archive"/);
   assert.ok(cardIds(html).includes('story-map')&&!cardIds(html).some(id=>archiveIds.includes(id)));
 }
-assert.ok(!archiveIds.includes('treasure')&&!archiveIds.includes('dec-close-2026'));
+assert.match(archive,/data-collection="treasure"/);
+assert.match(run('all("","archive","letters")'),/data-collection="treasure"/);
+assert.ok(linked(run('results("기록소 크레페 편지")')).includes('letter-140'));
+for(const id of ['treasure','letter-designs','dec-close-2026']){
+  assert.ok(archiveIds.includes(id));
+  assert.ok(!linked(run('all("","common")')).includes(id));
+}
 assert.ok(linked(run('results("크레페 편지")')).includes('letter-140'));
 assert.ok(linked(run('results("크레페 모험회")')).includes('adventure-4054929'));
 const letters=run('catalog.letters');
@@ -325,8 +332,10 @@ const byPublication=ids=>{
   return posts.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(a.date?number(b)-number(a):0)).map(g=>g.id);
 };
 const activities=run('all("","contents")');
-assert.deepEqual(linked(archive),byPublication(archiveIds));
-for(const id of ['theater','event','apostle']){
+// A linked supplement follows its heading at the newest date of the bundle.
+assert.deepEqual(linked(archive),byPublication(archiveIds).filter(id=>id!=='treasure')
+  .flatMap(id=>id==='letter-designs'?['treasure',id]:[id]));
+for(const id of ['theater','event','apostle','letters','checklist']){
   const filtered=run(`all("","archive","${id}")`);
   assert.ok(filtered.includes('href="#all/archive/'+id+'" data-topic="'+id+'" aria-current="page"'));
   assert.deepEqual(cardIds(filtered),archiveIds.filter(key=>run(`byId.get("${key}").archiveGroup==="${id}"`)));
@@ -387,7 +396,8 @@ assert.deepEqual(linked(run('results("흑뉴아")')),r41Ids);
 // Check the relative order of existing articles while allowing later insertions.
 const orderedSubset=(view,ids)=>assert.deepEqual(cardIds(run(view)).filter(id=>ids.includes(id)),ids);
 orderedSubset('all("","advanced")',['board-crit','frontier','abyss','artifact','lunch','rank']);
-orderedSubset('all("","common")',['treasure','letter-designs','xmas-packs-2026','elief']);
+orderedSubset('all("","common")',['xmas-packs-2026','elief']);
+orderedSubset('all("","archive")',['dec-close-2026','treasure','letter-designs']);
 orderedSubset('all("pc","common")',['pc-freeze','pc-shortcut','pc-arca']);
 orderedSubset('all("battle","newbie")',['card-level','spell']);
 assert.deepEqual(linked(pveResults('frontier','r41','',true)),r41Ids);
@@ -465,7 +475,7 @@ const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
 partitions.push(cardIds(activities),primaryRecords);
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
 // Two article thumbnails also appear in the new groups.
-assert.deepEqual([...groups,'contents'].flatMap(k=>artIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'artifact','adventure'].sort());
+assert.deepEqual([...groups,'contents','archive'].flatMap(k=>artIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'artifact','adventure'].sort());
 const photoFiles=html=>Array.from(html.matchAll(/class="guide-photo"><img src="\.\/art\/([^"]+)\.webp"/g),m=>m[1]);
 assert.deepEqual(photoFiles(run('beginner()')),['board/gate','board/crit']);
 assert.deepEqual(photoFiles(run('mobileStudy()')),['board/gate','board/crit']);

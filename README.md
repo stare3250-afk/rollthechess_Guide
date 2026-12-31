@@ -94,7 +94,7 @@
 
 전체 공략은 성장 단계별(뉴비·심화), 콘텐츠별 공략(교단·생활과 보스 PvE), 자료 모음(공통·기록소·외부)으로 나뉜다. 자료 모음의 세 카드는 PC에서 세로로, 모바일에서 가로로 나란히 표시한다. 외부 자료는 다른 분류에 실린 외부 링크를 출처별로 모은 화면이다. 같은 글을 별도로 등록할 필요가 없다. 뉴비 필독 가이드 원문은 홈에서 여는 목차에 남기고 전체 공략 목록과 편수에서는 제외한다.
 
-[기록소](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive)에는 테마극장, 출석 대사, 특별 미션 화면, 공연과 상호작용 등 다시 보는 자료를 모은다. 새 글은 `audience`를 `archive`로 두고 `archiveGroup`에 `theater`(테마극장), `event`(이벤트), `apostle`(사도) 중 하나를 적는다. 모험회처럼 다른 분류에도 속한 글은 기존 항목에 `archiveGroup`만 추가한다. 일반 진행 공략, 보상 체크리스트, 스토리맵과 편지 검색은 기존 분류에 둔다.
+[기록소](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive)에는 테마극장, 출석 대사, 특별 미션 화면, 공연과 상호작용 등 다시 보는 자료를 모은다. 새 글은 `audience`를 `archive`로 두고 `archiveGroup`에 `theater`(테마극장), `event`(이벤트), `apostle`(사도), `letters`(애장품 편지), `checklist`(주간·월간 체크리스트) 중 하나를 적는다. 모험회처럼 다른 분류에도 속한 글은 기존 항목에 `archiveGroup`만 추가한다. 일반 진행 공략과 스토리맵은 기존 분류에 둔다. [애장품 편지](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/letters)를 열면 이름 검색과 편지 목록이 펼쳐진다. [체크리스트](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive/checklist)에는 마감 시점이 있는 보상 확인 글을 모은다.
 
 분류를 열면 일곱 탭과 전체 분류로 돌아가는 버튼이 나타난다. 표지와 배너의 편수는 목록에서 자동 집계한다. 보충 글은 한 편으로 세고 같은 공략 안에서 갈라지는 링크는 묶어서 센다. 필터를 선택하면 배너에 전체 편수와 현재 주제의 편수가 함께 표시된다. 외부 자료와 일부 기록은 원래 분류에도 표시되므로 일곱 분류의 편수를 합하면 고유 글 수보다 많다.
 
@@ -104,6 +104,7 @@
 - 심화 공략은 엘레나의 연구실 장면을 프리즘으로 보여 준다. 1.5배속으로 인코딩한 영상을 보통 속도로 재생한다.
 - 교단·생활은 세계수 풍경을 표지와 필름에 사용한다.
 - 공통 자료는 기존 유틸 일러스트를 필름처럼 펼친다.
+- 기록소는 책에서 빛이 퍼지는 [무음 영상](art/SOURCES.md)을 약 1.53초 재생한다. 배너에서 다시 볼 수 있다.
 - 공략집에서 첫 침략 6인팟을 누르면 현재 화면 위로 배너 일러스트가 대각선으로 펼쳐진다. 연출이 끝나거나 화면을 다시 누르거나 Esc를 누르면 편성 화면으로 이동한다. 편성 주소를 직접 열거나 새로고침할 때는 연출이 나오지 않는다. 보스 PvE와 마찬가지로 리본에서 연출을 끄면 재생하지 않는다. 기기의 동작 줄이기를 켜면 PC에서는 그림이 좌우로 움직이는 폭을 줄이고 모바일에서는 재생을 건너뛴다. 연출 파일은 `party/intro.js`와 `party/intro.css`다.
 - 보스 PvE는 에르핀과 흑뉴아가 주먹을 맞대는 무음 컷신을 재생한다. [보스 이미지 출처](art/bosses/SOURCES.md)에서 원본을 확인할 수 있다.
 
@@ -119,7 +120,7 @@
 | [심화](https://stare3250-afk.github.io/rollthechess_Guide/#all/advanced) | `advanced` | 기본 조작을 아는 상태에서 효율, 조합, 공략법을 선택 | 랭크작, 프티 템 분배, 심해 대격돌 |
 | [콘텐츠별](https://stare3250-afk.github.io/rollthechess_Guide/#all/contents) | `contents` | 한 콘텐츠의 기초부터 업그레이드까지 함께 보는 공략 | 캬롯의 정원, 모험회, 평일농장, 교단 본부 |
 | [공통](https://stare3250-afk.github.io/rollthechess_Guide/#all/common) | `common` | 진행 단계와 무관하게 찾는 자료 | 일일 숙제, 상점, 계산기, 스토리 |
-| [기록소](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive) | `archive` | 다시 볼 장면과 대사 | 테마극장, 이벤트, 사도 상호작용 |
+| [기록소](https://stare3250-afk.github.io/rollthechess_Guide/#all/archive) | `archive` | 다시 볼 장면, 대사와 기록 | 테마극장, 이벤트, 사도 상호작용, 애장품 편지, 주간·월간 체크리스트 |
 
 콘텐츠별 공략으로 옮긴 글은 `contentMenus`에서 해당 콘텐츠의 `ids`에 한 번만 넣는다. 예를 들어 [캬롯의 정원](https://stare3250-afk.github.io/rollthechess_Guide/#all/contents/garden)은 `garden`과 `upgrade`를 같은 메뉴에 넣는다. 뉴비 필독 가이드에서는 두 글을 묶음으로 연결한다. 숙련자로 검색해도 심화 공략이 나온다. 과금 규모는 숙련도 판단에 쓰지 않는다. 기존 목차에 포함되었는지는 `section`에 따로 둔다. 새 글은 대상과 주제를 정하면 목록, 필터, 검색과 대상별 건수에 바로 반영된다.
 

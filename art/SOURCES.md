@@ -11,5 +11,7 @@
 
 - `guides/playground.webp`는 제공받은 ‘놀이터 등장!’ 그림을 가로 416px WebP로 변환한 놀이터 메뉴용 이미지다.
 - `guides/minigame.webp`는 EPIDGames의 [미니게임 MOD (Made Of Daydream) PV](https://youtu.be/zVn0nRPjUWE) 대표 이미지를 가로 416px WebP로 변환한 미니게임 메뉴용 이미지다.
+- `guides/arena.webp`는 EPIDGames의 [승자의 줘팸터 영상](https://www.youtube.com/watch?v=Fxk-w8L6AkU) 대표 이미지를 사용했다.
+- `guides/clone.webp`는 [GameWith 클론 팩토리 공략](https://gamewith.jp/trickcal/527260)에 실린 [게임 입장 화면](https://img.gamewith.jp/img/b4c0991bd29d9ae5b1db7ab27682a5b6.jpg)의 왼쪽 일러스트를 사용했다.
 
 트릭컬 리바이브의 원본 그림과 영상에 대한 권리는 에피드게임즈에 있다. 이 사이트는 비공식 갤러리 공략 모음이다.

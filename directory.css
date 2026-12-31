@@ -649,6 +649,7 @@ html[data-theme=dark] .menu-page{--menu-accent:#ff987e}
   object-fit:cover;object-position:50% 40%;border-radius:7px;background:var(--paper)
 }
 .menu-entry[data-section=theater] img{object-position:68% 35%}
+.menu-entry:is([data-section=arena],[data-section=clone]) img{object-position:15% 55%}
 .menu-entry strong{min-width:0;font:700 clamp(17px,1.38vw,21px)/1.4 var(--title);letter-spacing:-.035em;word-break:keep-all}
 .menu-entry small{flex:none;color:var(--menu-muted);font:650 14px/1.3 var(--body);margin-left:2px}
 .menu-entry .icon{width:18px;flex:none;height:18px;margin-left:auto;color:var(--menu-muted)}

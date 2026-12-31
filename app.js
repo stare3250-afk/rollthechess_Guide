@@ -1236,15 +1236,21 @@ function frontierPicture([slug,alt,w,h]){
     <img src="./art/frontier/${esc(slug)}.webp" alt="${esc(alt)}" width="${w}" height="${h}" loading="lazy" decoding="async">
     ${svg('find')}</button>`;
 }
+function frontierAuthority({season,name,tips}){
+  return `<aside class="pattern-authority">
+    <div><span>${esc(season)} 예시</span><strong>${esc(name)} 제공 시</strong></div>
+    ${tips.map(text=>`<p>${esc(text)}</p>`).join('')}
+  </aside>`;
+}
 function frontierStep(step,i){
-  const {cue,skill,tip,pics=[],calls=[],actions=[],warn}=step;
+  const {cue,skill,tip,pics=[],actions=[],warn,authority}=step;
   const photos=pics.length?`<div class="pattern-photos">${pics.map(frontierPicture).join('')}</div>`:'';
   return `<li data-step="${i}" tabindex="-1">
     <h5><b>${esc(cue)}</b>${esc(skill)}</h5>
     <div class="pattern-example">${photos}<p>${esc(tip)}</p></div>
-    ${calls.map(([title,text])=>`<p class="pattern-call"><strong>${esc(title)}</strong>${esc(text)}</p>`).join('')}
     ${actions.length?`<div class="pattern-counters">${actions.map(frontierCounter).join('')}</div>`:''}
     ${warn?`<p class="pattern-warning">${esc(warn)}</p>`:''}
+    ${authority?frontierAuthority(authority):''}
   </li>`;
 }
 function frontierTactics(key){
@@ -1254,6 +1260,7 @@ function frontierTactics(key){
   return `<article class="pattern-notes" data-notes="${esc(key)}">
     <header><small>${esc(note.name)} · ${esc(note.basis)}</small>
       <h4>${esc(note.headline)}</h4><p>${esc(note.intro)}</p>
+      ${note.steps.some(s=>s.authority)?`<div class="pattern-hint">${svg('note')}교주 권능은 시즌마다 달라요. 이번 시즌에 제공되는 권능만 참고하세요.</div>`:''}
     </header>
     <div class="pattern-jumps" role="group" aria-label="공략 바로가기">
       ${note.steps.map(({jump},i)=>jump?`<button type="button" data-go-step="${i}">${esc(jump)}${svg('next')}</button>`:'').join('')}

@@ -370,7 +370,7 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
   for(const [key,note] of Object.entries(notes)){
     const group=groups.find(g=>g.id===key);
     assert.ok(group&&note.steps.length>=4);
-    for(const {cue,skill,tip,pics=[],actions=[],calls=[]} of note.steps){
+    for(const {cue,skill,tip,pics=[],actions=[],warn,authority} of note.steps){
       assert.ok([cue,skill,tip].every(t=>t.trim()));
       assert.ok(pics.length||actions.length,skill);
       for(const [slug,alt,w,h] of pics){
@@ -383,9 +383,20 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
         assert.ok(trigger&&advice&&run('heroList').some(h=>h.slug===slug),slug);
         assert.ok(fs.existsSync(path.resolve(__dirname,'../party/portraits',slug+'.webp')));
       }
-      assert.ok(calls.every(([title,text])=>title&&text));
+      // A boss can return with a different set of authorities.
+      assert.doesNotMatch([cue,skill,tip,actions.flat().join(' '),warn].join(' '),/명치 꽂기|날먹 보호막|단체 건강검진/);
+      if(authority){
+        assert.match(authority.season,/^(시즌 \d+|\d{4}년 \d+월)$/);
+        assert.ok(authority.name.trim()&&authority.tips.length&&authority.tips.every(t=>t.trim()));
+      }
     }
     const html=pvePage('frontier',key);
+    const examples=note.steps.filter(s=>s.authority);
+    assert.equal((html.match(/class="pattern-authority"/g)||[]).length,examples.length);
+    if(examples.length)assert.match(html,/교주 권능은 시즌마다/);
+    for(const {authority} of examples){
+      assert.ok(html.includes(authority.season+' 예시')&&html.includes(authority.name+' 제공 시'));
+    }
     assert.equal((html.match(/class="pattern-photo"/g)||[]).length,note.steps.flatMap(s=>s.pics||[]).length);
     assert.equal((html.match(/class="pattern-counter"/g)||[]).length,note.steps.flatMap(s=>s.actions||[]).length);
     assert.match(html,/loading="lazy" decoding="async"/);

@@ -2,6 +2,25 @@
 
 게임 화면과 캐릭터의 권리는 에피드게임즈에 있습니다. 공략집에 수록된 글의 전투 화면에서 패턴을 알아보기 쉬운 한 장면씩 골랐습니다. 이미지 순서는 수록 시점의 공략집 자료 기준입니다.
 
+## [볼청년용 마그맛2 우로스 공략](https://gall.dcinside.com/rollthechess/3521788)
+
+- `uros-team.webp` — 1번째 이미지
+- `uros-swords.webp` — 3번째 이미지
+- `uros-seal.webp` — 12번째 이미지
+- `uros-slash.webp` — 16번째 이미지
+- `uros-break.webp` — 17번째 이미지
+
+## [우로스 패턴공략 최종정리](https://gall.dcinside.com/rollthechess/2773641)
+
+- `uros-mace.webp` — 1번째 이미지
+
+## [이번 프론티어 우로스 보스의 문제점](https://gall.dcinside.com/rollthechess/2787057)
+
+- `uros-shock.webp` — 1번째 이미지
+- `uros-rope.webp` — 4번째 이미지
+
+열반과 사냥감은 [엘리아스 프론티어의 우로스 항목](https://namu.moe/w/트릭컬%20리바이브/콘텐츠/엘리아스%20프론티어#s-5.4)을, 사도별 발동 조건은 [트릭컬 스킬 가이드](https://mediate1082.github.io/trickcal-guide/)의 고학년·저학년·어사이드 설명을 함께 확인했습니다.
+
 ## [프론티어 M.E.O.W 날림공략](https://gall.dcinside.com/rollthechess/1924747)
 
 - `meow-beam.webp` — 3번째 이미지

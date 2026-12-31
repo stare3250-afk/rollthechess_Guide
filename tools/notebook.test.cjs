@@ -143,6 +143,7 @@ const fixedArtIds=html=>artIds(html.replace(/<img [^>]*\bdata-preview\b[^>]*>/g,
   assert.doesNotMatch(sample('캐시 상점'),/portraits/);
   assert.match(preview({id:'sample-post',title:'슈팡',imageX:65}),/guides\/sample-post\.webp.*--focus:65%/);
   assert.match(preview({id:'clone-4036194'}),/guides\/clone\.webp/);
+  assert.match(preview({id:'pve-3521788'}),/bosses\/uros\.webp/);
   assert.match(preview({id:'pve-3542620'}),/bosses\/meow\.webp/);
   assert.match(preview({id:'arena-4023142'}),/guides\/arena\.webp/);
 }
@@ -411,7 +412,7 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
     }
     assert.equal((html.match(/class="pattern-photo"/g)||[]).length,note.steps.flatMap(s=>s.pics||[]).length);
     assert.equal((html.match(/class="pattern-counter"/g)||[]).length,note.steps.flatMap(s=>s.actions||[]).length);
-    assert.equal((html.match(/class="pattern-cross"/g)||[]).length,key==='nipel'?3:0);
+    assert.equal((html.match(/class="pattern-cross"/g)||[]).length,note.steps.reduce((n,s)=>n+(s.immunity?.examples.length||0),0));
     assert.match(html,/loading="lazy" decoding="async"/);
     assert.ok(html.includes('data-banner="'+key+'"')&&html.includes('data-notes="'+key+'"'));
     assert.doesNotMatch(html,/data-pattern="/);
@@ -437,7 +438,7 @@ const pvePage=run('pvePage'),pveResults=run('pveResults');
   for(const other of ['all','clash','clash2','abyss'])assert.doesNotMatch(pvePage(other),/frontier-guide/);
 }
 const portraits=html=>Array.from(html.matchAll(/<img src="\.\/art\/bosses\/[a-z0-9-]+\.webp(?:\?v=\d+)?"[^>]*>(?:<\/picture>)?<\/span><span>([^<]+)<\/span>/g),m=>m[1]);
-assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','니펠(죽음)']);
+assert.deepEqual(portraits(pvePage()),['흑뉴아','MEOW','크래용사용','우로스','니펠(죽음)']);
 assert.deepEqual(portraits(pvePage('clash')),['크르브르스','크래용사용','릴1리']);
 assert.deepEqual([...covers.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]),['newbie','advanced','contents','pve','common','archive','external']);
 assert.equal((covers.match(/class="directory-pair"/g)||[]).length,3);
@@ -638,6 +639,19 @@ assert.ok(run('byId.has("pve-3248061")')); // Existing bookmarks still resolve.
 assert.match(crayon,/<strong>프론티어 크레용사용 패턴 정리<\/strong>/);
 assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
 assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);
+const uros=pvePage('frontier','uros');
+const urosIds=linked(uros);
+assert.match(uros,/data-banner="uros"/);
+assert.deepEqual(linked(run('results("프티 우로스")')).sort(),urosIds.slice().sort());
+assert.match(uros,/art\/bosses\/uros\.webp/);
+assert.match(uros,/도발만으로 열반 감소/);
+assert.equal((uros.match(/class="pattern-cross"/g)||[]).length,3);
+assert.match(uros,/2026년 7월 예시.*급발진 제공 시/);
+assert.deepEqual(urosIds,['pve-3521788','pve-3421426','pve-2787057','pve-2773641']);
+for(const term of ['우로스','프티 우로스','E0'])
+  assert.deepEqual(linked(pveResults('frontier','common',term)),urosIds);
+assert.deepEqual(linked(pveResults('frontier','uros','',true)),urosIds.filter(id=>id!=='pve-2787057'));
+assert.deepEqual(linked(pveResults('frontier','common','우로스 급발진')),['pve-3521788']);
 assert.ok(linked(pvePage('frontier','nipel')).includes('pve-3933378'));
 assert.deepEqual(linked(pvePage('constructor','toString')),['pve-4056447','pve-3884893','frontier','spell','pve-1246579']);
 assert.deepEqual(linked(pveResults('frontier','common','크브')),[]);

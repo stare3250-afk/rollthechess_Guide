@@ -1179,7 +1179,7 @@ const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mo
 }]));
 const pveCount=groups=>groups.reduce((count,group)=>count+group.rows.length,0);
 const bossKeys=new Map(Object.entries({
- r41:['R41','흑뉴아','흑리뉴아'],meow:['MEOW','먀오','미야옹','야옹이'],crayon:['크래용사용','크레용사용','용사용'],nipel:['니펠','니펠죽음','죽음','초죽음'],lily:['릴1리','릴리','릴일리'],cerberus:['크브','크르브르스']
+ r41:['R41','흑뉴아','흑리뉴아'],meow:['MEOW','먀오','미야옹','야옹이'],crayon:['크래용사용','크레용사용','용사용'],uros:['우로스','E0','E0우로스'],nipel:['니펠','니펠죽음','죽음','초죽음'],lily:['릴1리','릴리','릴일리'],cerberus:['크브','크르브르스']
 }).flatMap(([key,names])=>names.map(name=>[clean(name),key])));
 let onlyBossGuides=false;
 function bossRow(g){
@@ -1820,7 +1820,8 @@ function guidePreview(entry){
   const preset=supplementArt.get(g.id)||listArt.get(g.id)||theaterArt(g);
   const shortcut=shortcutArt[g.id]?.file;
   if(g.inline&&!preset&&!shortcut&&byId.has(g.parent))return guidePreview(byId.get(g.parent));
-  const portraits=preset||shortcut?[]:namedPortraits(g);
+  // The Frontier boss and the playable apostle share a name.
+  const portraits=preset||shortcut||g.bossArt==='uros'?[]:namedPortraits(g);
   let html;
   if(portraits.length){
     const faces=portraits.map(slug=>`<img src="./party/portraits/${esc(slug)}.webp" alt="" loading="lazy" decoding="async">`);

@@ -227,7 +227,8 @@ html[data-theme=light] .book:has(#content>.pve-page) :is(#sound-toggle,#theme-to
   .r-art{right:3%}.aperture{right:-4%}
 }
 @media(max-width:700px){
- :is(#content,.sheet-body) [data-mode=frontier] .pve-portraits a:first-child{flex:.82}
+ :is(#content,.sheet-body) [data-mode=frontier] .pve-portraits .orb{width:clamp(33px,10.4vw,62px);height:clamp(33px,10.4vw,62px)}
+ :is(#content,.sheet-body) [data-mode=frontier] .pve-portraits a:first-child{flex:.88}
  :is(#content,.sheet-body) [data-mode=frontier] .pve-portraits a:nth-child(4){flex:1.15}
  :is(#content,.sheet-body) [data-mode=frontier] .pve-portraits a:last-child{flex:1.07}
  :is(#content,.sheet-body) .rift .r-count{color:#fff;text-shadow:0 1px 4px #170b20,0 0 7px #170b20}
@@ -421,6 +422,7 @@ body:has(>.boss-hit.playing:not(.landing))>.book{visibility:hidden}
 .pattern-art [data-portrait=r41]{--portrait:url("./art/bosses/r41.webp");--pos:50% 42%}
 .pattern-art [data-portrait=meow]{--portrait:url("./art/bosses/meow.webp");--pos:69% 40%}
 .pattern-art [data-portrait=crayon]{--portrait:url("./art/bosses/crayon-frontier.webp?v=2");--size:auto 280%;--pos:70% 23%}
+.pattern-art [data-portrait=uros]{--portrait:url("./art/bosses/uros.webp");--pos:48% 72%}
 .pattern-art [data-portrait=nipel]{--portrait:url("./art/bosses/nipel.webp");--pos:63% 56%}
 .frontier-guide:not([data-banner=all]) .pattern-art{left:54%}
 .frontier-guide:not([data-banner=all]) .pattern-art i:before{inset:0 -9%;--size:cover}
@@ -443,7 +445,7 @@ body:has(>.boss-hit.playing:not(.landing))>.book{visibility:hidden}
   border:1px solid var(--r-edge);border-top:0;border-radius:0 0 13px 13px;overflow:hidden;
   color:var(--r-fg);background:var(--r-page);word-break:keep-all;overflow-wrap:anywhere
 }
-.pattern-select{display:grid;grid-template-columns:1fr 1fr 1.35fr 1fr;background:var(--r-zero);padding:0 3%;border-bottom:1px solid var(--r-hair)}
+.pattern-select{display:grid;grid-template-columns:1fr 1.1fr 1.52fr 1fr 1fr;background:var(--r-zero);padding:0 3%;border-bottom:1px solid var(--r-hair)}
 .pattern-select button{min-height:48px;color:var(--r-sub);font:700 .98rem/1.25 var(--title);letter-spacing:-.04em}
 .pattern-select button[aria-pressed=true]{color:var(--r-hi);box-shadow:inset 0 -3px var(--r-hi)}
 .pattern-body button:focus-visible{outline-offset:-3px}
@@ -566,6 +568,7 @@ html:has(.battle-zoom[open]){overflow:hidden}
   .pattern-art{left:48%;right:-3.5%;gap:2px;padding-left:2px}
   .pattern-art i:before{inset:0 -55%}
   .pattern-art [data-portrait=meow]{--pos:91% 45%}
+  .frontier-guide[data-banner=all] [data-portrait=uros]{--pos:60% 72%}
   .pattern-art [data-portrait=nipel]{--pos:90% 52%}
   .pattern-art [data-portrait=crayon]{--pos:69% 23%}
   .frontier-guide:not([data-banner=all]) .pattern-art{left:59%}
@@ -577,7 +580,7 @@ html:has(.battle-zoom[open]){overflow:hidden}
   .pattern-copy strong{font-size:clamp(1.04rem,6.1cqw,1.55rem)}
   .pattern-action{font-size:.76rem;padding:4px 8px 4px 10px;margin-top:3px;border-radius:6px}
   .pattern-action .icon{width:13px;height:13px}
-  .pattern-select button{min-height:44px;font-size:clamp(.77rem,4.1cqw,.94rem)}
+  .pattern-select button{min-height:44px;font-size:clamp(.73rem,3.83cqw,.94rem)}
   .pattern-notes{padding:0 4.8%}
   .pattern-notes header{padding:17px 0 15px}
   .pattern-notes header small,.pattern-hint{font-size:.81rem}

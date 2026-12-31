@@ -1595,7 +1595,7 @@ const menuBack=id=>id==='newbie'?`<a class="menu-back" href="#all/newbie" aria-l
 const menuImages={
   advanced:{board:'board/crit',growth:'guides/rank',battle:'guides/artifact'},
   common:{daily:'guides/tasks',money:'guides/currency',tools:'guides/utilities',pc:'guides/adventure',story:'guides/story'},
-  contents:{arena:'guides/pve',adventure:'guides/adventure',playground:'guides/tips',minigame:'guides/macro',
+  contents:{arena:'guides/pve',adventure:'guides/adventure',playground:'guides/playground',minigame:'guides/minigame',
     clone:'guides/pick',garden:'guides/garden',farm:'guides/farm',headquarters:'guides/headquarters'},
   archive:{theater:'archive',event:'guides/beginner',apostle:'guides/level',letters:'guides/treasure',checklist:'guides/tasks'},
   external:{tools:'guides/pick',posts:'guides/artifact'},

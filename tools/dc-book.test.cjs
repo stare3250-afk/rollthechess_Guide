@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
-const {extract,encode,images,records,collectionQueue,safe,revisionDay,httpError,collectPages}=require('./dc-book.cjs');
+const {extract,encode,images,records,liveIndexes,collectionQueue,safe,revisionDay,httpError,collectPages}=require('./dc-book.cjs');
 const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
 const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
 const {reviewedPages}=require('./dc-book.cjs');
@@ -52,9 +52,10 @@ test('403으로 갱신이 멈춰도 오래된 본문·확인일·이미지는 �
   fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:2,posts}));
   const code="global.fetch=async()=>new Response(null,{status:403,headers:{'cf-mitigated':'challenge'}});"+
     "process.argv=['node',require.resolve('./dc-book.cjs'),process.argv[1]];require('node:module').runMain()";
-  const result=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',env:{...process.env,GITHUB_STEP_SUMMARY:'',ONLY_MISSING:'true'}});
+  const result=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',
+    env:{...process.env,GITHUB_STEP_SUMMARY:'',GITHUB_EVENT_NAME:'schedule',ONLY_MISSING:'false'}});
   assert.equal(result.status,2,result.stderr);
-  assert.match(result.stderr,/HTTP 403/);
+  assert.match(result.stderr,/3877086 treasure 본문 HTTP 403/);
   assert.deepEqual(JSON.parse(fs.readFileSync(target)).posts,{[saved.no]:saved});
   assert.deepEqual(fs.readdirSync(media),[saved.blocks[1].file]);
 });
@@ -82,15 +83,40 @@ test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번�
   assert.equal(records(cat,['2628374']).size,all.size-1);
   assert.equal(records({...cat,guides:[...cat.guides,...cat.guides]},[]).size,all.size);
 });
-test('추가분만 수집할 때도 편지 모음집은 갱신하고, 두 매크로 원문은 따로 수집',()=>{
+test('개별 자료는 한 번만 저장하고, 정기 실행에서 최신 연차와 애장품 모음집만 다시 읽는다',()=>{
   const allowed=records(cat,[]);
   assert.equal(allowed.get('3687730'),'macro-helper');
   assert.equal(allowed.get('2569557'),'macro');
-  const posts=Object.fromEntries([...allowed.keys()].map(no=>[no,{blocks:[]}]));
-  delete posts['3687730'];
-  assert.deepEqual(collectionQueue(allowed,posts,true),[['3877086','treasure'],['3687730','macro-helper']]);
-  assert.equal(collectionQueue(allowed,posts,false).length,allowed.size);
-  assert.deepEqual(collectionQueue(records(cat,['3877086']),posts,true),[['3687730','macro-helper']]);
+  const posts=Object.fromEntries([...allowed.keys()].map(no=>[no,{blocks:[{original:true,large:true}]}]));
+  const active=liveIndexes(cat),indexes=[['3877086','treasure'],['3910004','theater-3910004']];
+  assert.deepEqual(collectionQueue(allowed,posts,active),indexes);
+  assert.deepEqual(collectionQueue(allowed,posts,new Set()),[]);
+  assert.deepEqual(collectionQueue(records(cat,['3910004']),posts,active),[indexes[0]]);
+  for(const no of ['2350355','3687730','3697729','3787292','3793394','3877643','3910004','3877086']){
+    assert.ok(allowed.has(no));
+    const first={...posts};delete first[no];
+    assert.deepEqual(collectionQueue(allowed,first,new Set()),[[no,allowed.get(no)]]);
+    assert.equal(collectionQueue(allowed,first,active).filter(([n])=>n===no).length,1);
+  }
+});
+test('다음 연차 모음집을 등록할 때만 기존 모음집의 정기 갱신을 끝낸다',()=>{
+  const guide={id:'theater-5',archiveGroup:'theater',theaterYear:5,title:'5년차 첫 개별 기록'};
+  const guides=[...cat.guides,guide];
+  assert.deepEqual(liveIndexes({guides}),liveIndexes(cat));
+  guide.title='5년차 테마극장 모음집';
+  assert.deepEqual(liveIndexes({guides}),new Set(['treasure','theater-5']));
+});
+test('검토 자료가 다시 들어와도 저장된 개별 편지나 지난 연차 모음집을 덮어쓰지 않는다',()=>{
+  const allowed=records(cat,[]),posts={},existing={};
+  for(const no of ['3877086','3910004','3793394','3877643','2350355','4014401']){
+    posts[no]={no,title:'검토본',author:'작가',checked:'2026-12-30',date:'2026.12.21',blocks:[{line:[{text:no}]}]};
+    existing[no]={checked:'2026-12-29'};
+  }
+  const read=()=>reviewedPages({version:1,posts},allowed,existing,'2026-12-31',liveIndexes(cat)).map(([no])=>no);
+  assert.deepEqual(read(),['3877086','3910004']);
+  existing['3877086'].checked='2026-12-30';
+  delete existing['3877643'];
+  assert.deepEqual(read(),['3877643','3910004']);
 });
 test('거부 사유와 지연 신호만 진단하고 응답 원문은 남기지 않는다',async()=>{
   const error=await httpError(new Response('private IP trace',{status:403,headers:{'cf-mitigated':'challenge','retry-after':'900'}}));

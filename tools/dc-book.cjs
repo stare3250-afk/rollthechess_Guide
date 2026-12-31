@@ -245,12 +245,22 @@ function migrateVideoLabels(book){
   }
   book.revisionPolicy=2;
 }
-function collectionQueue(allowed,posts,onlyMissing){
-  // The letter index changes in place when an individual post is added.
-  const priority=['treasure','board','tasks','manual','macro','macro-helper'];
-  const order=id=>priority.includes(id)?priority.indexOf(id):priority.length;
-  return [...allowed].filter(([no,id])=>!onlyMissing||id==='treasure'||!posts[no]||posts[no].blocks.some(b=>b.large))
-    .sort((a,b)=>order(a[1])-order(b[1]));
+// Only the letter index and the newest annual theater index grow in place.
+// A new episode alone must not switch years or reopen an older collection.
+function liveIndexes(catalog){
+  const albums=catalog.guides.filter(g=>g.archiveGroup==='theater'&&
+    Number.isSafeInteger(g.theaterYear)&&g.title===g.theaterYear+'년차 테마극장 모음집');
+  const latest=albums.sort((a,b)=>b.theaterYear-a.theaterYear)[0];
+  return new Set(latest?[latest.id,'treasure']:['treasure']);
+}
+function collectionQueue(allowed,posts,refresh){
+  const indexes=[],missing=[];
+  for(const entry of allowed){
+    const [no,id]=entry;
+    if(refresh.has(id))indexes.push(entry);
+    else if(!posts[no])missing.push(entry);
+  }
+  return indexes.concat(missing);
 }
 // Keep refused and unattempted IDs separate. A 403 is not proof of deletion.
 // When a single public page is unavailable, let independent entries proceed.
@@ -283,11 +293,12 @@ function validCheckDate(value){
 // The catalogue reviewer can supply a public page it has already read.
 // Rebuild the data from allowlisted fields only. Never trust file names,
 // checked dates in the future, or a request to read another gallery.
-function reviewedPages(bundle,allowed,posts,today=stamp()){
+function reviewedPages(bundle,allowed,posts,today=stamp(),refresh=new Set()){
   if(bundle.version!==1||!bundle.posts||Array.isArray(bundle.posts)||typeof bundle.posts!=='object')throw Error('검토 자료 형식 오류');
   const ready=[];
   for(const [no,p] of Object.entries(bundle.posts)){
-    if(!allowed.has(no)||posts[no]?.checked>=p?.checked)continue;
+    if(!allowed.has(no))continue;
+    if(posts[no]&&(!refresh.has(allowed.get(no))||posts[no].checked>=p?.checked))continue;
     const fail=()=>{throw Error(no+' 검토 자료 형식 오류')};
     if(p?.no!==no||!validCheckDate(p.checked)||p.checked>today)fail();
     const {title,author,date,checked}=p;
@@ -331,6 +342,7 @@ async function run(dir){
   fs.mkdirSync(media,{recursive:true});
   const catalog=parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
   const allowed=records(catalog,require('./dc-exclude.json'));
+  const refresh=liveIndexes(catalog);
   const book=fs.existsSync(target)?JSON.parse(fs.readFileSync(target,'utf8')):{posts:{}};
   migrateVideoLabels(book);
   const previous=book.posts;
@@ -340,7 +352,7 @@ async function run(dir){
   let good=0,blocked=0;
   const pending=path.join(dir,'pending.json');
   const bundle=fs.existsSync(pending)?JSON.parse(fs.readFileSync(pending,'utf8')):{version:1,posts:{}};
-  const reviewed=reviewedPages(bundle,allowed,posts);
+  const reviewed=reviewedPages(bundle,allowed,posts,stamp(),refresh);
   const pendingPosts=Object.fromEntries(reviewed.map(([no])=>[no,bundle.posts[no]]));
   const progress=path.join(dir,'partial.json');
   const previousPart=fs.existsSync(progress)?JSON.parse(fs.readFileSync(progress,'utf8')):{};
@@ -385,8 +397,10 @@ async function run(dir){
     await publish(reviewed.sort(([a],[b])=>Number(b)-Number(a)));
   }
   const imported=new Set(reviewed.map(([no])=>no));
-  const onlyMissing=process.env.ONLY_MISSING==='true';
-  const queue=collectionQueue(allowed,posts,onlyMissing).filter(([no])=>!imported.has(no));
+  const onlyMissing=process.env.GITHUB_EVENT_NAME==='push'||process.env.ONLY_MISSING==='true';
+  const queue=collectionQueue(allowed,posts,onlyMissing?new Set():refresh).filter(([no])=>!imported.has(no));
+  const updates=queue.filter(([no])=>posts[no]).length;
+  console.log('기존 모음집 갱신 대상',updates+'편 · 최초 저장 대상',queue.length-updates+'편');
   if(pauseMedia||(reviewed.length&&onlyMissing)){
     deferred.push(...queue.map(([no])=>no));
   }else{
@@ -414,4 +428,4 @@ async function run(dir){
   if(stopped||pauseMedia||missing.length||Object.keys(pendingPosts).length||(failed.length&&!good))process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,reviewedPages,partialImages};
+module.exports={extract,encode,images,safe,records,liveIndexes,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,reviewedPages,partialImages};

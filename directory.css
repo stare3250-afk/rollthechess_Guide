@@ -750,8 +750,7 @@ html[data-theme=dark] .menu-page{--menu-accent:#ff987e}
 .theater-heading,.theater-menu .menu-text{display:flex;align-items:center;gap:6px;min-width:0}
 .theater-heading{grid-area:year;align-self:end}
 .theater-menu .menu-text{grid-area:title;align-self:start}
-.theater-menu .menu-text>span{margin:0;font:700 16px/1.4 var(--body);color:var(--menu-ink);letter-spacing:-.04em}
-.theater-menu .menu-text small{margin:0}
+.theater-menu .menu-text small{margin:0;font-size:14px}
 .theater-portrait{
   grid-area:art;display:block;width:100%;aspect-ratio:1.9;overflow:hidden;border-radius:7px;
   background:linear-gradient(135deg,#b19bdf40,#d4ccff1c)
@@ -766,13 +765,11 @@ html[data-theme=dark] .menu-page{--menu-accent:#ff987e}
     grid-template-columns:minmax(0,1fr);grid-template-areas:"year" "art" "title";
     gap:6px;padding:8px
   }
-  .theater-menu .menu-text>span{font-size:14px}
   .theater-menu .menu-text{gap:5px}
 }
 @media(max-width:360px){
   .theater-menu .menu-items .menu-entry{padding:6px}
   .theater-menu .menu-text{gap:3px}
-  .theater-menu .menu-text>span{font-size:13px}
   .theater-menu .menu-text .icon{width:13px}
 }
 

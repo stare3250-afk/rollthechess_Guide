@@ -487,7 +487,6 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
   const ids=archiveIds.filter(id=>run('byId.get("'+id+'").archiveGroup')==='theater');
   const albums=['3697729','3787292','3793394','3910004'];
   const covers=['art/theater/erpin','art/theater/tig-uros','art/theater/silvia-vivi','party/portraits/yomi'];
-  const names=['에르핀','티그·우로스','실비아·비비','요미'];
   const sections=years.map((y,i)=>{
     const html=run('directoryPage("archive","theater","'+y+'")');
     assert.ok(html.includes('class="menu-back" href="#all/archive/theater"'));
@@ -499,7 +498,8 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
     assert.deepEqual(group.slice().sort(),ids.filter(id=>run('byId.get("'+id+'").theaterYear')===Number(y)).sort());
     const program=run('theaterPrograms['+y+']');
     const card=theater.split('href="#all/archive/theater/'+y+'"')[1].split('</a>')[0];
-    assert.ok(card.includes('src="./'+covers[i]+'.webp"')&&card.includes('<span>'+names[i]+'</span>'));
+    assert.ok(card.includes('src="./'+covers[i]+'.webp"'));
+    assert.ok(card.includes('<span class="menu-text"><small>'+group.length+'편</small>'));
     assert.ok(fs.existsSync(path.resolve(__dirname,'..',covers[i]+'.webp')));
     const numbers=group.map(id=>run('galleryNumber(byId.get("'+id+'"))'));
     assert.deepEqual(numbers.slice(1,1+program.order.length),Array.from(program.order));

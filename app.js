@@ -1935,46 +1935,46 @@ function contentPage(current){
 // event can have several posts (story, dialogue and CG) uploaded months apart.
 // Use gallery numbers so older guide IDs and existing bookmarks stay intact.
 const theaterPrograms={
-  1:{album:3697729,cover:'art/theater/erpin',hint:'에르핀',order:[
+  1:{album:3697729,cover:'art/theater/erpin',order:[
     1547615,399162, 1665168, 1687685,3389345, 399177, 399169,
     357746, 387953, 406132, 436229, 979433
   ],extra:974958},
-  2:{album:3787292,cover:'art/theater/tig-uros',hint:'티그·우로스',order:[
+  2:{album:3787292,cover:'art/theater/tig-uros',order:[
     1953867, 2012639,2018572, 2328891, 2367184,2374084, 2475268
   ]},
-  3:{album:3793394,cover:'art/theater/silvia-vivi',hint:'실비아·비비',order:[
+  3:{album:3793394,cover:'art/theater/silvia-vivi',order:[
     2554665, 2625005, 2669615,2672444, 2714301, 2752481,2794742,
     2882233,2882242,3389051, 3037209,3037181, 3037224,3037197, 3193410, 3082645,
     3538570,3138055,3159287, 3240789, 3318006,3368778, 3362354, 3402346,3367088,
     3444831,3406668, 3530322,3453017, 3536186,3500994, 3572032, 3612045,
     3649652, 3686891, 3742691, 3855863
   ]},
-  4:{album:3910004,cover:'party/portraits/yomi',hint:'요미',order:[
+  4:{album:3910004,cover:'party/portraits/yomi',order:[
     3907975, 3939716, 3971460, 4014401, 4055467
   ],extra:3879599}
 };
 const theaterRows=archiveEntries.filter(g=>g.archiveGroup==='theater');
 const theaterYears=[...new Set(theaterRows.map(g=>g.theaterYear))].sort((a,b)=>a-b).map(year=>{
-  const {album,cover,hint,order=[],extra}=theaterPrograms[year]||{};
+  const {album,cover,order=[],extra}=theaterPrograms[year]||{};
   const rank=new Map(order.map((no,i)=>[no,i]));
   const pos=no=>no===album?-1:no===extra?order.length+1:rank.get(no)??order.length;
   // Include new entries immediately even before a curated slot is assigned.
   const rows=theaterRows.filter(g=>g.theaterYear===year)
     .sort((a,b)=>pos(galleryNumber(a))-pos(galleryNumber(b))||newestFirst(b,a));
-  return {year,cover,hint,album,rows};
+  return {year,cover,album,rows};
 });
 function theaterPage(part){
   const counts=arrivalCounts(newGuides());
   const covers=guideCovers('','archive',counts);
   const selected=theaterYears.find(m=>String(m.year)===part);
   if(!selected){
-    const cards=theaterYears.map(({year,cover,hint,rows})=>{
+    const cards=theaterYears.map(({year,cover,rows})=>{
       const badge='theater-year-'+year;
       const image=cover?'./'+cover+'.webp':'./art/archive.webp?v=2';
       return `<a class="menu-entry" href="#all/archive/theater/${year}" data-year="${year}">
         <span class="theater-heading"><strong>${year}년차</strong>${arrivalBadge(badge,counts.get(badge))}</span>
         <span class="theater-portrait"><img src="${image}" alt="" decoding="async"></span>
-        <span class="menu-text">${hint?`<span>${esc(hint)}</span>`:''}<small>${rows.length}편</small>${svg('next')}</span>
+        <span class="menu-text"><small>${rows.length}편</small>${svg('next')}</span>
       </a>`;
     }).join('');
     return covers+`<section class="guide-list menu-page theater-menu">

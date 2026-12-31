@@ -1935,15 +1935,14 @@ function contentPage(current){
 // event can have several posts (story, dialogue and CG) uploaded months apart.
 // Use gallery numbers so older guide IDs and existing bookmarks stay intact.
 const theaterPrograms={
-  1:{album:3697729,cover:'party/portraits/erpin',hint:'에르핀',order:[
+  1:{album:3697729,cover:'art/theater/erpin',hint:'에르핀',order:[
     1547615,399162, 1665168, 1687685,3389345, 399177, 399169,
     357746, 387953, 406132, 436229, 979433
   ],extra:974958},
-  2:{album:3787292,cover:'party/portraits/uros',hint:'우로스',order:[
+  2:{album:3787292,cover:'art/theater/tig-uros',hint:'티그·우로스',order:[
     1953867, 2012639,2018572, 2328891, 2367184,2374084, 2475268
   ]},
-  // 3주년 테마극장 기록(3855863) 중 마음의 정원에 니펠이 등장하는 장면.
-  3:{album:3793394,cover:'art/nipel-garden',hint:'니펠',order:[
+  3:{album:3793394,cover:'art/theater/silvia-vivi',hint:'실비아·비비',order:[
     2554665, 2625005, 2669615,2672444, 2714301, 2752481,2794742,
     2882233,2882242,3389051, 3037209,3037181, 3037224,3037197, 3193410, 3082645,
     3538570,3138055,3159287, 3240789, 3318006,3368778, 3362354, 3402346,3367088,

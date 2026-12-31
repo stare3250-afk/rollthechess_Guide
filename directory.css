@@ -741,42 +741,39 @@ html[data-theme=dark] .menu-page{--menu-accent:#ff987e}
   .menu-items[data-menu=contents] img{height:clamp(37px,10.5vw,50px)}
 }
 
-/* Two annual collections per row, including on narrow phones. */
+/* The wide stills keep both characters and their gestures in view. */
 .theater-menu .menu-items{grid-template-columns:repeat(2,minmax(0,1fr))}
 .theater-menu .menu-entry{
-  --portrait:clamp(88px,7.4vw,112px);--tint:#efb859;
-  display:grid;grid-template-columns:var(--portrait) minmax(0,1fr);
-  grid-template-areas:"art year" "art title";gap:3px 16px;padding:12px 17px 12px 12px;
-  background:linear-gradient(115deg,color-mix(in srgb,var(--tint) 16%,transparent),transparent 75%),var(--dir-card)
+  display:grid;grid-template-columns:45% minmax(0,1fr);
+  grid-template-areas:"art year" "art title";gap:6px clamp(10px,1vw,16px);padding:9px 14px 9px 9px
 }
-.theater-menu [data-year="2"]{--tint:#62b5b5}
-.theater-menu [data-year="3"]{--tint:#f18e6e}
-.theater-menu [data-year="4"]{--tint:#af93e8}
 .theater-heading,.theater-menu .menu-text{display:flex;align-items:center;gap:6px;min-width:0}
 .theater-heading{grid-area:year;align-self:end}
 .theater-menu .menu-text{grid-area:title;align-self:start}
 .theater-menu .menu-text>span{margin:0;font:700 16px/1.4 var(--body);color:var(--menu-ink);letter-spacing:-.04em}
 .theater-menu .menu-text small{margin:0}
 .theater-portrait{
-  grid-area:art;justify-self:center;position:relative;overflow:hidden;
-  width:var(--portrait);aspect-ratio:1;border-radius:50%;
-  background:color-mix(in srgb,var(--tint) 23%,var(--dir-card))
+  grid-area:art;display:block;width:100%;aspect-ratio:1.9;overflow:hidden;border-radius:7px;
+  background:linear-gradient(135deg,#b19bdf40,#d4ccff1c)
 }
 .theater-menu .menu-entry .theater-portrait img{
-  display:block;width:100%;height:100%;object-fit:contain;object-position:center;background:none;border-radius:0
+  display:block;width:100%;height:100%;object-position:center;background:none;object-fit:cover
 }
-/* Centre the garden screenshot on the face beneath the blanket. */
-.theater-menu .menu-entry img[src$="/nipel-garden.webp"]{
-  position:absolute;max-width:none;width:800%;height:auto;left:50%;top:50%;transform:translate(-68.8%,-65.4%)
-}
-@media(max-width:700px){
+.theater-menu [data-year="2"] .theater-portrait img{object-position:50% 20%}
+.theater-menu [data-year="4"] .theater-portrait img,.theater-menu .theater-portrait img[data-fallback]{object-fit:contain}
+@media(max-width:880px){
   .theater-menu .menu-items .menu-entry{
-    --portrait:clamp(74px,22vw,100px);
     grid-template-columns:minmax(0,1fr);grid-template-areas:"year" "art" "title";
-    gap:5px;padding:8px clamp(8px,2.6vw,14px)
+    gap:6px;padding:8px
   }
   .theater-menu .menu-text>span{font-size:14px}
   .theater-menu .menu-text{gap:5px}
+}
+@media(max-width:360px){
+  .theater-menu .menu-items .menu-entry{padding:6px}
+  .theater-menu .menu-text{gap:3px}
+  .theater-menu .menu-text>span{font-size:13px}
+  .theater-menu .menu-text .icon{width:13px}
 }
 
 /* Keep the first lessons visible without opening another menu. */

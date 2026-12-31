@@ -245,13 +245,33 @@ function migrateVideoLabels(book){
   }
   book.revisionPolicy=2;
 }
-// Only the letter index and the newest annual theater index grow in place.
-// A new episode alone must not switch years or reopen an older collection.
-function liveIndexes(catalog){
+// Fixed by default. Only a new annual index (not an episode) closes the last one.
+// Use the same decision for reviewed imports and direct requests throughout a run.
+function readerPolicy(catalog,now=Date.now(),rules=require('./dc-refresh.json')){
+  const refresh=new Set(),closed=new Set();
+  const minute=new Date(now+9*3600000).toISOString().slice(0,16);
+  const ids=new Set(catalog.guides.map(g=>g.id));
+  for(const [id,rule] of Object.entries(rules)){
+    if(!ids.has(id))throw Error('갱신 대상 ID 확인 필요 '+id);
+    if(rule==='ongoing')refresh.add(id);
+    else if(rule==='closed')closed.add(id);
+    else{
+      if(typeof rule!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(rule)||
+         !validCheckDate(rule.slice(0,10)))throw Error('한국 시각 마감일 확인 필요 '+id);
+      (minute<=rule?refresh:closed).add(id);
+    }
+  }
   const albums=catalog.guides.filter(g=>g.archiveGroup==='theater'&&
     Number.isSafeInteger(g.theaterYear)&&g.title===g.theaterYear+'년차 테마극장 모음집');
   const latest=albums.sort((a,b)=>b.theaterYear-a.theaterYear)[0];
-  return new Set(latest?[latest.id,'treasure']:['treasure']);
+  for(const album of albums){
+    if(album===latest&&!closed.has(album.id))refresh.add(album.id);
+    else{
+      refresh.delete(album.id);
+      closed.add(album.id);
+    }
+  }
+  return {refresh,closed};
 }
 function collectionQueue(allowed,posts,refresh){
   const indexes=[],missing=[];
@@ -342,7 +362,9 @@ async function run(dir){
   fs.mkdirSync(media,{recursive:true});
   const catalog=parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
   const allowed=records(catalog,require('./dc-exclude.json'));
-  const refresh=liveIndexes(catalog);
+  const {refresh,closed}=readerPolicy(catalog);
+  const push=process.env.GITHUB_EVENT_NAME==='push';
+  if(push&&!fs.existsSync(target))throw Error('기존 빠른 보기 자료 확인 필요');
   const book=fs.existsSync(target)?JSON.parse(fs.readFileSync(target,'utf8')):{posts:{}};
   migrateVideoLabels(book);
   const previous=book.posts;
@@ -397,10 +419,12 @@ async function run(dir){
     await publish(reviewed.sort(([a],[b])=>Number(b)-Number(a)));
   }
   const imported=new Set(reviewed.map(([no])=>no));
-  const onlyMissing=process.env.GITHUB_EVENT_NAME==='push'||process.env.ONLY_MISSING==='true';
-  const queue=collectionQueue(allowed,posts,onlyMissing?new Set():refresh).filter(([no])=>!imported.has(no));
+  // A push imports reviewed content immediately. Unstaged gaps belong to
+  // scheduled/manual collection, not every unrelated catalogue or code edit.
+  const onlyMissing=process.env.ONLY_MISSING==='true';
+  const queue=push?[]:collectionQueue(allowed,posts,onlyMissing?new Set():refresh).filter(([no])=>!imported.has(no));
   const updates=queue.filter(([no])=>posts[no]).length;
-  console.log('기존 모음집 갱신 대상',updates+'편 · 최초 저장 대상',queue.length-updates+'편');
+  console.log('원문 갱신 대상',updates+'편 · 최초 저장 요청 대상',queue.length-updates+'편');
   if(pauseMedia||(reviewed.length&&onlyMissing)){
     deferred.push(...queue.map(([no])=>no));
   }else{
@@ -419,13 +443,18 @@ async function run(dir){
   for(const name of fs.readdirSync(media))if(pic.test(name)&&!used.has(name))fs.unlinkSync(path.join(media,name));
   fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:book.revisionPolicy,posts})+'\n');
   const missing=[...allowed.keys()].filter(no=>!posts[no]);
-  const report=['빠른 보기 '+Object.keys(posts).length+'/'+allowed.size+'편 · 이미지 '+used.size+'장 · 이번 확인 '+good+'편 · 실패 '+failed.length+'편 · 보류 '+deferred.length+'편',
+  const saved=Object.keys(posts).map(no=>allowed.get(no));
+  const active=saved.filter(id=>refresh.has(id)),finished=saved.filter(id=>closed.has(id)).length;
+  const report=['빠른 보기 '+saved.length+'/'+allowed.size+'편 · 이미지 '+used.size+'장 · 이번 확인 '+good+'편 · 실패 '+failed.length+'편 · 보류 '+deferred.length+'편',
+    '저장본 기준 고정 '+(saved.length-active.length-finished)+'편 · 갱신 '+active.length+'편 · 완결 '+finished+'편',
+    active.length&&'정기 갱신 목록 '+active.join(', '),
+    push&&missing.length&&'미수록 '+missing.length+'편은 정기·수동 실행에서 원문 확인',
     failed.length&&'실패 글번호 '+failed.join(', '),
     deferred.length&&'요청 보류 글번호 '+deferred.join(', '),
     missing.length&&'빠른 보기 미수록 '+missing.join(', ')].filter(Boolean).join('\n\n');
   console.log(report);
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n');
-  if(stopped||pauseMedia||missing.length||Object.keys(pendingPosts).length||(failed.length&&!good))process.exitCode=2;
+  if(stopped||pauseMedia||(!push&&missing.length)||Object.keys(pendingPosts).length||(failed.length&&!good))process.exitCode=2;
 }
 if(require.main===module)run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-module.exports={extract,encode,images,safe,records,liveIndexes,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,reviewedPages,partialImages};
+module.exports={extract,encode,images,safe,records,readerPolicy,collectionQueue,revisionDay,migrateVideoLabels,httpError,collectPages,reviewedPages,partialImages};

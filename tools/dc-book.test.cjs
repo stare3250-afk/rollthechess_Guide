@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
-const {extract,encode,images,records,liveIndexes,collectionQueue,safe,revisionDay,httpError,collectPages}=require('./dc-book.cjs');
+const {extract,encode,images,records,readerPolicy,collectionQueue,safe,revisionDay,httpError,collectPages}=require('./dc-book.cjs');
 const cat=require('./catalog.cjs').parse(fs.readFileSync(path.join(__dirname,'../catalog.js'),'utf8'));
 const source='https://dcimg1.dcinside.com/viewimage.php?id=a&no=1';
 const {reviewedPages}=require('./dc-book.cjs');
@@ -22,7 +22,7 @@ test('공개 검토 자료는 수록 번호만 허용하고 원격 파일명이�
     {blocks:[{src:'https://example.org/viewimage.php'}]},{blocks:[{src:source+'&token=1'}]},
     {blocks:[{line:[{text:'글',href:'javascript:alert(1)'}]}]}])assert.throws(()=>read({...p,...bad}));
 });
-test('검토한 글을 추가할 때 원문 재요청 없이 기존 본문을 유지하고 검토일을 보존한다',t=>{
+test('목록·코드 변경 시 검토 자료만 반영하고 미수록 글은 정기·수동 실행까지 재요청하지 않는다',t=>{
   const {spawnSync}=require('node:child_process');
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'reviewed-')),dir=path.join(root,'reader-data');
   fs.mkdirSync(dir);t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -30,14 +30,39 @@ test('검토한 글을 추가할 때 원문 재요청 없이 기존 본문을 �
   const post=no=>({no,checked:today,title:'이전',author:'작가',date:'2026.12.19',blocks:[{line:[{text:no}]}]});
   const posts=Object.fromEntries([...records(cat,require('./dc-exclude.json')).keys()].map(no=>[no,post(no)]));
   const no='3687730',next={...posts[no],title:'검토',checked};delete posts[no];
+  delete posts['2350355'];
   const target=path.join(dir,'book.json'),pending=path.join(dir,'pending.json');
   fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:2,posts}));
   fs.writeFileSync(pending,JSON.stringify({version:1,posts:{[no]:next}}));
   const code="global.fetch=()=>{process.exit(91)};process.argv=['node',require.resolve('./dc-book.cjs'),process.argv[1]];require('node:module').runMain()";
-  const result=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',env:{...process.env,GITHUB_STEP_SUMMARY:'',ONLY_MISSING:'true'}});
-  assert.equal(result.status,0,result.stderr);
-  assert.equal(fs.existsSync(pending),false);
-  assert.deepEqual(JSON.parse(fs.readFileSync(target)).posts,{...posts,[no]:next});
+  for(const flag of ['true','false']){
+    const result=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',
+      env:{...process.env,GITHUB_STEP_SUMMARY:'',GITHUB_EVENT_NAME:'push',ONLY_MISSING:flag}});
+    assert.equal(result.status,0,result.stderr);
+    assert.match(result.stdout,/빠른 보기 미수록 2350355/);
+    assert.equal(fs.existsSync(pending),false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(target)).posts,{...posts,[no]:next});
+  }
+  const collect=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',
+    env:{...process.env,GITHUB_STEP_SUMMARY:'',GITHUB_EVENT_NAME:'workflow_dispatch',ONLY_MISSING:'true'}});
+  assert.equal(collect.status,91);
+});
+test('목록 변경 때도 새 글의 첨부 요청이 거부되면 실패를 알리고 검토 자료를 보존한다',t=>{
+  const {spawnSync}=require('node:child_process');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'blocked-')),dir=path.join(root,'reader-data');
+  fs.mkdirSync(dir);t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const target=path.join(dir,'book.json'),pending=path.join(dir,'pending.json');
+  const post={no:'3687730',checked:'2026-12-29',date:'2026.12.28',title:'가이드',author:'작가',blocks:[{src:source}]};
+  fs.writeFileSync(target,JSON.stringify({version:1,revisionPolicy:2,posts:{}}));
+  fs.writeFileSync(pending,JSON.stringify({version:1,posts:{[post.no]:post}}));
+  const code="global.fetch=async()=>new Response(null,{status:403,headers:{'cf-mitigated':'challenge'}});"+
+    "process.argv=['node',require.resolve('./dc-book.cjs'),process.argv[1]];require('node:module').runMain()";
+  const result=spawnSync(process.execPath,['-e',code,dir],{cwd:__dirname,encoding:'utf8',
+    env:{...process.env,GITHUB_STEP_SUMMARY:'',GITHUB_EVENT_NAME:'push'}});
+  assert.equal(result.status,2,result.stderr);
+  assert.match(result.stderr,/3687730 macro-helper 그림 HTTP 403/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(target)).posts,{});
+  assert.deepEqual(JSON.parse(fs.readFileSync(pending)).posts,{[post.no]:post});
 });
 test('403으로 갱신이 멈춰도 오래된 본문·확인일·이미지는 보존하고 제외 자료만 정리한다',t=>{
   const {spawnSync}=require('node:child_process');
@@ -83,16 +108,22 @@ test('목록과 연재 및 편지를 합쳐 번호로 중복 제거, 제외 번�
   assert.equal(records(cat,['2628374']).size,all.size-1);
   assert.equal(records({...cat,guides:[...cat.guides,...cat.guides]},[]).size,all.size);
 });
-test('개별 자료는 한 번만 저장하고, 정기 실행에서 최신 연차와 애장품 모음집만 다시 읽는다',()=>{
+// Keep the historical rollover case independent of future checklists and albums.
+const yearFour=cat.guides.filter(g=>!g.theaterYear||g.theaterYear<=4);
+const sampleRules={treasure:'ongoing','dec-close-2026':'2026-12-31T23:59'};
+const jan1=Date.parse('2027-01-01T00:00:00+09:00');
+test('개별 자료와 완결 글은 한 번만 저장하고 진행 중인 모음집만 다시 읽는다',()=>{
   const allowed=records(cat,[]);
   assert.equal(allowed.get('3687730'),'macro-helper');
   assert.equal(allowed.get('2569557'),'macro');
   const posts=Object.fromEntries([...allowed.keys()].map(no=>[no,{blocks:[{original:true,large:true}]}]));
-  const active=liveIndexes(cat),indexes=[['3877086','treasure'],['3910004','theater-3910004']];
+  const {refresh:active,closed}=readerPolicy({guides:yearFour},jan1,sampleRules);
+  const indexes=[['3877086','treasure'],['3910004','theater-3910004']];
+  for(const no of ['3697729','3787292','3793394','4049299'])assert.ok(closed.has(allowed.get(no)));
   assert.deepEqual(collectionQueue(allowed,posts,active),indexes);
   assert.deepEqual(collectionQueue(allowed,posts,new Set()),[]);
   assert.deepEqual(collectionQueue(records(cat,['3910004']),posts,active),[indexes[0]]);
-  for(const no of ['2350355','3687730','3697729','3787292','3793394','3877643','3910004','3877086']){
+  for(const no of ['2350355','3687730','3697729','3787292','3793394','3877643','3910004','3877086','4049299']){
     assert.ok(allowed.has(no));
     const first={...posts};delete first[no];
     assert.deepEqual(collectionQueue(allowed,first,new Set()),[[no,allowed.get(no)]]);
@@ -101,10 +132,37 @@ test('개별 자료는 한 번만 저장하고, 정기 실행에서 최신 연�
 });
 test('다음 연차 모음집을 등록할 때만 기존 모음집의 정기 갱신을 끝낸다',()=>{
   const guide={id:'theater-5',archiveGroup:'theater',theaterYear:5,title:'5년차 첫 개별 기록'};
-  const guides=[...cat.guides,guide];
-  assert.deepEqual(liveIndexes({guides}),liveIndexes(cat));
+  const guides=[...yearFour,guide];
+  assert.deepEqual(readerPolicy({guides},jan1,sampleRules),readerPolicy({guides:yearFour},jan1,sampleRules));
   guide.title='5년차 테마극장 모음집';
-  assert.deepEqual(liveIndexes({guides}),new Set(['treasure','theater-5']));
+  const {refresh,closed}=readerPolicy({guides},jan1,sampleRules);
+  assert.deepEqual(refresh,new Set(['treasure','theater-5']));
+  assert.ok(closed.has('theater-3910004'));
+  assert.equal(readerPolicy({guides},jan1,{'theater-5':'closed'}).refresh.size,0);
+});
+test('한국 시간 마감 분까지 갱신하고 이후에는 새 검토본도 기존 체크리스트를 덮어쓰지 않는다',()=>{
+  const id='dec-close-2026',no='4049299',allowed=records(cat,[]);
+  const before=readerPolicy(cat,Date.parse('2026-12-31T14:59:59Z'));
+  const after=readerPolicy(cat,Date.parse('2026-12-31T15:00:00Z'));
+  assert.ok(before.refresh.has(id)&&!before.closed.has(id));
+  assert.ok(!after.refresh.has(id)&&after.closed.has(id));
+  const p={no,title:'월간',author:'작가',checked:'2026-12-31',date:'2026.12.28',blocks:[{line:[{text:'확인'}]}]};
+  const read=(policy,existing)=>reviewedPages({version:1,posts:{[no]:p}},allowed,existing,p.checked,policy.refresh);
+  const saved={[no]:{checked:'2026-12-29'}};
+  assert.equal(read(before,saved).length,1);
+  assert.equal(read(after,saved).length,0);
+  assert.equal(read(after,{}).length,1);
+});
+test('갱신 여부는 등록된 ID와 마감 시간으로 정하고 제목이나 분류만으로 추측하지 않는다',()=>{
+  const guides=['weekly','season','other'].map(id=>({id,archiveGroup:'checklist',title:'시즌 모음집'}));
+  const rules={weekly:'2027-01-07T03:59',season:'ongoing'};
+  const now=Date.parse('2027-01-07T04:00:00+09:00');
+  assert.deepEqual(readerPolicy({guides},now-1,rules).refresh,new Set(['weekly','season']));
+  assert.deepEqual(readerPolicy({guides},now,rules),{refresh:new Set(['season']),closed:new Set(['weekly'])});
+  for(const rule of ['2027-02-29T00:00','2027-01-07T24:00','2027-01-07T01:60','open',null]){
+    assert.throws(()=>readerPolicy({guides},now,{weekly:rule}),/마감일/);
+  }
+  assert.throws(()=>readerPolicy({guides},now,{typo:'ongoing'}),/ID/);
 });
 test('검토 자료가 다시 들어와도 저장된 개별 편지나 지난 연차 모음집을 덮어쓰지 않는다',()=>{
   const allowed=records(cat,[]),posts={},existing={};
@@ -112,7 +170,7 @@ test('검토 자료가 다시 들어와도 저장된 개별 편지나 지난 연
     posts[no]={no,title:'검토본',author:'작가',checked:'2026-12-30',date:'2026.12.21',blocks:[{line:[{text:no}]}]};
     existing[no]={checked:'2026-12-29'};
   }
-  const read=()=>reviewedPages({version:1,posts},allowed,existing,'2026-12-31',liveIndexes(cat)).map(([no])=>no);
+  const read=()=>reviewedPages({version:1,posts},allowed,existing,'2026-12-31',readerPolicy({guides:yearFour},jan1,sampleRules).refresh).map(([no])=>no);
   assert.deepEqual(read(),['3877086','3910004']);
   existing['3877086'].checked='2026-12-30';
   delete existing['3877643'];

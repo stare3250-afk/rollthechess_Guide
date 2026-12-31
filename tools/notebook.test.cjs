@@ -470,7 +470,17 @@ const byPublication=ids=>{
 };
 const activities=run('all("","contents")');
 // A linked supplement follows its heading at the newest date of the bundle.
-assert.deepEqual(linked(archive),byPublication(archiveIds).filter(id=>id!=='treasure')
+// A character's newest record determines the group's position in the combined archive.
+const sets=Array.from(archive.matchAll(/<details class="theater-set">([\s\S]*?)<\/details>/g),m=>linked(m[1]));
+const grouped=new Set(sets.flat());
+assert.equal(grouped.size,sets.flat().length);
+for(const group of sets){
+  assert.ok(group.length>=2);
+  assert.equal(new Set(group.map(id=>run('byId.get("'+id+'").theaterYear'))).size,1);
+}
+const latestByGroup=sets.map(group=>byPublication(group)[0]);
+const ungrouped=id=>!grouped.has(id)||latestByGroup.includes(id);
+assert.deepEqual(linked(archive).filter(ungrouped),byPublication(archiveIds).filter(ungrouped).filter(id=>id!=='treasure')
   .flatMap(id=>id==='letter-designs'?['treasure',id]:[id]));
 for(const id of ['event','apostle','letters','checklist']){
   const filtered=run(`all("","archive","${id}")`);
@@ -486,7 +496,7 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
   assert.ok(theater.includes('class="menu-back" href="#all/archive"'));
   const ids=archiveIds.filter(id=>run('byId.get("'+id+'").archiveGroup')==='theater');
   const albums=['3697729','3787292','3793394','3910004'];
-  const covers=['art/theater/erpin','art/theater/tig-uros','art/theater/silvia-vivi','party/portraits/yomi'];
+  const covers=['art/theater/erpin','art/theater/tig-uros','art/theater/silvia-vivi','art/theater/yomi'];
   const sections=years.map((y,i)=>{
     const html=run('directoryPage("archive","theater","'+y+'")');
     assert.ok(html.includes('class="menu-back" href="#all/archive/theater"'));
@@ -494,6 +504,14 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
     assert.equal((html.match(/class="theater-album"/g)||[]).length,1);
     const group=cardIds(html);
     assert.equal(group[0],'theater-'+albums[i]);
+    const bundles=Array.from(html.matchAll(/<details class="theater-set">([\s\S]*?)<\/details>/g),m=>m[1]);
+    assert.equal(bundles.length,[2,2,11,0][i]);
+    for(const body of bundles){
+      const posts=linked(body);
+      assert.ok(sets.some(ids=>ids.join()===posts.join()));
+      assert.ok(body.includes('<small>'+posts.length+'편</small>'));
+      assert.ok(body.includes('data-arrival="theater-set-'+y+'-'));
+    }
     assert.deepEqual(linked(html),group);
     assert.deepEqual(group.slice().sort(),ids.filter(id=>run('byId.get("'+id+'").theaterYear')===Number(y)).sort());
     const program=run('theaterPrograms['+y+']');
@@ -502,6 +520,9 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
     assert.ok(card.includes('<span class="menu-text"><small>'+group.length+'편</small>'));
     assert.ok(fs.existsSync(path.resolve(__dirname,'..',covers[i]+'.webp')));
     const numbers=group.map(id=>run('galleryNumber(byId.get("'+id+'"))'));
+    const scenes=[...html.matchAll(/<img [^>]*src="\.\/(art\/theater\/[^"]+)"/g)].map(m=>m[1]);
+    assert.equal(scenes[0],covers[i]+'.webp');
+    assert.equal(new Set(scenes).size,group.filter(id=>run('theaterArt(byId.get("'+id+'"))')).length);
     assert.deepEqual(numbers.slice(1,1+program.order.length),Array.from(program.order));
     if(program.extra)assert.equal(numbers.at(-1),program.extra);
     return group;
@@ -512,6 +533,24 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
   const start=sections[2].indexOf('theater-3538570');
   assert.deepEqual(sections[2].slice(start,start+3),['theater-3538570','theater-3138055','theater-3159287']);
   assert.deepEqual(sections[3].slice(1,6).map(id=>id.split('-').at(-1)),['3907975','3939716','3971460','4014401','4055467']);
+  assert.ok(sets.some(ids=>ids.join()==='theater-2882233,theater-2882242,theater-3389051'));
+  assert.ok(sets.some(ids=>ids.join()==='theater-3538570,theater-3138055,theater-3159287'));
+  const example=(theaterYear,title)=>({theaterYear,title,url:'https://example.com/'});
+  const split=run('theaterSeries')([
+    example(1,'티그 · CG'),example(2,'티그 · 대사'),example(1,'티그(영웅) · 스테이지'),
+    example(1,'티그 · 스테이지'),example(2,'티그 테마극장 기록')
+  ]);
+  assert.deepEqual(Array.from(split,g=>[g.year,g.name,g.rows.length]),[[1,'티그',2],[2,'티그',2]]);
+  for(const group of split)assert.ok(group.rows.every(g=>g.theaterYear===group.year));
+  const stills=run('theaterStills');
+  const files=Object.values(stills).map(name=>name+'.webp').sort();
+  assert.deepEqual(files,fs.readdirSync(path.resolve(__dirname,'../art/theater/stills')).filter(s=>s.endsWith('.webp')).sort());
+  const preview=run('guidePreview');
+  for(const id of ids){
+    const g=run('byId.get("'+id+'")'),no=run('galleryNumber')(g);
+    if(stills[no])assert.ok(preview(g).includes('src="./art/theater/stills/'+stills[no]+'.webp"'),id);
+  }
+  assert.match(preview({id:'future-theater',archiveGroup:'theater',theaterYear:5,title:'슈팡',topics:['story'],url:'https://m.dcinside.com/board/rollthechess/9999999'}),/portraits\/shoupan\.webp/);
   assert.equal(run('directoryPage("archive","theater","unknown")'),theater);
   assert.doesNotMatch(run('directoryPage("archive","event")'),/theater-menu|theater-album/);
   assert.ok(linked(run('results("니콜 영화 만들기")')).includes('theater-3572032'));
@@ -658,11 +697,11 @@ const partitions=groups.map(k=>cardIds(run('all("","'+k+'")')));
 partitions.push(cardIds(activities),primaryRecords,cardIds(run('all("external")')));
 assert.deepEqual(partitions.flat().sort(),everyone.slice().sort());
 // The plain directory has no extra copy of any PvE guide.
-assert.deepEqual([...groups,'contents','archive'].flatMap(k=>fixedArtIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'adventure','board','spell'].sort());
+assert.deepEqual([...groups,'contents','archive'].flatMap(k=>fixedArtIds(run('all("","'+k+'")').split("</nav>").slice(1).join(""))).sort(),[...artGuides,'board','spell'].sort());
 const photoFiles=html=>Array.from(html.matchAll(/class="guide-photo"><img src="\.\/art\/([^"]+)\.webp"/g),m=>m[1]);
 assert.deepEqual(photoFiles(run('beginner()')),['board/gate','board/crit']);
 assert.deepEqual(photoFiles(run('mobileStudy()')),['board/gate','board/crit']);
-assert.deepEqual(photoFiles(run('all("pc","common")')),['guides/adventure','shortcuts/crepe']);
+assert.deepEqual(photoFiles(run('all("pc","common")')),['directory/pc','shortcuts/crepe']);
 const bossIds=linked(run('directoryPage("pve","all")'));
 for(const id of ['frontier','abyss','artifact','spell']){
   assert.ok(!partitions.flat().includes(id));
@@ -683,6 +722,9 @@ for(const [id,menus] of run('submenus')){
   const shown=[];
   for(const m of menus){
     assert.ok(entry.includes('href="#all/'+id+'/'+m.id+'"'));
+    const src=run('menuImages')[id][m.id]+'.webp';
+    assert.ok(entry.includes('src="./art/'+src+'"'));
+    assert.ok(fs.existsSync(path.resolve(__dirname,'../art',src)),src);
     const leaf=run('directoryPage("'+id+'","'+m.id+'")');
     assert.match(leaf,/class="menu-back"/);
     const ids=id==='archive'&&m.id==='theater'?

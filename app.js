@@ -531,7 +531,7 @@ function ribbonTheme(g){
 // Keep the same illustration and focal point across the shelf and compact lists.
 function illustration(g,eager=false){
   if(g?.imageX==null)return '';
-  return `<img class="guide-art" src="./art/guides/${g.id}.webp${g.id==='board'?'?v=49':''}" alt="" style="--focus:${g.imageX}%" loading="${eager?'eager':'lazy'}" decoding="async">`;
+  return `<img class="guide-art" src="./art/guides/${g.id}.webp${g.id==='board'?'?v=49':g.id==='treasure'?'?v=2':''}" alt="" style="--focus:${g.imageX}%" loading="${eager?'eager':'lazy'}" decoding="async">`;
 }
 const homeHints={
   tasks:'성물함 수령부터 모험회 파견까지',
@@ -928,11 +928,14 @@ const isGuideNote=g=>g.parent&&!g.part&&!g.inline&&!g.topics.includes('tools')&&
 const supplementArt = new Map([
   ['board-route','board/gate'],
   ['board-crit','board/crit'],
-  ['pc-arca','guides/artifact'],
-  ['pc-freeze','guides/adventure'],
+  ['pc-arca','directory/pc'],
+  ['pc-freeze','directory/pc'],
   ['pc-shortcut','shortcuts/crepe']
 ]);
 const listArt=new Map([
+  ['common-4040051','directory/attendance'],['common-4059261','directory/horn'],['common-4059180','directory/puppet'],
+  ['common-4023249','directory/courtyard'],['adventure-4054929','directory/crepe-adventure'],
+  ['letter-designs','directory/stationery'],['dec-close-2026','directory/checklist'],
   ['card-level','guides/spell'],['invasion-party','invasion-party'],
   ['advanced-4055973','guides/board'],['advanced-4020394','shortcuts/crepe'],['advanced-4036219','shortcuts/rone-mayor']
 ]);
@@ -962,7 +965,7 @@ function guideNotes(parent,notes){
 }
 // Only attach the supplements that passed this list's filters. If the
 // parent isn't present, the matching article keeps its own row.
-function guideRows(list,scope=''){
+function guideRows(list,scope='',archiveView){
   const ids=new Set(list.map(g=>g.id));
   // Place a bundle at its newest matching post, keeping the parent as its heading.
   const attached=new Map(),roots=new Set();
@@ -972,7 +975,14 @@ function guideRows(list,scope=''){
     if(!attached.has(g.parent))attached.set(g.parent,[]);
     attached.get(g.parent).push(g);
   }
+  const drawn=archiveView&&new Set();
   return [...roots].map(g=>{
+    const series=archiveView&&seriesByPost.get(g.id);
+    if(series&&drawn.has(series))return '';
+    if(series&&series.rows.every(row=>ids.has(row.id))){
+      drawn.add(series);
+      return seriesCard(series,archiveView);
+    }
     const row=item(g,scope==='study'?g.no:0,scope);
     return attached.has(g.id)?`<div class="guide-bundle">${row}${guideNotes(g,attached.get(g.id))}</div>`:row;
   }).join('');
@@ -1733,12 +1743,12 @@ const menuPath=id=>id==='external'?'#topic/external':'#all/'+id;
 const menuBack=id=>id==='newbie'?`<a class="menu-back" href="#all/newbie" aria-label="뉴비 가이드순으로 보기">${svg('next')}가이드</a>`:
   `<a class="menu-back" href="${menuPath(id)}" aria-label="${esc(audiences.get(id).name)} 하위 메뉴로 돌아가기">${svg('next')}분류</a>`;
 const menuImages={
-  advanced:{board:'board/crit',growth:'guides/rank',battle:'guides/artifact'},
-  common:{daily:'guides/tasks',money:'guides/currency',tools:'guides/utilities',pc:'guides/adventure',story:'guides/story'},
-  contents:{arena:'guides/arena',adventure:'guides/adventure',playground:'guides/playground',minigame:'guides/minigame',
-    clone:'guides/clone',garden:'guides/garden',farm:'guides/farm',headquarters:'guides/headquarters'},
-  archive:{theater:'archive',event:'guides/beginner',apostle:'guides/level',letters:'guides/treasure',checklist:'guides/tasks'},
-  external:{tools:'guides/pick',posts:'guides/artifact'},
+  advanced:{board:'board/crit',growth:'directory/provisions',battle:'directory/duel'},
+  common:{daily:'guides/tasks',money:'guides/currency',tools:'directory/console',pc:'directory/pc',story:'directory/tale'},
+  contents:{arena:'guides/arena',adventure:'directory/expedition',playground:'guides/playground',minigame:'guides/minigame',
+    clone:'guides/clone',garden:'directory/kyarot',farm:'directory/meadow',headquarters:'guides/headquarters'},
+  archive:{theater:'directory/stage',event:'directory/festival',apostle:'directory/friends',letters:'directory/letters',checklist:'directory/checklist'},
+  external:{tools:'directory/links',posts:'directory/pc'},
   pve:{frontier:'bosses/r41',clash:'bosses/cerberus',clash2:'bosses/cover',abyss:'guides/abyss'}
 };
 // Resolve once per article. Keep URLs local and independent of reader-data,
@@ -1786,7 +1796,6 @@ function subjectCover(g){
   if(g.parent==='level')return 'guides/level';
   if(g.parent==='treasure')return 'guides/treasure';
   if(/생산 랩/.test(g.title))return 'lab';
-  if(g.archiveGroup==='event')return 'archive';
   const menu=articleCovers.get(g.id);
   if(menu&&(g.audience==='pve'||g.audience==='contents'||g.archiveGroup))return menu;
   if(/패키지/.test(g.title))return 'shortcuts/package';
@@ -1808,7 +1817,7 @@ function guidePreview(entry){
   const g=byId.get(entry.id)||entry;
   if(g.imageX!=null)return illustration(g);
   if(previewCache.has(g))return previewCache.get(g);
-  const preset=supplementArt.get(g.id)||listArt.get(g.id);
+  const preset=supplementArt.get(g.id)||listArt.get(g.id)||theaterArt(g);
   const shortcut=shortcutArt[g.id]?.file;
   if(g.inline&&!preset&&!shortcut&&byId.has(g.parent))return guidePreview(byId.get(g.parent));
   const portraits=preset||shortcut?[]:namedPortraits(g);
@@ -1838,7 +1847,7 @@ function submenuPage(id,menus){
   const cards=menus.map(m=>{
     const art=menuImages[id][m.id];
     const hint=menuHints[id]?.[m.id];
-    const src=art?'./art/'+art+'.webp'+(art==='archive'?'?v=2':''):guideArt(group);
+    const src=art?'./art/'+art+'.webp':guideArt(group);
     const badge=menuBadgeKey(id,m.id);
     const path='#all/'+id+'/'+m.id;
     return `<a class="menu-entry" href="${path}" data-section="${m.id}">
@@ -1935,24 +1944,49 @@ function contentPage(current){
 // event can have several posts (story, dialogue and CG) uploaded months apart.
 // Use gallery numbers so older guide IDs and existing bookmarks stay intact.
 const theaterPrograms={
-  1:{album:3697729,cover:'art/theater/erpin',order:[
+  1:{album:3697729,cover:'theater/erpin',order:[
     1547615,399162, 1665168, 1687685,3389345, 399177, 399169,
     357746, 387953, 406132, 436229, 979433
   ],extra:974958},
-  2:{album:3787292,cover:'art/theater/tig-uros',order:[
+  2:{album:3787292,cover:'theater/tig-uros',order:[
     1953867, 2012639,2018572, 2328891, 2367184,2374084, 2475268
   ]},
-  3:{album:3793394,cover:'art/theater/silvia-vivi',order:[
+  3:{album:3793394,cover:'theater/silvia-vivi',order:[
     2554665, 2625005, 2669615,2672444, 2714301, 2752481,2794742,
     2882233,2882242,3389051, 3037209,3037181, 3037224,3037197, 3193410, 3082645,
     3538570,3138055,3159287, 3240789, 3318006,3368778, 3362354, 3402346,3367088,
     3444831,3406668, 3530322,3453017, 3536186,3500994, 3572032, 3612045,
     3649652, 3686891, 3742691, 3855863
   ]},
-  4:{album:3910004,cover:'party/portraits/yomi',order:[
+  4:{album:3910004,cover:'theater/yomi',order:[
     3907975, 3939716, 3971460, 4014401, 4055467
   ],extra:3879599}
 };
+// Link each record to a still by post number. Future posts keep the usual preview
+// until an illustration is selected. Annual collections reuse their menu covers.
+const theaterStills={
+  1547615:'butter-challenge',399162:'butter-cg',1665168:'tig',1687685:'naia-stage',
+  3389345:'naia',399177:'selline',399169:'epica',357746:'alice',387953:'leets',
+  406132:'picora',436229:'blanchet',979433:'anniversary-endings',974958:'titles',
+  1953867:'orr',2012639:'diana-1',2018572:'diana-2',2328891:'scizor',2367184:'mute',
+  2374084:'mute-chat',2475268:'uros',
+  2554665:'elena',2625005:'miro',2669615:'asana',2672444:'asana-ending',2714301:'beni',
+  2752481:'heidi',2794742:'news',2882233:'yomi-walk',2882242:'yomi-garden',3389051:'yomi-cg',
+  3037209:'daya',3037181:'daya-letter',3037224:'inkle-book',3037197:'inkle',3193410:'amelia',
+  3082645:'delia',3538570:'queen',3138055:'diary',3159287:'queen-cg',3240789:'haley',
+  3318006:'aragnia',3368778:'aragnia-cg',3362354:'levi',3402346:'ed',3367088:'ed-cg',
+  3444831:'kishya',3406668:'kishya-fans',3530322:'silvia',3453017:'silvia-cg',3536186:'skea',
+  3500994:'skea-cg',3572032:'nicole',3612045:'ashur',3649652:'sparrot',3686891:'aurora',
+  3742691:'ronnie',3855863:'ui-vivi',
+  3907975:'coffe',3939716:'dudu',3971460:'iris',4014401:'murphy',4055467:'crepe',
+  3879599:'vote',
+};
+function theaterArt(g){
+  if(g.archiveGroup!=='theater')return;
+  const no=galleryNumber(g),program=theaterPrograms[g.theaterYear];
+  if(no===program?.album)return program.cover;
+  if(theaterStills[no])return 'theater/stills/'+theaterStills[no];
+}
 const theaterRows=archiveEntries.filter(g=>g.archiveGroup==='theater');
 const theaterYears=[...new Set(theaterRows.map(g=>g.theaterYear))].sort((a,b)=>a-b).map(year=>{
   const {album,cover,order=[],extra}=theaterPrograms[year]||{};
@@ -1963,6 +1997,38 @@ const theaterYears=[...new Set(theaterRows.map(g=>g.theaterYear))].sort((a,b)=>a
     .sort((a,b)=>pos(galleryNumber(a))-pos(galleryNumber(b))||newestFirst(b,a));
   return {year,cover,album,rows};
 });
+// Build groups within a single year. Keep costume names and joint casts distinct.
+function theaterSeries(rows){
+  const groups=new Map();
+  for(const g of rows){
+    // The stage diary belongs to the same festival as the Royale story and CG.
+    const name=galleryNumber(g)===3138055?'에르핀(왕도)':g.title.match(/^(.+?) (?:· |테마극장 기록$)/)?.[1];
+    if(!name||!g.theaterYear)continue;
+    const key=g.theaterYear+'-'+name;
+    if(!groups.has(key))groups.set(key,{name,year:g.theaterYear,rows:[]});
+    groups.get(key).rows.push(g);
+  }
+  return [...groups.values()].filter(group=>group.rows.length>1);
+}
+const seriesByPost=new Map();
+const programPosts=theaterYears.flatMap(({album,rows})=>rows.filter(g=>galleryNumber(g)!==album));
+for(const series of theaterSeries(programPosts)){
+  series.badge='theater-set-'+series.year+'-'+galleryNumber(series.rows[0]);
+  for(const g of series.rows){
+    seriesByPost.set(g.id,series);
+    menuBadges.get(g.id).push(series.badge);
+  }
+}
+function seriesCard({name,year,rows,badge},{counts,showYear}){
+  return `<details class="theater-set">
+    <summary>
+      <span class="set-art">${guidePreview(rows[0])}</span>
+      <span class="set-info"><strong>${esc(name)}</strong><small>${showYear?year+'년차 · ':''}${rows.length}편</small></span>
+      ${arrivalBadge(badge,counts.get(badge))}${svg('next')}
+    </summary>
+    <div class="set-posts">${guideRows(rows,'archive')}</div>
+  </details>`;
+}
 function theaterPage(part){
   const counts=arrivalCounts(newGuides());
   const covers=guideCovers('','archive',counts);
@@ -1970,7 +2036,7 @@ function theaterPage(part){
   if(!selected){
     const cards=theaterYears.map(({year,cover,rows})=>{
       const badge='theater-year-'+year;
-      const image=cover?'./'+cover+'.webp':'./art/archive.webp?v=2';
+      const image=cover?'./art/'+cover+'.webp':'./art/archive.webp?v=2';
       return `<a class="menu-entry" href="#all/archive/theater/${year}" data-year="${year}">
         <span class="theater-heading"><strong>${year}년차</strong>${arrivalBadge(badge,counts.get(badge))}</span>
         <span class="theater-portrait"><img src="${image}" alt="" decoding="async"></span>
@@ -1991,7 +2057,7 @@ function theaterPage(part){
     ${filmBanner('archive',{label:'테마극장 '+year+'년차',count:rows.length})}
     <div class="list-bar"><a class="menu-back" href="#all/archive/theater">${svg('next')}연차 선택</a>${layoutSwitch()}</div>
     ${pinned?`<div class="theater-album">${item(rows[0],0,'album')}</div>`:''}
-    ${guideRows(pinned?rows.slice(1):rows,'archive')}
+    ${guideRows(pinned?rows.slice(1):rows,'archive',{counts})}
   </section>`;
 }
 function archivePage(mode,part=''){
@@ -2008,7 +2074,7 @@ function archivePage(mode,part=''){
   return guideCovers('','archive',counts)+`<section class="guide-list archive-list">
     ${filmBanner('archive',selected&&{label:selected.name,count:list.length})}
     ${listBar(`<nav class="jump" id="list-topics" aria-label="기록 선택">${tab('','전체')}${archiveMenus.map(m=>tab(m.id,m.name)).join('')}</nav>`,selected?.name||'전체 기록','archive')}
-    ${guideRows(list,'archive')}
+    ${guideRows(list,'archive',{counts,showYear:true})}
   </section>`;
 }
 function all(topic,audience='',mode='',boss=''){
@@ -2332,7 +2398,7 @@ function pulse(el,frames,duration=275){
 }
 // Pointer feedback is independent of activation. Let the browser handle links,
 // touch scrolling, long presses and keyboard clicks as usual.
-const touchTargets='.starter-nav a,.starter-nav button,.menu-entry,.menu-back,.menu-heading a,.party-shortcut,.quick-links a,.reading summary,.guide-notes summary,.note-row a,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
+const touchTargets='.starter-nav a,.starter-nav button,.menu-entry,.menu-back,.menu-heading a,.party-shortcut,.quick-links a,.reading summary,.guide-notes summary,.theater-set>summary,.note-row a,.cover-choice,.starter,.pin a,.jump a,.jump button,.result a,.channels a,.recent-item,.list-head a,.shelf-head a,.tab-bar a';
 let held=null,coverPress=null,tapEffect=null;
 function unmodified(e){
   return !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey;
@@ -2855,8 +2921,17 @@ function leaveList(origin,dir){
   const shift=dir?'translateX('+(-dir*16)+'px)':'translateY(30px)';
   tween(list,[{opacity:1,transform:'none'},{opacity:0,transform:shift}],145,0,()=>layer.remove(),'ease-out');
 }
+function entryNodes(selector,limit){
+  const nodes=[];
+  for(const node of content.querySelectorAll(selector)){
+    if(node.closest('.set-posts'))continue;
+    nodes.push(node);
+    if(nodes.length===limit)break;
+  }
+  return nodes;
+}
 function revealRows(selector,delay,dir=0){
-  const nodes=Array.from(content.querySelectorAll(selector)).slice(0,8);
+  const nodes=entryNodes(selector,8);
   const start=dir?'translateX('+(dir*12)+'px)':'translateY(19px)';
   for(const [i,node] of nodes.entries()){
     tween(node,[{opacity:0,transform:start},{opacity:1,transform:'none'}],245,delay+i*19);
@@ -2877,7 +2952,7 @@ function changeDirectory(origin){
     if(opening){
       const lead=origin?.notes.has(id)?peelDuration()-190:65;
       tween(list,[{opacity:0,transform:'translateY(25px)'},{opacity:1,transform:'none'}],275,lead);
-      revealRows('.menu-entry,.result,.empty',lead+52);
+      revealRows('.menu-entry,.theater-set,.result,.empty',lead+52);
     }
     return;
   }
@@ -2910,7 +2985,7 @@ function changeDirectory(origin){
   ],230,delay);
   if(!sameBanner){
     slide(list,18);
-    revealRows('.menu-entry,.result,.empty',38,dir);
+    revealRows('.menu-entry,.theater-set,.result,.empty',38,dir);
   }else if(sameModes){
     slide(list.querySelector('.r-reading'),14,15);
     if(before.mode!==after.mode){
@@ -2928,9 +3003,9 @@ const turnDuration=width=>width<650?485:550;
 function landPage(back,turn){
   // The new sheet is revealed from the outer edge on the way forward.
   // On the way back its inert face stays visible until the fold has landed.
-  const parts=Array.from(content.querySelectorAll(
-    '.expanded .cover-choice,.menu-entry,.pin,.starter,.history-settings,.empty,.channels a,.result'
-  )).slice(0,7);
+  const parts=entryNodes(
+    '.expanded .cover-choice,.menu-entry,.pin,.starter,.history-settings,.empty,.channels a,.theater-set,.result',7
+  );
   if(!back)parts.reverse();
   for(const [i,part] of parts.entries()){
     if(back){
@@ -2953,7 +3028,7 @@ function animateView(mode,outgoing,active,origin){
   }else if(mode==='filter'){
     changeDirectory(origin);
   }else if(mode==='results'){
-    revealRows('.result,.channels,.empty,.pin,.simple,.cover-choice',0);
+    revealRows('.theater-set,.result,.channels,.empty,.pin,.simple,.cover-choice',0);
   }else if(mode==='typing'){
     pulse(content.querySelector('.heading>span'),[{transform:'translateY(3px)',opacity:.55},{transform:'none',opacity:1}],145);
   }
@@ -3071,7 +3146,7 @@ mobile && window.addEventListener('resize',onScroll);
 
 // Reserve the image's final size. On a failed request keep the notebook
 // illustration in place, even when the browser supplies a broken-image glyph.
-const paperImages='.theater-menu .menu-entry img, .cover-photo img, .guide-art, .guide-cast img, .frontier-crayon img, .guide-photo img, .starter-art img';
+const paperImages='.menu-entry img, .cover-photo img, .guide-art, .guide-cast img, .frontier-crayon img, .guide-photo img, .starter-art img';
 content.addEventListener('error',e=>{
   const img=e.target;
   if(img.matches?.(paperImages)&&!img.hasAttribute('data-fallback')){
@@ -3166,7 +3241,7 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   }
   if(initial&&canMove()&&!reducedMotion?.matches){
     content.querySelector('.toc')?.classList.add('intro');
-    revealRows('.expanded .cover-choice,.menu-entry,.guide-list .result,.channels a',35);
+    revealRows('.expanded .cover-choice,.menu-entry,.theater-set,.guide-list .result,.channels a',35);
   }
   const headingText=page.name==='begin'?'뉴비 필독 가이드':content.querySelector('.heading h2')?.textContent;
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';

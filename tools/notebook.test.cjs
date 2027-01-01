@@ -253,7 +253,7 @@ assert.deepEqual(linked(run('results("에르핀 편지")')),Array.from(run('cata
 {
   const hits=linked(run('results("에르핀*")'));
   assert.deepEqual(hits.filter(id=>!run('byId.get("'+id+'").theaterYear')),
-    ['arena-4035278','arena-4034626','arena-4022011','letter-012']);
+    ['letter-012','arena-4035278','arena-4034626','arena-4022011']);
   assert.ok(hits.includes('theater-3538570'));
 }
 assert.ok(linked(run('results("성장 40지")')).includes('level-2974883'));
@@ -271,6 +271,34 @@ for(const s of ['덱추천','덱 추천','침략 덱추천','트릭컬 초반 �
 }
 assert.equal(linked(run('results("장비")'))[0],'rank');
 assert.match(run('results("일정")'),/공식 소식 · 일정/);
+{
+  const hits=q=>linked(run('results('+JSON.stringify(q)+')'));
+  const teams=hits('아르엘 덱');
+  assert.equal(new Set(teams).size,teams.length);
+  for(const q of ['아르엘덱','아르엘조합','아르엘 편성','아 르엘  조 합','아르엘 덱 추천','덱 아르엘']){
+    assert.deepEqual(hits(q),teams,q);
+  }
+  const core=['arena-4065354','arena-4065156','arena-4062752','arena-4062101','advanced-4063229','pve-4061919'];
+  assert.deepEqual(teams.filter(id=>core.includes(id)),core);
+  for(const [a,b] of [['왕르핀덱','에르핀(왕도) 조합'],['리뉴아 편성','리뉴아덱'],['아르엘보드','아르엘 보드'],
+    ['프티우로스마2','프티 우로스 마그맛 2'],['아르엘리뉴아덱','아르엘 리뉴아 편성'],
+    ['뉴비전투','뉴비 전투'],['모험회플라스틱','모험회 플라스틱'],['덱','편성'],['조합','덱']]){
+    assert.ok(hits(a).length,a);
+    assert.deepEqual(hits(a),hits(b),a);
+  }
+  const phone=run('collections.get("pve").rows.filter(g=>bossMatch(g,"프티우로스마2")).map(g=>g.id)');
+  assert.deepEqual(Array.from(phone).sort(),hits('프티 우로스 마그맛 2').sort());
+  assert.ok(hits('왕르핀덱').includes('arena-4032247'));
+  assert.ok(hits('리뉴아덱').includes('arena-4065156'));
+  const names=hits('아르엘');
+  for(const id of ['advanced-4061197','advanced-4061190','arena-4065354']){
+    assert.ok(names.includes(id)&&names.indexOf(id)<names.indexOf('minigame-4066319'));
+  }
+  assert.equal(hits('아르엘스킬')[0],'advanced-4061197');
+  assert.equal(hits('아르엘 보드')[0],'advanced-4061190');
+  assert.match(run('results("인기조합")'),/data-home-record="team"/);
+  assert.deepEqual(hits('아르엘 존재하지않는조건'),[]);
+}
 const battle=run('all("battle","advanced")');
 assert.doesNotMatch(battle,/data-guide="pve"|data-collection="pve"/);
 assert.match(battle,/data-cover="pve" href="#all\/pve"/);
@@ -280,7 +308,7 @@ assert.ok(run('all("","pve")').includes('data-cover="pve" href="#all"'));
 assert.ok(run('results("보스 PvE")').includes('data-guide="pve" href="#all/pve"'));
 assert.deepEqual(linked(run('results("보스 PvE")')),['pve']);
 assert.deepEqual(linked(run('results("크브 저항컷 미달")')),['pve-4006020']);
-assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4053177','pve-4046410','pve-4043407','pve-4041280','pve-3955454','pve-3387691','pve-3385670']);
+assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4053177','pve-3955454','pve-4041280','pve-4046410','pve-4043407','pve-3387691','pve-3385670']);
 assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'));
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
@@ -629,7 +657,11 @@ assert.match(r41,/2026년 12월 정규 시즌 · 12\/31 10:59까지/);
 assert.match(r41,/<button data-seek aria-expanded="false"/);
 assert.deepEqual(linked(r41),r41Ids);
 assert.deepEqual(linked(pveResults('frontier','','흑뉴아')),r41Ids);
-assert.deepEqual(linked(run('results("흑뉴아")')),r41Ids);
+// The boss directory stays chronological. Global search puts title matches first.
+assert.deepEqual(linked(run('results("흑뉴아")')),[
+  'pve-4053177','pve-4048814','pve-3955454','pve-4044848','pve-4043407','pve-4041280',
+  'pve-3387691','pve-4058885','pve-4046410','pve-4042310','pve-4041053','pve-3385670'
+]);
 // Check the relative order of existing articles while allowing later insertions.
 const orderedSubset=(view,ids)=>assert.deepEqual(cardIds(run(view)).filter(id=>ids.includes(id)),ids);
 orderedSubset('all("","advanced")',['board-crit','lunch','rank']);

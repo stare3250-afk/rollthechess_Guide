@@ -1258,14 +1258,15 @@ for(const [id,link] of inlineLinks)terms.set(id,terms.get(id)+' '+searchText(lin
 function normalizeMagma(text){
   return text.normalize('NFKC').replace(/(?:마그맛?\s*|마)([12])(?!\d|\s*(?:페|호))(?:\s*단계)?/gu,' 마그맛$1 ').trim();
 }
-function bossMatch(g,text){
+function bossMatch(g,query){
+  // The phone reader passes the input string. List views tokenize once per search.
+  const words=typeof query==='string'?guideWords(normalizeMagma(query)):query;
   // A level is metadata. Matching "2" against a date or phase would give unrelated rows.
-  const words=normalizeMagma(text).split(/\s+/).map(clean).filter(Boolean);
   const forced=words.map(word=>bossKeys.get(word)).find(Boolean);
   if(forced&&!g.bossArt?.startsWith(forced))return false;
   const year=(g.date||g.basis||'').slice(0,4);
   const fields=[year&&year+'년',year&&year.slice(2)+'년',g.title,g.tags,g.author,g.mode,g.date,g.basis,g.memo?'일반':'공략'].join(' ');
-  return words.every(t=>/^마그맛[12]$/.test(t)?g.magmaStages?.includes(Number(t.at(-1))):matchesWords(fields,t));
+  return words.every(t=>/^마그맛[12]$/.test(t)?g.magmaStages?.includes(Number(t.at(-1))):guideWordMatches(fields,t));
 }
 // Both the phone index and the notebook resolve the same saved IDs.
 const pveModes=new Map(Object.entries(catalog.pveMenus).map(([mode,groups])=>[mode,{
@@ -1298,8 +1299,8 @@ function bossRow(g){
 }
 const bossMode=mode=>mode==='all'?{name:'보스 전체',groups:[...pveModes.values()].flatMap(m=>m.groups)}:pveModes.get(mode);
 function pveResults(mode,section,text='',only=false){
-  const {groups}=bossMode(mode), term=text.trim();
-  const shown=groups.filter(g=>term||!section||g.id===section).map(g=>({...g,rows:g.rows.filter(row=>(!only||(!row.memo&&!row.stat))&&(!term||bossMatch(row,term)))})).filter(g=>g.rows.length);
+  const {groups}=bossMode(mode), term=text.trim(),words=guideWords(normalizeMagma(term));
+  const shown=groups.filter(g=>term||!section||g.id===section).map(g=>({...g,rows:g.rows.filter(row=>(!only||(!row.memo&&!row.stat))&&(!term||bossMatch(row,words)))})).filter(g=>g.rows.length);
   const results=shown.sort(newestGroup).map(group=>{
     const label=group.id==='common'?'프론티어 공통':group.name;
     const relevant=!term&&!!section;
@@ -1519,10 +1520,15 @@ function matchParts(text){
       // A star selects a marked letter, even if a boss guide names that apostle.
       if(text.includes('*'))continue;
       const specific=text.replace(/보스|pve|피브이이|심화|숙련자|뉴비|전투|공략/gi,' ');
-      if(clean(specific).length>=2&&!['프티','프론티어','심해','심해대격돌','대충돌','차원대충돌'].includes(clean(specific)))
-        found.push(...set.rows.filter(g=>bossMatch(g,specific)));
+      const key=clean(specific);
+      if((key.length>=2||key==='덱')&&!['프티','프론티어','심해','심해대격돌','대충돌','차원대충돌'].includes(key)){
+        const words=guideWords(specific);
+        found.push(...set.rows.filter(g=>bossMatch(g,words)));
+      }
       continue;
     }
+    // A team query must not match across chapter boundaries such as "02편 · 성물".
+    if(normalizeTeam(clean(text))==='덱')continue;
     const term=clean(text).replace(id==='treasure'?/사도별|사도|애장품|편지|영상|공통|기록소/g:/뉴비|성장|길라잡이|연재|공략/g,'');
     if(!term)continue;
     for(const g of set.rows){
@@ -1593,7 +1599,7 @@ function featureRow(hit){
 // a known nickname, so a partial guide query can still be narrowed normally.
 const heroIndex=new Map(),heroList=[];
 for(const [name,slug,race,type,line,role,favorite,likes,dislikes,aliases,reroll] of window.guideApostles||[]){
-  const hero={name,slug,race,type,line,role,favorite,likes,dislikes,reroll,base:name.split('(')[0]};
+  const hero={name,slug,race,type,line,role,favorite,likes,dislikes,reroll,searchNames:[],base:name.split('(')[0]};
   heroList.push(hero);
   for(const alias of aliases)if(!heroIndex.has(clean(alias)))heroIndex.set(clean(alias),hero);
   heroIndex.set(clean(name),hero);
@@ -1606,7 +1612,7 @@ const intents={
   skill:/^(?:스킬(?:정보|효과|표|어사이드)?|어사이드(?:스킬)?|스작|패시브|저학년(?:스킬)?|고학년(?:스킬)?)$/,
   story:/^(?:스토리(?:맵|순서)?|이야기|에피소드)$/,
   recommend:/^(?:추천(?:표)?|리세(?:마라)?(?:추천)?)$/,
-  team:/^(?:조합|추천조합|추천덱|덱추천|덱|편성)$/,
+  team:/^(?:추천)?(?:조합|덱|편성)(?:추천)?$/,
   rates:/^(?:픽률|사용률)$/,
   profile:/^(?:공략|정보|성격|종족|포지션)$/
 };
@@ -1697,17 +1703,58 @@ function searchDestination(q){
     <span class="feature-icon">${svg('list')}</span><span class="feature-copy"><strong>${esc(target.title)}</strong>
     <span><b>바로가기</b>${esc(target.hint)}</span></span>${svg('next')}</a>`:'';
 }
+// Join accidental spaces, then recover known words without guessing at unknown fragments.
+// Keep full names (including variants), boss codes and initials as single search terms.
+const normalizeTeam=s=>s.replace(/조합|편성/g,'덱');
+const guideVocabulary=new Set([...heroNames,...bossKeys.keys(),...searchDestinations.keys(),
+  ...Object.values(topics).flatMap(label=>label.split(/\s+/)),'덱','인기',
+  '마그맛','마그맛1','마그맛2','추천','전투','뉴비','심화','공통','숙련자','픽업','보드','스킬','어사이드',
+  ...[...searchableGuides,...catalog.bosses,...catalog.chapters].flatMap(g=>(g.title+' '+(g.tags||'')).split(/[^\p{L}\p{N}]+/u))
+].map(word=>normalizeTeam(clean(word))).filter(t=>t==='덱'||(t.length>=2&&!/^\d+$/.test(t))));
+const guideTitles=new Set(searchableGuides.map(g=>normalizeTeam(clean(g.title))));
+function guideWords(text){
+  const q=normalizeTeam(clean(text));
+  if(!q)return [];
+  if(heroIndex.has(q)||bossKeys.has(q)||initialQuery(q)||/^마그맛[12]$/.test(q))return [q];
+  // Prefer the longest known prefix with a complete suffix. Bound the work by the input length.
+  const parts=new Map([[q.length,[]]]);
+  for(let i=q.length-1;i>=0;i--){
+    for(const [end,tail] of parts){
+      if(i===0&&end===q.length)continue;
+      const word=q.slice(i,end);
+      if(guideVocabulary.has(word)){
+        parts.set(i,[word,...tail]);
+        break;
+      }
+    }
+  }
+  if(parts.has(0))return parts.get(0);
+  if(guideTitles.has(q))return [q];
+  return text.split(/\s+/).map(t=>normalizeTeam(clean(t))).filter(Boolean);
+}
+// A nickname and the corresponding full name must also find each other's articles.
+for(const word of heroNames){
+  const hero=heroIndex.get(word);
+  if(word.length>=2||word===clean(hero.name))hero.searchNames.push(word);
+}
+function guideWordMatches(field,word,normalized=false){
+  if(initialQuery(word))return matchesWords(field,word);
+  const text=normalized?field:clean(field);
+  if(word.includes('덱'))return normalizeTeam(text).includes(word);
+  const names=heroIndex.get(word)?.searchNames;
+  return names?names.some(t=>text.includes(t)):text.includes(word);
+}
 function results(text){
   text=normalizeMagma(text);
   const raw=clean(text),{hero,intent,topic}=text.includes('*')?{}:findHero(raw);
   const profile=heroResult(hero,raw,intent,topic);
-  if(hero&&!intent)text=hero.name;
+  if(hero)text=[hero.name,intent==='team'?'덱':topic].filter(Boolean).join(' ');
   const q=clean(text);
   const cardQuestion=q==='카강'||/카드/.test(q)&&/(업글|업그레이드|강화|레벨|렙작|뭐|뭘|올려|올리|올릴|올려야)/.test(q);
-  const tokens = text.split(/\s+/).map(clean).filter(Boolean);
+  const tokens=guideWords(text);
   const found = searchableGuides.filter(g=>tokens.length&&tokens.every(t=>initialQuery(t)?
     [g,inlineLinks.get(g.id)].some(row=>row&&(matchesWords(row.title,t)||matchesWords(row.tags||'',t))):
-    terms.get(g.id).includes(t)));
+    guideWordMatches(terms.get(g.id),t,true)));
   const shortcut=searchDestination(q);
   const primary=/^(트릭컬)?(초반)?(침략)?(덱추천기?|추천덱|6인팟|6인파티|덱짜기)$/.test(q)||q==='침략덱'?'invasion-party':
     /^(장비|장비육성|장비강화|장비랭크|랭크작)$/.test(q)?'rank':'';
@@ -1723,19 +1770,24 @@ function results(text){
     const lead=byId.get(entry.lead);
     if(lead&&!sourceKind(lead)&&found.includes(lead)&&found.some(g=>g.id===id))featured.add(lead);
   }
+  const needle=normalizeTeam(q);
   const score=g=>{
     if(g===leadGuide)return -2;
     if(featured.has(g))return -1;
-    const title=initialQuery(q)?initials(clean(g.title)):clean(g.title);
-    return cardQuestion&&g===card?-1:title===q?0:title.startsWith(q)?1:title.includes(q)?2:matchesTerm(clean(g.tags),q)?3:4;
+    if(cardQuestion&&g===card)return -1;
+    const title=initialQuery(q)?initials(clean(g.title)):normalizeTeam(clean(g.title));
+    if(title===needle)return 0;
+    if(title.startsWith(needle)||(hero&&!intent&&hero.searchNames.some(name=>title.startsWith(name))))return 1;
+    if(title.includes(needle)||tokens.every(t=>guideWordMatches(g.title,t)))return 2;
+    if(hero&&guideWordMatches(g.title,clean(hero.name)))return 3;
+    return 4;
   };
-  // Keep direct answers and exact matches first, then list matching posts by date.
-  found.sort((a,b)=>{
-    const x=score(a),y=score(b);
-    return Math.min(x,1)-Math.min(y,1)||newestFirst(a,b)||x-y;
-  });
+  // Relevance takes priority in search only. Break ties by the original publication date.
+  const scores=new Map(found.map(g=>[g,score(g)]));
+  found.sort((a,b)=>scores.get(a)-scores.get(b)||newestFirst(a,b));
   const channels=official.filter(c=>q&&matchesWords(c.title+' '+c.icon,q));
-  const features=homeMatches(q,tokens).filter(hit=>!hit.record||hit.record!==intent);
+  // News and event titles use their own wording, not the guide synonyms.
+  const features=homeMatches(q,text.split(/\s+/).map(clean).filter(Boolean)).filter(hit=>!hit.record||hit.record!==intent);
   const news=features.filter(hit=>hit.type==='news'||hit.type==='schedule');
   const records=features.filter(hit=>hit.type==='battle');
   const total=features.length+found.length+channels.length+(profile?1:0)+(shortcut?1:0);

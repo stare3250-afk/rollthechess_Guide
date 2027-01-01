@@ -11,6 +11,7 @@
 
 - `guides/playground.webp`는 제공받은 ‘놀이터 등장!’ 그림을 가로 416px WebP로 변환한 놀이터 메뉴용 이미지다.
 - `guides/minigame.webp`는 EPIDGames의 [미니게임 MOD (Made Of Daydream) PV](https://youtu.be/zVn0nRPjUWE) 대표 이미지를 가로 416px WebP로 변환한 미니게임 메뉴용 이미지다.
+- `guides/minigame-4066319.webp`는 [EPIDGames의 Tasty Table Time 정규 시즌 공지](https://game.naver.com/lounge/Trickcal/board/detail/8642235)에 실린 [파스타 타임 입장 화면](https://nng-phinf.pstatic.net/MjAyNjEyMzBfMjcg/MDAxNzk4NjE1NjI4MzQy.NT7cyGXUOAL-piyyf_f8dOJW96KwiEf1AEPLeK4Q7nIg.D264LNdfiWQrvrDqBT79yzV3qdDptiW7KBi15Dr5bSwg.PNG/1.png?type=w1678)을 가로 416px WebP로 변환한 주문표 전용 그림이다.
 - `guides/arena.webp`는 EPIDGames의 [승자의 줘팸터 영상](https://www.youtube.com/watch?v=Fxk-w8L6AkU) 대표 이미지를 사용했다.
 - `guides/clone.webp`는 [GameWith 클론 팩토리 공략](https://gamewith.jp/trickcal/527260)에 실린 [게임 입장 화면](https://img.gamewith.jp/img/b4c0991bd29d9ae5b1db7ab27682a5b6.jpg)의 왼쪽 일러스트를 사용했다.
 

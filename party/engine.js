@@ -612,11 +612,49 @@ function recommend(selected,locked){
  }
  hold.forEach(push);visit(0);return best;
 }
+// Show a direction only if an actual six can keep every pin, lane and role.
+// No trial candidate is added to the user's roster or shown by name.
+function traitSwaps(ids,pins){
+ const owned=new Set(ids),seen=new Set(),options=new Map();
+ const counts=traits.map(()=>0);
+ for(const id of ids)counts[pool[id].c]++;
+ for(const p of pool){
+  if(owned.has(p.id)||p.c===resonance)continue;
+  // Identical lane and role capabilities give the same feasibility check.
+  const key=[p.c,p.l,p.deal,p.tank,p.healer,p.barrier?.lane,p.sustain,p.id===royalId].join('/');
+  if(seen.has(key))continue;
+  seen.add(key);
+  const team=ids.length>6?recommend([...ids,p.id],pins):null;
+  if(ids.length>6&&(!team?.ids.includes(p.id)||[...pins].some(id=>!team.ids.includes(id))))continue;
+  const core=team?.ids.filter(id=>id!==p.id);
+  for(const id of ids){
+   const from=pool[id].c;
+   if(pins.has(id)||core?.includes(id)||from===p.c||from===resonance)continue;
+   if(!core){
+    // Eliminate impossible splits before evaluating skills for each candidate.
+    const next=counts.slice();
+    next[from]--;next[p.c]++;
+    const shape=harmony(next).pattern;
+    if(!shape||options.has(from+'/'+p.c+'/'+shape))continue;
+   }else{
+    const before=[...core,id];
+    if(capacity(before)<6||missingRoles(before).length||evaluate(before).synergy.pattern)continue;
+   }
+   const trial=team||evaluate(ids.map(old=>old===id?p.id:old));
+   if(!trial||!eligible(trial))continue;
+   const pattern=trial.synergy.pattern;
+   const direction=from+'/'+p.c+'/'+pattern;
+   if(!options.has(direction))options.set(direction,{from:traits[from],to:traits[p.c],pattern});
+   if(options.size===3)return [...options.values()];
+  }
+ }
+ return [...options.values()];
+}
 // Diagnose a failed roster without ever treating an unowned apostle as a selection.
 function gapsFor(selected,locked){
  const ids=[...selected],missing=missingRoles(ids),need=6-capacity(ids);
  const pins=requiredPicks(ids,locked),manual=[...pins].filter(id=>id!==royalId);
- const result={missing,need,release:[],blocked:false};
+ const result={missing,need,release:[],blocked:false,swaps:[]};
  if(!need&&!missing.length&&manual.length){
   for(const id of manual){
    const trial=new Set(locked);trial.delete(id);
@@ -633,5 +671,6 @@ function gapsFor(selected,locked){
  for(const id of pins)counts[pool[id].c]++;
  result.blocked=!remaining||minRoleSlots([...pins].reduce((bits,id)=>bits|roleFlags(pool[id]),0))>remaining||
   counts.slice(0,5).filter(n=>n%2).length>remaining+counts[resonance];
+ if(!need&&!missing.length&&!result.blocked)result.swaps=traitSwaps(ids,pins);
  return result;
 }

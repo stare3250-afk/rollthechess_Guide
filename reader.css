@@ -216,7 +216,7 @@ html.phone-open{overflow:hidden}
   border-radius:10px;box-shadow:0 0 0 1px #3548611c
 }
 .quick-article{
-  min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+  position:relative;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
   scrollbar-width:thin;color:var(--ink);background-color:var(--paper);
   background-image:linear-gradient(#8fa5a810 1px,transparent 1px),linear-gradient(90deg,#8fa5a810 1px,transparent 1px);
   background-size:23px 23px;overflow-wrap:anywhere

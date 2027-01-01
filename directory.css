@@ -307,8 +307,8 @@ html[data-theme=dark] .arrival-note{--arrival-bg:#392f36;--arrival-accent:#ffd69
 }
 .arrival-links .arrival-read:not([hidden])+.icon{display:none}
 .arrival-links a:has(.arrival-read:not([hidden])) span{font-weight:500;color:var(--pencil)}
-.arrival-note:has(summary b[hidden]){background:var(--paper);border-color:var(--edge-line,#c9c7bd)}
-.arrival-note:has(summary b[hidden]) summary :is(strong,span,.icon){color:var(--pencil)}
+.arrival-note:has([data-read-all]:disabled){background:var(--paper);border-color:var(--edge-line,#c9c7bd)}
+.arrival-note:has([data-read-all]:disabled) summary :is(strong,span,.icon){color:var(--pencil)}
 
 /* Keep the three resource covers in the same footprint as the other two groups. */
 .memory{--tape:#81ddcd;--tint:#dcf6f0;--color:#167264;--tilt:-1.5deg;--crop:76% 29%}
@@ -1099,3 +1099,32 @@ html[data-theme=dark] :is(#content,.sheet-body) .guide-cast{background:linear-gr
 @media(max-width:700px){
   .pve-results .boss-line{contain-intrinsic-block-size:auto 112px}
 }
+
+/* Keep the three unread counts visible when the list below scrolls. */
+.arrival-actions,.arrival-actions [role=group]{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px
+}
+.arrival-actions{
+  justify-content:space-between;padding:5px 9px;border-top:1px solid var(--arrival-edge);
+  background:var(--paper)
+}
+.arrival-actions button{
+  min-height:36px;padding:4px 8px;color:var(--pencil);border-radius:8px;
+  font:700 .85rem/1.35 var(--body);white-space:nowrap
+}
+.arrival-actions button b{font-variant-numeric:tabular-nums}
+.arrival-actions button[aria-pressed=true]{
+  color:var(--arrival-accent);background:var(--arrival-bg);box-shadow:inset 0 0 0 1px var(--arrival-edge)
+}
+.arrival-actions button:focus-visible{outline:2px solid var(--arrival-accent);outline-offset:-1px}
+.arrival-actions [data-read-all]{margin-left:auto;color:var(--arrival-accent);text-decoration:underline;text-underline-offset:3px}
+.arrival-actions button:disabled{color:var(--pencil);cursor:default;text-decoration:none}
+.arrival-links[hidden]{display:none}
+@media(hover:hover){.arrival-actions button:enabled:hover{background:var(--arrival-bg);color:var(--arrival-accent)}}
+@media(max-width:440px){
+  .arrival-actions{padding:4px 6px}
+  .arrival-actions button{min-height:40px;padding-inline:5px;font-size:.79rem}
+}
+.search-section{margin:18px 0 3px;color:var(--pencil);font:700 .94rem/1.45 var(--title)}
+.feature-row.search-destination{--wash:#e3f1fd;--ink:#335c92}
+html[data-theme=dark] .feature-row.search-destination{--wash:#2b405a;--ink:#b1d4ff}

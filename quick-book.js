@@ -13,6 +13,20 @@ const quickBook=(()=>{
       return /^\d+$/.test(n)?n:'';
     }catch{return ''}
   }
+  // Keep only the last 40 positions. The gallery post number survives title and menu changes.
+  const positionsKey='rollthechess.quickPositions.1';
+  let fallbackPositions={};
+  function positions(){
+    try{
+      const rows=JSON.parse(localStorage.getItem(positionsKey)||'{}');
+      if(rows&&typeof rows==='object'&&!Array.isArray(rows))return rows;
+    }catch{}
+    return fallbackPositions;
+  }
+  window.clearReadingPositions=()=>{
+    fallbackPositions={};
+    try{localStorage.removeItem(positionsKey)}catch{}
+  };
   const known=new Map();
   function indexGuides(){
     known.clear();
@@ -120,10 +134,53 @@ const quickBook=(()=>{
     screen.append(panel);
     let disposed=false,observer,resize,raf,first=true,lastHeight=0;
     const theater=g.archiveGroup==='theater';
+    let complete=false,restored=false,saveTimer,lastTop=0;
+    function save(){
+      clearTimeout(saveTimer);
+      if(!recording||!restored||!panel.clientHeight||panel.hidden)return;
+      const top=Math.round(panel.scrollTop);
+      if(top===lastTop)return;
+      lastTop=top;
+      const rows=positions();
+      delete rows[no];
+      if(top>0){
+        // An offset within a paragraph is more stable than raw pixels after a resize.
+        const blocks=panel.querySelectorAll('.quick-copy > *');
+        // Layout offsets ignore the phone's scale/rotation during its opening animation.
+        let low=0,high=blocks.length;
+        while(low<high){
+          const mid=(low+high)>>1;
+          if(blocks[mid].offsetTop+blocks[mid].offsetHeight<=top)low=mid+1;else high=mid;
+        }
+        const block=blocks[low];
+        const offset=block&&top>=block.offsetTop?(top-block.offsetTop)/Math.max(block.offsetHeight,1):null;
+        const order=1+Math.max(0,...Object.values(rows).map(r=>Number(r?.order)||0));
+        rows[no]={top,order,index:low,offset};
+      }
+      fallbackPositions=Object.fromEntries(Object.entries(rows).sort((a,b)=>b[1]?.order-a[1]?.order).slice(0,40));
+      try{localStorage.setItem(positionsKey,JSON.stringify(fallbackPositions))}catch{}
+    }
+    function resume(){
+      if(!complete||restored||disposed||panel.hidden||!panel.clientHeight)return;
+      restored=true;
+      const row=recording&&positions()[no];
+      if(!Number.isFinite(row?.top)||row.top<=0)return;
+      const block=panel.querySelectorAll('.quick-copy > *')[row.index];
+      const target=block&&Number.isFinite(row.offset)?block.offsetTop+block.offsetHeight*row.offset:row.top;
+      panel.scrollTop=Math.max(0,Math.round(target));
+      lastTop=Math.round(panel.scrollTop);
+    }
+    panel.addEventListener('scroll',()=>{
+      clearTimeout(saveTimer);
+      if(restored&&recording)saveTimer=setTimeout(save,250);
+    },{passive:true});
+    window.addEventListener('pagehide',save);
     // A large gallery needs the index even on a cold mobile connection.
     // load() already has a 9 s deadline. The original stays one tap away.
     const timer=theater?null:setTimeout(()=>{if(!disposed)fail()},1600);
     const dispose=()=>{
+      save();
+      window.removeEventListener?.('pagehide',save);
       disposed=true;clearTimeout(timer);
       observer?.disconnect();resize?.disconnect();
       if(raf)cancelAnimationFrame(raf);
@@ -189,7 +246,7 @@ const quickBook=(()=>{
       panel.innerHTML=html;
       onReady?.();
       watchPictures();
-      if(!tail)return;
+      if(!tail){complete=true;resume();return;}
       const copy=panel.querySelector('.quick-copy');
       // Keep long posts responsive, but make the whole text searchable within
       // a few frames even for exceptionally large collections.
@@ -201,12 +258,16 @@ const quickBook=(()=>{
         offset+=batch;
         watchPictures();
         if(offset<tail.length)raf=requestAnimationFrame(append);
-        else panel.querySelector('.quick-cite').hidden=false;
+        else{
+          panel.querySelector('.quick-cite').hidden=false;
+          complete=true;
+          resume();
+        }
       }
       raf=requestAnimationFrame(()=>{raf=requestAnimationFrame(append)});
     }
     lookup(no,theater).then(draw).catch(()=>{if(!disposed)fail()});
-    return {panel,dispose};
+    return {panel,dispose,save,resume};
   }
   return {mount,load};
 })();

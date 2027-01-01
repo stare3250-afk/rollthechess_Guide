@@ -307,7 +307,10 @@ async function checkQuick(){
     const el=element();
     if(tag==='article'){
       files=['a','b'].map(c=>({dataset:{file:c.repeat(32)+'.webp'}}));
-      el.querySelectorAll=()=>files.filter(img=>img.dataset.file);
+      el.scrollTop=0;
+      el.querySelectorAll=k=>k==='.quick-copy > *'?[0,1,2].map(i=>({
+        offsetTop:i*180,offsetHeight:180
+      })):files.filter(img=>img.dataset.file);
       el.copy={insertAdjacentHTML(_,html){el.innerHTML+=html}};
       el.cite={hidden:true};
       el.querySelector=k=>k==='.quick-copy'?el.copy:el.cite;
@@ -377,6 +380,18 @@ async function checkQuick(){
   button('close');
   click('tasks');click('board');await settle();
   assert.equal(screen.child.className,'quick-article');assert.equal(hits,1);
+  assert.equal(screen.child.scrollTop,241);
+  assert.equal(JSON.parse(map.get('rollthechess.quickPositions.1'))[2628374].index,1);
+  button('close');
+  ctx.recording=false;
+  click('board');await settle();
+  assert.equal(screen.child.scrollTop,0);
+  screen.child.scrollTop=96;
+  button('close');
+  ctx.recording=true;
+  click('board');await settle();
+  assert.equal(screen.child.scrollTop,241);
+  screen.child.scrollTop=0;
   button('close');
   const post=sample.posts[2628374];
   post.blocks.push(...Array.from({length:82},(_,i)=>({line:[{text:'line-'+i+'!'}]})));

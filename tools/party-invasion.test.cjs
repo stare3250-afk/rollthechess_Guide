@@ -793,3 +793,25 @@ test('일반 우이는 이전 범위 설정과 무관하게 97점, 전열 회복
   }
  }finally{setFrontMisses([])}
 });
+test('5+1 편성은 가능한 한 자리 교체만 표시하고 고정 사도를 유지한다',()=>{
+ const group=ids('시온 키샤 힐데 리온 머피 벨라');
+ const withPins=(pins,roster=group)=>gapsFor(roster,new Set(pins)).swaps;
+ assert.equal(recommend(group,new Set()),null);
+ const ways=pins=>Array.from(withPins(pins),s=>[s.from,s.to,s.pattern]);
+ assert.deepEqual(ways([]),[['우울','활발','4+2'],['활발','우울','6']]);
+ assert.deepEqual(ways(ids('벨라')),[['우울','활발','4+2']]);
+ assert.deepEqual(ways(group.slice(0,5)),[['활발','우울','6']]);
+ assert.deepEqual(ways(group),[]);
+ assert.equal(withPins([],group.slice(0,5)).length,0);
+ const more=group.concat(hero('우억').id);
+ assert.equal(recommend(more,new Set()),null);
+ const options=withPins([],more);
+ assert.ok(options.length>0&&options.length<=3);
+ for(const {from,to,pattern} of options){
+  assert.ok(more.some(old=>pool[old].trait===from&&pool.some(p=>{
+   if(p.trait!==to||more.includes(p.id))return false;
+   const six=recommend(more.filter(id=>id!==old).concat(p.id),new Set());
+   return six&&eligible(six)&&six.synergy.pattern===pattern;
+  })));
+ }
+});

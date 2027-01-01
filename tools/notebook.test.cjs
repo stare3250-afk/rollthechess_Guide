@@ -260,6 +260,17 @@ assert.ok(linked(run('results("성장 40지")')).includes('level-2974883'));
 assert.ok(linked(run('results("왕사탕 빙고")')).includes('lunch'));
 assert.ok(linked(run('results("구글 플레이 엔비디아")')).includes('pc-freeze'));
 assert.ok(!linked(run('results("프티")')).includes('artifact'));
+for(const [term,dest] of [['프티','#all/pve/frontier'],['뉴비 가이드','#begin'],['리세','#begin'],['테극','#all/archive/theater']]){
+  const html=run('results('+JSON.stringify(term)+')');
+  assert.equal(html.match(/class="feature-row search-destination" href="([^"]+)"/)?.[1],dest);
+  assert.ok(!html.includes('data-guide=')||html.indexOf('search-destination')<html.indexOf('data-guide='));
+}
+assert.doesNotMatch(run('results("프티 우로스")'),/search-destination/);
+for(const s of ['덱추천','덱 추천','침략 덱추천','트릭컬 초반 침략 덱추천']){
+  assert.equal(linked(run('results('+JSON.stringify(s)+')'))[0],'invasion-party');
+}
+assert.equal(linked(run('results("장비")'))[0],'rank');
+assert.match(run('results("일정")'),/공식 소식 · 일정/);
 const battle=run('all("battle","advanced")');
 assert.doesNotMatch(battle,/data-guide="pve"|data-collection="pve"/);
 assert.match(battle,/data-cover="pve" href="#all\/pve"/);
@@ -1121,6 +1132,31 @@ async function feedback(){
     return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
   };
   const visit=(profile,now='2026-12-30T03:00:00Z')=>setup(profile,profile,true,now);
+  // A historical batch is local to its category and day. Keep fresh links and isolated old links.
+  {
+    const profile=fakeStorage(),ui=visit(profile,'2027-01-01T03:00:00Z');
+    const batch=ui(`importedGuides(['a','b','c','other','earlier','fresh'].map(id=>({
+      id,audience:id==='other'?'pve':'archive',added:id==='earlier'?'2026-12-30':'2026-12-31',
+      date:id==='fresh'?'2026.12.24':'2026.09.01'
+    })))`);
+    assert.deepEqual([...batch],['a','b','c']);
+    const summary='arrivalSummary(arrivalGroups(newGuides()))';
+    assert.ok(ui('arrivalGroups(newGuides())[1][2].length>0'));
+    assert.equal(ui(summary+'.count'),ui('newGuides().filter(g=>g.audience!=="archive").length'));
+    ui('markAllArrivals()');
+    assert.equal(ui(summary+'.total'),0);
+    assert.equal(visit(profile,'2027-01-01T03:00:00Z')(summary+'.total'),0);
+    const change='revisions.set("adventure-4057067",{label:"수정",date:"2027-01-01"})';
+    ui(change);
+    assert.ok(ui('!newGuides().some(g=>g.id==="adventure-4057067")'));
+    assert.equal(ui(summary+'.count'),0);
+    assert.equal(ui(summary+'.total'),1);
+    assert.match(ui('additionsPanel(newGuides())'),/data-arrival-tab="edits" aria-pressed="true"/);
+    ui('markAllArrivals()');
+    const next=visit(profile,'2027-01-01T03:00:00Z');
+    next(change);
+    assert.equal(next(summary+'.total'),0);
+  }
   const count=ui=>ui('newGuides().filter(unreadArrival).length');
   const profile=fakeStorage(),a=visit(profile),b=visit(profile),other=visit(fakeStorage());
   const before=count(a),id='adventure-4057067',readKey=a('guideReadPrefix')+id;

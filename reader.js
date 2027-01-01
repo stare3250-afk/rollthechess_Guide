@@ -225,6 +225,7 @@ function startPhone(){
   }
   function close(fromHistory=false){
     if(!dialog.open||closing)return;
+    quick?.save?.();
     closing=true;
     if(!fromHistory&&nav?.state?.guidePhone)nav.back();
     animate(false,()=>{dialog.close();release();});
@@ -308,7 +309,11 @@ function startPhone(){
       }
     }
     markVisible();
-    if(quick)quick.panel.hidden=show||original;
+    if(quick){
+      if(show||original)quick.save();
+      quick.panel.hidden=show||original;
+      if(!quick.panel.hidden)quick.resume();
+    }
     if(dc){
       dc.hidden=show||!quick;
       dc.textContent=original?'빠른 보기':'디시 원문';

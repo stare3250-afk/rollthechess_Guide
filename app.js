@@ -316,9 +316,17 @@ function sourceStamp(g,kind,compact){
 // articles cannot overwrite each other. We never store the time of a visit.
 const guideReadPrefix='rollthechess.guideRead.1.';
 const guideReads=new Set();
+const editReadPrefix='rollthechess.editRead.1.';
+const readEdits=new Map();
 function loadGuideReads(){
   try{
     for(const g of byId.values()){
+      const edited=localStorage.getItem(editReadPrefix+g.id);
+      if(recentRevision(edited))readEdits.set(g.id,edited);
+      else{
+        readEdits.delete(g.id);
+        if(edited)localStorage.removeItem(editReadPrefix+g.id);
+      }
       if(!g.added)continue;
       const key=guideReadPrefix+g.id;
       const saved=localStorage.getItem(key);
@@ -334,10 +342,18 @@ function storeGuideRead(g){
   guideReads.add(g.id);
   try{localStorage.setItem(guideReadPrefix+g.id,g.added);}catch{/* In this tab only. */}
 }
+function rememberArrival(g){
+  if(recentRevision(g.added)&&!guideReads.has(g.id))storeGuideRead(g);
+  const date=editDate(g);
+  if(date){
+    readEdits.set(g.id,date);
+    try{localStorage.setItem(editReadPrefix+g.id,date)}catch{}
+  }
+}
 function markGuideRead(id){
   const g=byId.get(id);
-  if(!g||!recentRevision(g.added)||guideReads.has(id))return;
-  storeGuideRead(g);
+  if(!g||(!recentRevision(g.added)&&!editDate(g))||!unreadArrival(g))return;
+  rememberArrival(g);
   refreshRevisions();
   updateArrivals();
 }
@@ -366,32 +382,91 @@ function readNativeLink(e){
 document.addEventListener('click',readNativeLink);
 document.addEventListener('auxclick',readNativeLink);
 
-// Neither a bump nor a reader refresh promotes an existing post.
+// Do not let historical imports crowd out new articles. A single old link
+// deliberately added to the guide still counts, as does any recent article.
+function importedGuides(rows){
+  const batches=new Map();
+  for(const g of rows){
+    const date=publishedOn(g).replaceAll('.','-');
+    if(!g.added||!(Date.parse(g.added)-Date.parse(date)>7*86400000))continue;
+    const key=g.added+'/'+g.audience;
+    if(!batches.has(key))batches.set(key,[]);
+    batches.get(key).push(g.id);
+  }
+  return new Set([...batches.values()].filter(ids=>ids.length>=3).flat());
+}
+const imported=importedGuides(byId.values());
 function newGuides(now=Date.now()){
-  return [...byId.values()].filter(g=>g.added&&recentRevision(g.added,now,3)&&!suspended.has(g.id))
+  return [...byId.values()].filter(g=>g.added&&recentRevision(g.added,now,3)&&!suspended.has(g.id)&&!imported.has(g.id)&&!editDate(g,now))
     .sort((a,b)=>b.added.localeCompare(a.added)||newestFirst(a,b));
 }
 function additionLabel(g){
   return contentByGuide.get(g.id)?.name||(g.parent==='pve'?g.mode:g.parent==='treasure'?'편지':audiences.get(g.audience)?.label)||'공략';
 }
-function unreadArrival(g){return !guideReads.has(g.id)}
-function additionsPanel(list){
-  if(!list.length)return '';
-  const unread=list.filter(unreadArrival);
-  const lines=[];
+function editDate(g,now=Date.now()){
+  const e=revisions.get(g.id);
+  return e?.label==='수정'?recentRevision(e.date,now,3):'';
+}
+function unreadArrival(g){
+  const date=editDate(g);
+  return date?readEdits.get(g.id)!==date:!guideReads.has(g.id);
+}
+function arrivalGroups(list){
+  const edits=[...revisions.keys()].map(id=>byId.get(id)).filter(g=>g&&editDate(g))
+    .sort((a,b)=>editDate(b).localeCompare(editDate(a))||newestFirst(a,b));
+  return [
+    ['guides','공략',list.filter(g=>g.audience!=='archive')],
+    ['archive','기록소',list.filter(g=>g.audience==='archive')],
+    ['edits','수정',edits]
+  ];
+}
+function arrivalSummary(groups){
+  const [guides,archive,edits]=groups.map(([, ,rows])=>rows.filter(unreadArrival));
+  const extra=[archive.length&&'기록소 '+archive.length,edits.length&&'수정 '+edits.length].filter(Boolean);
+  return {count:guides.length,preview:extra.join(' · ')||guides[0]?.title||'모두 읽음',total:guides.length+archive.length+edits.length};
+}
+function arrivalRows(rows,edited){
   let lastDay='';
-  for(const g of list){
-    if(g.added!==lastDay){
-      lastDay=g.added;
-      lines.push(`<h3><time datetime="${lastDay}">${lastDay.slice(5).replace('-','.')} 추가</time></h3>`);
-    }
-    lines.push(`<a ${guideLink(g)}${g.parent==='pve'?' data-original':''}><small>${guidePreview(g)}${esc(additionLabel(g))}</small><span>${esc(g.title)}</span><b class="arrival-read"${unreadArrival(g)?' hidden':''}>읽음</b>${svg('next')}</a>`);
-  }
+  return rows.map(g=>{
+    const day=edited?editDate(g):g.added;
+    const title=day===lastDay?'':`<h3><time datetime="${day}">${day.slice(5).replace('-','.')} ${edited?'수정':'추가'}</time></h3>`;
+    lastDay=day;
+    return title+`<a ${guideLink(g)}${g.parent==='pve'?' data-original':''}><small>${guidePreview(g)}${esc(additionLabel(g))}</small><span>${esc(g.title)}</span><b class="arrival-read"${unreadArrival(g)?' hidden':''}>읽음</b>${svg('next')}</a>`;
+  }).join('');
+}
+function additionsPanel(list,active){
+  const allGroups=arrivalGroups(list);
+  const groups=allGroups.filter(([, ,rows])=>rows.length);
+  if(!groups.length)return '';
+  const {count,preview,total}=arrivalSummary(allGroups);
+  if(!groups.some(([key])=>key===active))active=(groups.find(([, ,rows])=>rows.some(unreadArrival))||groups[0])[0];
+  const tabs=groups.map(([key,name,rows])=>`<button type="button" data-arrival-tab="${key}" aria-pressed="${key===active}">${name} <b>${rows.filter(unreadArrival).length}</b></button>`).join('');
+  const panels=groups.map(([key,name,rows])=>`<div class="arrival-links" data-arrival-list="${key}" tabindex="0" role="region" aria-label="최근 3일 ${name}"${key===active?'':' hidden'}>${arrivalRows(rows,key==='edits')}</div>`).join('');
   return `<details class="arrival-note">
-    <summary><strong>새 공략 <b${unread.length?'':' hidden'}>${unread.length}</b></strong><span>${unread.length?esc(unread[0].title):'모두 읽음'}</span>${svg('next')}</summary>
-    <div class="arrival-links" tabindex="0" role="region" aria-label="오늘 포함 사흘간 추가된 공략">${lines.join('')}</div>
+    <summary><strong>새 공략 <b${count?'':' hidden'}>${count}</b></strong><span>${esc(preview)}</span>${svg('next')}</summary>
+    <div class="arrival-actions"><div role="group" aria-label="최근 3일 분류">${tabs}</div>
+      <button type="button" data-read-all aria-label="최근 3일 모든 분류의 글을 모두 읽음으로 표시"${total?'':' disabled'}>모두 읽음</button></div>
+    ${panels}
   </details>`;
 }
+function markAllArrivals(){
+  for(const [, ,rows] of arrivalGroups(newGuides())){
+    for(const g of rows)if(unreadArrival(g))rememberArrival(g);
+  }
+  refreshRevisions();
+  updateArrivals();
+}
+content.addEventListener('click',e=>{
+  const button=e.target.closest('[data-arrival-tab]');
+  if(button){
+    const holder=button.closest('.arrival-note');
+    for(const tab of holder.querySelectorAll('[data-arrival-tab]'))tab.setAttribute('aria-pressed',String(tab===button));
+    for(const list of holder.querySelectorAll('[data-arrival-list]'))list.hidden=list.dataset.arrivalList!==button.dataset.arrivalTab;
+  }else if(e.target.closest('[data-read-all]')){
+    markAllArrivals();
+    notify('최근 3일의 공략과 기록소, 수정 글을 모두 읽음으로 표시했어요.');
+  }
+});
 function arrivalBadge(group,count){
   return `<span class="arrival-mark" data-arrival="${esc(group)}"${count?'':' hidden'} aria-label="새 공략 ${count||0}편">새 글 ${count||0}</span>`;
 }
@@ -406,26 +481,36 @@ function arrivalCounts(list){
   }
   return counts;
 }
-function updateArrivals(){
+function updateArrivals(rebuild=false){
   const holder=content.querySelector('.arrival-slot');
   const marks=content.querySelectorAll('[data-arrival]');
   if(!holder&&!marks.length)return;
   const list=newGuides();
-  if(holder&&holder.dataset.day!==arrivalDay()){
+  if(holder&&(rebuild||holder.dataset.day!==arrivalDay())){
     const open=holder.querySelector('details')?.open;
-    holder.innerHTML=additionsPanel(list);
+    const active=holder.querySelector('[data-arrival-tab][aria-pressed=true]')?.dataset.arrivalTab;
+    const top=holder.querySelector('[data-arrival-list]:not([hidden])')?.scrollTop;
+    holder.innerHTML=additionsPanel(list,active);
     holder.dataset.day=arrivalDay();
-    if(open&&list.length)holder.querySelector('details').open=true;
+    if(open&&holder.querySelector('details')){
+      holder.querySelector('details').open=true;
+      holder.querySelector('[data-arrival-list]:not([hidden])').scrollTop=top||0;
+    }
   }
-  if(holder&&list.length){
-    // Preserve keyboard focus and the scroll position of an expanded list.
-    const unread=list.filter(unreadArrival);
+  if(holder?.querySelector('summary')){
+    const groups=arrivalGroups(list);
+    const {count,preview,total}=arrivalSummary(groups);
     const badge=holder.querySelector('summary b');
-    badge.hidden=!unread.length;
-    badge.textContent=String(unread.length);
-    holder.querySelector('summary span').textContent=unread[0]?.title||'모두 읽음';
+    badge.hidden=!count;
+    badge.textContent=String(count);
+    holder.querySelector('summary span').textContent=preview;
+    holder.querySelector('[data-read-all]').disabled=!total;
+    for(const [key,,rows] of groups){
+      const n=holder.querySelector('[data-arrival-tab="'+key+'"] b');
+      if(n)n.textContent=String(rows.filter(unreadArrival).length);
+    }
     for(const link of holder.querySelectorAll('.arrival-links a[data-guide]')){
-      link.querySelector('.arrival-read').hidden=!guideReads.has(link.dataset.guide);
+      link.querySelector('.arrival-read').hidden=unreadArrival(byId.get(link.dataset.guide));
     }
   }
   const counts=arrivalCounts(list);
@@ -459,7 +544,7 @@ function updateEntry(g,post){
 }
 function currentEntry(id){
   const entry=revisions.get(id);
-  const added=recentRevision(byId.get(id)?.added);
+  const added=!imported.has(id)&&recentRevision(byId.get(id)?.added);
   if(added&&!(entry?.label==='수정'&&entry.date>added))return guideReads.has(id)?null:{date:added,label:'신규'};
   return recentRevision(entry?.date)?entry:null;
 }
@@ -487,6 +572,7 @@ window.applyGuideRevisions=(known,posts)=>{
     if(post?.no===no&&byId.has(g.id))updateEntry(g,post);
   }
   refreshRevisions();
+  updateArrivals(true);
 };
 // Expire individual article badges at midnight in Korea, even on an open page.
 let revisionTimer;
@@ -1592,6 +1678,25 @@ content.addEventListener('click',e=>{
   content.querySelector('#hero-title')?.focus({preventScroll:true});
 });
 
+// Only whole queries get a shortcut. A boss name or difficulty still narrows the posts.
+const searchDestinations=new Map();
+for(const [aliases,title,href,hint] of [
+  ['프티 프론티어 엘리아스프론티어','프론티어 공략 모음','#all/pve/frontier','보스별 패턴 · 마그맛 공략'],
+  ['대충돌 차원대충돌','차원 대충돌 공략','#all/pve/clash','보스별 공략'],
+  ['대충돌20 차원대충돌20','차원 대충돌 2.0 공략','#all/pve/clash2','보스별 공략'],
+  ['리세 리세마라 리세가이드','리세 가이드','#begin','손리세 · 매크로 · 사도 추천'],
+  ['뉴비 뉴비가이드 뉴비필독 뉴비필독가이드 초보가이드 입문가이드 튜토리얼','뉴비 필독 가이드','#begin','리세부터 일일 숙제까지'],
+  ['테극 테마극장','테마극장 기록','#all/archive/theater','연차별 모음집 · 사도별 기록'],
+  ...contentMenus.map(m=>[clean(m.name),m.name+' 공략',contentPath(m.id),'콘텐츠별 공략'])
+]){
+  for(const alias of aliases.split(' '))searchDestinations.set(alias,{title,href,hint});
+}
+function searchDestination(q){
+  const target=searchDestinations.get(q);
+  return target?`<a class="feature-row search-destination" href="${esc(target.href)}">
+    <span class="feature-icon">${svg('list')}</span><span class="feature-copy"><strong>${esc(target.title)}</strong>
+    <span><b>바로가기</b>${esc(target.hint)}</span></span>${svg('next')}</a>`:'';
+}
 function results(text){
   text=normalizeMagma(text);
   const raw=clean(text),{hero,intent,topic}=text.includes('*')?{}:findHero(raw);
@@ -1603,6 +1708,11 @@ function results(text){
   const found = searchableGuides.filter(g=>tokens.length&&tokens.every(t=>initialQuery(t)?
     [g,inlineLinks.get(g.id)].some(row=>row&&(matchesWords(row.title,t)||matchesWords(row.tags||'',t))):
     terms.get(g.id).includes(t)));
+  const shortcut=searchDestination(q);
+  const primary=/^(트릭컬)?(초반)?(침략)?(덱추천기?|추천덱|6인팟|6인파티|덱짜기)$/.test(q)||q==='침략덱'?'invasion-party':
+    /^(장비|장비육성|장비강화|장비랭크|랭크작)$/.test(q)?'rank':'';
+  const leadGuide=byId.get(primary);
+  if(leadGuide&&!found.includes(leadGuide))found.push(leadGuide);
   const card=byId.get('card-level');
   if(cardQuestion&&card&&!found.includes(card))found.push(card);
   const parts=matchParts(text==='시온 더 다크불릿'?'시온':text);
@@ -1614,6 +1724,7 @@ function results(text){
     if(lead&&!sourceKind(lead)&&found.includes(lead)&&found.some(g=>g.id===id))featured.add(lead);
   }
   const score=g=>{
+    if(g===leadGuide)return -2;
     if(featured.has(g))return -1;
     const title=initialQuery(q)?initials(clean(g.title)):clean(g.title);
     return cardQuestion&&g===card?-1:title===q?0:title.startsWith(q)?1:title.includes(q)?2:matchesTerm(clean(g.tags),q)?3:4;
@@ -1625,10 +1736,18 @@ function results(text){
   });
   const channels=official.filter(c=>q&&matchesWords(c.title+' '+c.icon,q));
   const features=homeMatches(q,tokens).filter(hit=>!hit.record||hit.record!==intent);
-  const total=features.length+found.length+channels.length+(profile?1:0);
+  const news=features.filter(hit=>hit.type==='news'||hit.type==='schedule');
+  const records=features.filter(hit=>hit.type==='battle');
+  const total=features.length+found.length+channels.length+(profile?1:0)+(shortcut?1:0);
   $('#status').textContent='검색 결과 '+total+'개';
   return heading('검색 결과',total,'find',found.some(g=>g.parent!=='pve'))+(total?
-    profile+features.map(featureRow).join('')+found.map(g=>item(g,0,'index',!shown.has(g.id))).join('')+(channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
+    shortcut+profile+
+    (primary==='rank'&&leadGuide?'<h3 class="search-section">장비 육성</h3>':
+     found.length&&news.length?'<h3 class="search-section">공략</h3>':'')+
+    found.map(g=>item(g,0,'index',!shown.has(g.id))).join('')+
+    records.map(featureRow).join('')+
+    (news.length?'<h3 class="search-section">공식 소식 · 일정</h3>'+news.map(featureRow).join(''):'')+
+    (channels.length?group('공식 사이트',channels.map(c=>`<a class="simple" ${ext(c.url)}>${svg(c.icon)}${esc(c.title)}${svg('out')}</a>`).join('')):''):
     empty('검색 결과가 없어요','짧은 단어로 다시 찾아보세요.','전체 공략 보기'));
 }
 function empty(title,msg,label,to='#all'){
@@ -3200,7 +3319,27 @@ backTop.addEventListener('click',()=>{
   const smooth=canMove()&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollTo({top:0,behavior:smooth?'smooth':'instant'});
 });
-function onScroll(){followStudy();updateBackTop();}
+// Remember a scroll offset on its own history entry, never on a fresh visit
+// to the same URL. The reader shares the URL and keeps its own history state.
+let shownHash,positionTimer;
+function saveListPosition(){
+  clearTimeout(positionTimer);
+  const nav=window.history;
+  if(!nav||shownHash!==location.hash||query.value.trim()||nav.state?.guidePhone)return;
+  const top=Math.round(window.scrollY);
+  const saved=nav.state?.guidePosition;
+  if((!saved&&!top)||(saved?.hash===shownHash&&saved.top===top))return;
+  try{nav.replaceState({...nav.state,guidePosition:{hash:shownHash,top}},'')}catch{}
+}
+function onScroll(){
+  followStudy();updateBackTop();
+  clearTimeout(positionTimer);
+  positionTimer=setTimeout(saveListPosition,180);
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('a[href]'))saveListPosition();
+},true);
+window.addEventListener('pagehide',saveListPosition);
 window.addEventListener('scroll',onScroll,{passive:true});
 mobile && window.addEventListener('resize',onScroll);
 
@@ -3236,13 +3375,16 @@ function render(animate=true,resetScroll=false){
   const text=query.value.trim();
   const initial=page===null;
   const mode=motionFor(route,[topic,audience,boss].join('/'),text,animate&&!reducedMotion?.matches);
-  const view={route,topic,audience,boss,text,initial,oldCards,resetScroll};
+  const position=window.history?.state?.guidePosition;
+  const restore=!text&&shownHash!==location.hash&&position?.hash===location.hash&&Number.isFinite(position.top);
+  const view={route,topic,audience,boss,text,initial,oldCards,resetScroll,restoreY:restore?position.top:null,hash:location.hash};
   if(mobile?.matches&&(mode==='forward'||mode==='backward')){
     return mobileTurn(mode,()=>drawView(view,null));
   }
   drawView(view,mode);
 }
-function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},mode){
+function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll,restoreY,hash},mode){
+  shownHash=hash;
   // Measure the old page under its own theme before any route-dependent writes.
   const origin=mode==='filter'?directoryState(!!topic):null;
   const activeCover=resetScroll?content.querySelector('.cover-choice:focus-visible')?.dataset.cover:null;
@@ -3306,7 +3448,10 @@ function drawView({route,topic,audience,boss,text,initial,oldCards,resetScroll},
   const headingText=page.name==='begin'?'뉴비 필독 가이드':content.querySelector('.heading h2')?.textContent;
   document.title=(headingText?headingText+' · ':'')+'트릭컬 갤러리 공략 모음';
   if(!text)$('#status').textContent=headingText||'공략 목차';
-  if(resetScroll){
+  if(restoreY!=null){
+    window.scrollTo({top:restoreY,behavior:'instant'});
+    content.focus({preventScroll:true});
+  }else if(resetScroll){
     let y=targetY;
     const first=content.querySelector('.guide-list .result');
     if(first&&!mobile?.matches&&topic!=='pve'){
@@ -3383,7 +3528,8 @@ document.addEventListener('click',e=>{
   if(clear){
     stopTurn();
     recent=[];
-    let msg='최근 본 공략 기록을 지웠어요.';
+    window.clearReadingPositions?.();
+    let msg='최근 본 공략 기록과 읽던 위치를 지웠어요.';
     try{localStorage.removeItem(historyKey);}catch{msg='이 탭의 기록만 지웠어요.';}
     refreshHistory();
     clear.remove();
@@ -3448,6 +3594,12 @@ window.addEventListener('hashchange',async event=>{
   render(true,true);
 });
 window.addEventListener('storage',e=>{
+  if(e.key===null)readEdits.clear();
+  if(e.key?.startsWith(editReadPrefix)){
+    const id=e.key.slice(editReadPrefix.length);
+    if(e.newValue)readEdits.set(id,e.newValue);else readEdits.delete(id);
+    updateArrivals();
+  }
   if(e.key===null||e.key.startsWith(guideReadPrefix)){
     if(e.key===null)guideReads.clear();
     else{

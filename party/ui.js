@@ -379,7 +379,7 @@ function vacancyPanel(need,missing){
  const note=missing.length&&need>missing.length?'<p class="vacancy-count">이 역할을 포함해 <b>'+need+'명</b>을 더 골라 줘.</p>':'';
  return '<div class="vacancies">'+roles.join('')+'</div>'+note;
 }
-function partial({need,missing,release,blocked}){
+function partial({need,missing,release,blocked,swaps}){
  const pins=requiredPicks(selected,locked);
  const picked=[...pins,...[...selected].filter(i=>!pins.has(i))],{positions}=place(picked);
  const rows=lanes.map((l,j)=>picked.filter((i,k)=>positions[k]===j));
@@ -400,6 +400,9 @@ function partial({need,missing,release,blocked}){
  else if(blocked)hints.push('고정 사도 변경 필요');
  return '<div class="line"><h2>'+icon('star')+title+'</h2></div>'+
   vacancyPanel(need,missing)+
+  (swaps.length?'<div class="warn swap-hints"><strong>한 자리 교체 예시</strong>'+
+    swaps.map(({from,to,pattern})=>'<div><span>'+from+' 1명 → '+to+' 1명</span><b>'+patternName(pattern)+'</b></div>').join('')+
+    '<small>교체 후에도 필수 역할과 열당 최대 3명을 지켜 줘.</small></div>':'')+
   (hints.length?'<p class="warn">'+hints.join('<br>')+'</p>':'')+
   '<p class="baseonly"><b>4+2 · 2+2+2 · 6단일</b> 딜러 · 탱커 · 힐/보호막 각 1명 이상</p>'+
   '<p class="basis">보유 성격　'+traitsInRoster.join(' · ')+'</p>'+board;

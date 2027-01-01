@@ -308,7 +308,7 @@ assert.ok(run('all("","pve")').includes('data-cover="pve" href="#all"'));
 assert.ok(run('results("보스 PvE")').includes('data-guide="pve" href="#all/pve"'));
 assert.deepEqual(linked(run('results("보스 PvE")')),['pve']);
 assert.deepEqual(linked(run('results("크브 저항컷 미달")')),['pve-4006020']);
-assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4053177','pve-3955454','pve-4041280','pve-4046410','pve-4043407','pve-3387691','pve-3385670']);
+assert.deepEqual(linked(run('results("흑뉴아 마그맛")')),['pve-4053177','pve-3955454','pve-4041280','pve-4066674','pve-4046410','pve-4043407','pve-3387691','pve-3385670']);
 assert.ok(linked(run('results("크르브르스 30지")')).includes('pve-4004710'));
 assert.equal(run('byId.get("pick").url'),'https://mediate1082.github.io/trickcal-guide/');
 assert.ok(linked(run('results("치명 배분")')).includes('board-crit'));
@@ -608,7 +608,7 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
 }
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['minigame-4066319','minigame-4059762','arena-4065354','arena-4065351','arena-4065156','arena-4064516','arena-4063456','arena-4063281','arena-4062752','arena-4062101','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
+assert.deepEqual(linked(activities),['minigame-4066357','minigame-4066319','minigame-4059762','arena-4065354','arena-4065351','arena-4065156','arena-4064516','arena-4063456','arena-4063281','arena-4062752','arena-4062101','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-4058483','adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
@@ -650,16 +650,16 @@ for(const id of ['newbie','advanced','common']){
   if(id!=='common')assert.ok(html.includes('art/scenes/'+id+'.webp'));
 }
 const r41=pvePage('frontier','r41');
-const r41Ids=['pve-4058885','pve-4053177','pve-4048814','pve-4046410','pve-4044848','pve-4043407','pve-4042310','pve-4041280','pve-4041053','pve-3955454','pve-3387691','pve-3385670'];
+const r41Ids=['pve-4066674','pve-4058885','pve-4053177','pve-4048814','pve-4046410','pve-4044848','pve-4043407','pve-4042310','pve-4041280','pve-4041053','pve-3955454','pve-3387691','pve-3385670'];
 assert.doesNotMatch(r41,/공략 준비 중/);
-assert.match(r41,/class="boss-total">12편/);
+assert.match(r41,/class="boss-total">13편/);
 assert.match(r41,/2026년 12월 정규 시즌 · 12\/31 10:59까지/);
 assert.match(r41,/<button data-seek aria-expanded="false"/);
 assert.deepEqual(linked(r41),r41Ids);
 assert.deepEqual(linked(pveResults('frontier','','흑뉴아')),r41Ids);
 // The boss directory stays chronological. Global search puts title matches first.
 assert.deepEqual(linked(run('results("흑뉴아")')),[
-  'pve-4053177','pve-4048814','pve-3955454','pve-4044848','pve-4043407','pve-4041280',
+  'pve-4066674','pve-4053177','pve-4048814','pve-3955454','pve-4044848','pve-4043407','pve-4041280',
   'pve-3387691','pve-4058885','pve-4046410','pve-4042310','pve-4041053','pve-3385670'
 ]);
 // Check the relative order of existing articles while allowing later insertions.
@@ -669,7 +669,7 @@ orderedSubset('all("","common")',['xmas-packs-2026','elief']);
 orderedSubset('all("","archive")',['dec-close-2026','treasure','letter-designs']);
 orderedSubset('all("pc","common")',['pc-freeze','pc-shortcut']);
 orderedSubset('all("battle","newbie")',['card-level']);
-assert.deepEqual(linked(pveResults('frontier','r41','',true)),r41Ids);
+assert.deepEqual(linked(pveResults('frontier','r41','',true)),r41Ids.filter(id=>id!=='pve-4066674'));
 // 아멜리아(R41) shares the number with the boss, but not the boss nicknames.
 assert.deepEqual(linked(run('results("R-41")')).sort(),[...r41Ids,'theater-3193410'].sort());
 for(const alias of ['흑뉴아','흑리뉴아'])assert.deepEqual(linked(run('results("'+alias+'")')).sort(),[...r41Ids].sort());
@@ -695,7 +695,7 @@ assert.doesNotMatch(crayon,/맞춰 줘|같이 봐|원문 보기/);
 assert.equal(linked(pveResults('frontier','crayon','횡베기')).length,1);
 {
   const old=['4053177','4043407','3521788','3933378'];
-  const added=['4061919','3805982','3810326','3790561','3630722','3618105','3648411',
+  const added=['4067703','4066674','4066523','4061919','3805982','3810326','3790561','3630722','3618105','3648411',
     '3387691','3385670','3955454','3943986','3936984','3934923'];
   const expected=[...old,...added].map(n=>'pve-'+n).sort();
   for(const query of ['마그맛2','마그맛 2','마그2','마2','마그맛 2단계']){
@@ -721,7 +721,7 @@ assert.match(uros,/art\/bosses\/uros\.webp/);
 assert.match(uros,/도발만으로 열반 감소/);
 assert.equal((uros.match(/class="pattern-cross"/g)||[]).length,3);
 assert.match(uros,/2026년 7월 예시.*급발진 제공 시/);
-assert.deepEqual(urosIds,['pve-4061919','pve-3521788','pve-3421426','pve-2787057','pve-2773641']);
+assert.deepEqual(urosIds,['pve-4067703','pve-4066523','pve-4061919','pve-3521788','pve-3421426','pve-2787057','pve-2773641']);
 for(const term of ['우로스','프티 우로스','E0'])
   assert.deepEqual(linked(pveResults('frontier','common',term)),urosIds);
 assert.deepEqual(linked(pveResults('frontier','uros','',true)),urosIds.filter(id=>id!=='pve-2787057'));
@@ -835,7 +835,7 @@ const latestLessons=run('directoryPage("newbie","all")');
 assert.deepEqual(cardIds(latestLessons),partitions[0]);
 assert.ok(latestLessons.includes('class="menu-back" href="#all/newbie"'));
 assert.ok(run('all("growth","newbie")').includes('href="#all/newbie/all" data-topic=""'));
-assert.deepEqual(cardIds(run('directoryPage("advanced","board")')).sort(),['advanced-4020394','advanced-4055973','advanced-4061190','advanced-4061197','board-crit']);
+assert.deepEqual(cardIds(run('directoryPage("advanced","board")')).sort(),['advanced-4020394','advanced-4055973','advanced-4061190','advanced-4061197','advanced-4067552','board-crit']);
 assert.deepEqual(cardIds(run('directoryPage("advanced","growth")')).sort(),['advanced-4061953','lunch','rank']);
 assert.deepEqual(cardIds(run('directoryPage("advanced","battle")')),['advanced-4063233','advanced-4063229','advanced-4062878','advanced-4061239','advanced-4036219']);
 assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));

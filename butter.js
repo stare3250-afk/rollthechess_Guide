@@ -1,39 +1,39 @@
-// A decorative companion in the home page's second column, below the rankings.
+// The drawings sit below the rankings. Butter walks beside the footer links.
 (() => {
   'use strict';
   const content=document.getElementById('content');
   const phone=document.getElementById('phone');
+  const footer=document.querySelector('.leaves > footer');
   const desktop=matchMedia('(min-width:1001px) and (any-pointer:fine)');
   const stage=document.createElement('div');
   stage.className='butter-stage';
   stage.setAttribute('aria-hidden','true');
   const friends=document.createElement('div');
   friends.className='crayon-friends';
+  friends.setAttribute('aria-hidden','true');
   friends.innerHTML='<span></span><span></span><span></span>';
   const canvas=document.createElement('canvas');
   canvas.id='butter';
   canvas.hidden=true;
-  stage.append(friends,canvas);
+  stage.append(canvas);
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
 
   // Normal battle sprites, eight columns per sheet. All pivots use the same floor.
   const clips={
     idle: {w:144,h:160,x:74.28,y:141.03,frames:120,ms:4367},
-    walk: {w:128,h:160,x:59.52,y:143.68,frames:24, ms:800},
+    walk: {w:128,h:160,x:59.52,y:143.68,frames:24, ms:600},
     shoot:{w:176,h:160,x:92.93,y:138.39,frames:36, ms:1500},
     low:  {w:192,h:288,x:95.30,y:266.41,frames:48, ms:2333}
   };
-  const footerText=document.createRange();
-  footerText.selectNodeContents(document.querySelector('.leaves footer'));
   // Foot clearance measured in the jump sheet. Shorten the arc in the notebook
   // without cropping the ears, moving the ground or stretching individual frames.
   const lift=[0,0,0,6,46,66,81,93,102,102,102,103,103,102,99,100,97,97,96,97,
     98,94,91,102,106,110,112,111,108,102,85,55,29,1,1,12,29,47,54,61,57,34,19,0,0,0,0,0];
   const strideLift=[22,12,1,1,1,1,11,17,19,21,23,23,22,11,1,1,1,1,7,20,22,22,22,22];
-  // Horizontal clearance in CSS pixels at full size, including the weapon.
-  const inset={walk:74,shoot:84,low:108};
-  let width=0,height=0,inView=false,left=0,span=0;
+  // Reserve horizontal clearance for each pose at the current sprite scale.
+  const inset={walk:60,shoot:68,low:88};
+  let width=0,height=0,scale=1,inView=false,left=0,span=0;
   let active=false,raf=0,start=0,current='idle',next='',duration=0,last=-1;
   // Fractions of the usable floor survive resizing and pauses between actions.
   let position=.5,from=.5,to=.5,facingRight=false,walks=0;
@@ -54,7 +54,7 @@
   function roomAtRest(){
     const x=left+span*position;
     const room=Math.min(x,width-x);
-    if(room<inset.low||position<.15||position>.85)facingRight=x<width/2;
+    if(room<inset.low*scale||position<.15||position>.85)facingRight=x<width/2;
     return room;
   }
   function rest(){
@@ -62,11 +62,11 @@
     // Face into the page near either edge. The jump and shot reach farther
     // sideways than the walking frames, so only play them where they fit.
     const room=roomAtRest();
-    const tricks=['shoot','low'].filter(k=>!clips[k].failed&&room>=inset[k]);
-    const walk=!clips.walk.failed&&(!walks||!tricks.length||(walks<2&&Math.random()<.5));
+    const tricks=['shoot','low'].filter(k=>!clips[k].failed&&room>=inset[k]*scale);
+    const walk=!clips.walk.failed&&(!walks||!tricks.length||(walks<3&&Math.random()<.72));
     next=walk?'walk':tricks[Math.floor(Math.random()*tricks.length)];
     if(next)load(next);
-    duration=walk&&(!walks||Math.random()<.6)?1300+Math.random()*1200:clips.idle.ms;
+    duration=walk?450+Math.random()*650:900+Math.random()*700;
   }
   function startWalk(){
     from=position;
@@ -75,8 +75,8 @@
     const pick=Math.random()*(before+after);
     to=pick<before?pick:from+.3+(pick-before);
     facingRight=to>from;
-    // Each half-cycle is one planted step, about 40 CSS pixels.
-    const strides=Math.max(1,Math.round(Math.abs(to-from)*span/40));
+    // Each half-cycle is one planted step, about 32 source pixels.
+    const strides=Math.max(1,Math.round(Math.abs(to-from)*span/(32*scale)));
     duration=strides*clips.walk.ms/2;
     walks++;
   }
@@ -91,9 +91,6 @@
     const clip=clips[key];
     const frame=key==='walk'?(step+3)%clip.frames:step;
     const floor=height-12;
-    // Idle is 125px tall. Reserve the tallest pose (152px) plus 24px of lift
-    // on compact pages. Use one scale for every action, even mid-jump.
-    const scale=Math.min(155/125,floor/176);
     const x=left+position*span;
     const air=key==='low'?lift[frame]:key==='walk'?strideLift[frame]:0;
     const drop=key==='low'?air*Math.max(0,1-(floor/scale-152)/106):0;
@@ -142,26 +139,29 @@
   function sync(){
     const show=desktop.matches&&document.documentElement.dataset.motion==='on';
     const feed=show&&content.querySelector('.toc .home-feed');
-    if(!feed)stage.remove();
-    else if(stage.parentNode!==feed)feed.append(stage);
+    if(!feed){
+      friends.remove();
+      stage.remove();
+    }else{
+      if(friends.parentNode!==feed)feed.append(friends);
+      if(stage.parentNode!==footer)footer.append(stage);
+    }
     width=stage.clientWidth;
-    // Keep the floor fixed and fit even the highest jump below the drawings.
-    height=Math.min(340,stage.clientHeight-friends.offsetHeight);
+    height=stage.clientHeight;
     if(!inView||document.hidden||phone.open||!width||!height){
       cancelAnimationFrame(raf);
       active=false;
       canvas.hidden=true;
       return;
     }
-    canvas.style.height=height+'px';
-    // At narrower desktop sizes the centred footer extends into this column.
-    const overlap=footerText.getBoundingClientRect().right-stage.getBoundingClientRect().left;
-    left=Math.min(width-inset.walk,Math.max(inset.walk,overlap+90));
-    span=width-left-inset.walk;
+    // The tallest pose needs 152px of headroom plus 24px of lift at 1x.
+    scale=(height-12)/176;
+    left=inset.walk*scale;
+    span=width-2*left;
     // A resize can narrow the floor after a jump or a shot was selected.
     if(active&&current!=='walk'&&span){
       const action=current==='idle'?next:current;
-      const margin=inset[action]??inset.walk;
+      const margin=(inset[action]??inset.walk)*scale;
       const min=Math.max(0,(margin-left)/span);
       position=Math.max(min,Math.min(position,(width-margin-left)/span));
       roomAtRest();
@@ -173,7 +173,7 @@
       canvas.height=Math.round(height*density);
       ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
       ctx.imageSmoothingQuality='high';
-      // Resizing clears the bitmap when portraits finish loading above us.
+      // Resizing clears the bitmap, even during a paused frame.
       if(active&&last>=0)draw(current,last);
     }
     if(active)return;

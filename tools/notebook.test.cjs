@@ -569,7 +569,7 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
 }
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['arena-4063281','arena-4062752','arena-4062101','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
+assert.deepEqual(linked(activities),['arena-4065354','arena-4065351','arena-4065156','arena-4064516','arena-4063456','arena-4063281','arena-4062752','arena-4062101','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','minigame-4059762','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-4058483','adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);

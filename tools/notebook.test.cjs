@@ -253,7 +253,7 @@ assert.deepEqual(linked(run('results("에르핀 편지")')),Array.from(run('cata
 {
   const hits=linked(run('results("에르핀*")'));
   assert.deepEqual(hits.filter(id=>!run('byId.get("'+id+'").theaterYear')),
-    ['letter-012','arena-4035278','arena-4034626','arena-4022011']);
+    ['letter-012','advanced-4069127','arena-4035278','arena-4034626','arena-4022011']);
   assert.ok(hits.includes('theater-3538570'));
 }
 assert.ok(linked(run('results("성장 40지")')).includes('level-2974883'));
@@ -608,7 +608,7 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
 }
 assert.match(activities,/data-film="contents"/);
 assert.doesNotMatch(activities,/scene-replay/);
-assert.deepEqual(linked(activities),['minigame-4066357','minigame-4066319','minigame-4059762','arena-4065354','arena-4065351','arena-4065156','arena-4064516','arena-4063456','arena-4063281','arena-4062752','arena-4062101','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','lab-gold','headquarters','clone-4036194','garden','upgrade','playground-4024423','playground-4023131','farm']);
+assert.deepEqual(linked(activities),['clone-4067949','clone-4036194','minigame-4066357','minigame-4066319','minigame-4059762','arena-4065354','arena-4065351','arena-4065156','arena-4064516','arena-4063456','arena-4063281','arena-4062752','arena-4062101','arena-4041279','arena-4037225','arena-4035278','arena-4034919','arena-4034626','arena-4032247','arena-4024867','arena-4023142','arena-4022418','arena-4022021','arena-4022011','arena-4020932','arena-4020676','arena-4020595','adventure-4058483','adventure-4057067','adventure-4056254','adventure-4056124','adventure-materials','adventure-4020468','adventure','lab-gold','headquarters','garden','upgrade','playground-4024423','playground-4023131','farm']);
 assert.deepEqual(linked(run('results("모험회 플라스틱")')),['adventure-4058483','adventure-materials']);
 assert.deepEqual(linked(run('results("생산 랩 톱니바퀴")')),['lab-gold']);
 assert.deepEqual(linked(run('results("크리스마스 패키지")')),['xmas-packs-2026']);
@@ -730,10 +730,10 @@ assert.ok(linked(pvePage('frontier','nipel')).includes('pve-3933378'));
 assert.deepEqual(linked(pvePage('constructor','toString')),['pve-4056447','pve-3884893','frontier','spell','pve-1246579']);
 assert.deepEqual(linked(pveResults('frontier','common','크브')),[]);
 assert.ok(linked(pveResults('clash','lily','크브 30지')).includes('pve-4002893'));
-assert.equal(linked(pveResults('clash','','크레용사용')).length,4);
-assert.equal(linked(pvePage('clash')).length,15);
-assert.equal(linked(pveResults('clash','','',true)).length,10);
-assert.equal((pveResults('clash','','',true).match(/class="boss-type" data-tone="pve">공략/g)||[]).length,10);
+assert.equal(linked(pveResults('clash','','크레용사용')).length,5);
+assert.equal(linked(pvePage('clash')).length,16);
+assert.equal(linked(pveResults('clash','','',true)).length,11);
+assert.equal((pveResults('clash','','',true).match(/class="boss-type" data-tone="pve">공략/g)||[]).length,11);
 assert.match(pveResults('clash','',''),/class="boss-type" data-tone="(?:stats|memo)">(?:통계|일반)/);
 assert.equal(linked(pvePage('abyss')).length,11);
 assert.equal(linked(pvePage('clash2')).length,7);
@@ -836,8 +836,8 @@ assert.deepEqual(cardIds(latestLessons),partitions[0]);
 assert.ok(latestLessons.includes('class="menu-back" href="#all/newbie"'));
 assert.ok(run('all("growth","newbie")').includes('href="#all/newbie/all" data-topic=""'));
 assert.deepEqual(cardIds(run('directoryPage("advanced","board")')).sort(),['advanced-4020394','advanced-4055973','advanced-4061190','advanced-4061197','advanced-4067552','board-crit']);
-assert.deepEqual(cardIds(run('directoryPage("advanced","growth")')).sort(),['advanced-4061953','lunch','rank']);
-assert.deepEqual(cardIds(run('directoryPage("advanced","battle")')),['advanced-4063233','advanced-4063229','advanced-4062878','advanced-4061239','advanced-4036219']);
+assert.deepEqual(cardIds(run('directoryPage("advanced","growth")')).sort(),['advanced-4061953','advanced-4068041','advanced-4069127','lunch','rank']);
+assert.deepEqual(cardIds(run('directoryPage("advanced","battle")')),['advanced-4068503','advanced-4063233','advanced-4063229','advanced-4062878','advanced-4061239','advanced-4036219']);
 assert.ok(partitions[2].includes('tasks')&&partitions[2].includes('daily-shop'));
 for(const id of groups){
   const pool=cardIds(run('all("","'+id+'")'));

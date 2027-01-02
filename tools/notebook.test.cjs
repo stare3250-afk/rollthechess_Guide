@@ -536,7 +536,7 @@ assert.deepEqual(cardIds(run('all("","archive","missing")')),archiveIds);
   assert.ok(theater.includes('class="menu-back" href="#all/archive"'));
   const ids=archiveIds.filter(id=>run('byId.get("'+id+'").archiveGroup')==='theater');
   const albums=['3697729','3787292','3793394','3910004'];
-  const covers=['art/theater/erpin','art/theater/tig-uros','art/theater/silvia-vivi','art/theater/yomi'];
+  const covers=['art/theater/erpin','art/theater/tig-uros','art/theater/silvia-vivi','art/theater/arel'];
   const sections=years.map((y,i)=>{
     const html=run('directoryPage("archive","theater","'+y+'")');
     assert.ok(html.includes('class="menu-back" href="#all/archive/theater"'));

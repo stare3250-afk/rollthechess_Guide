@@ -18,12 +18,13 @@
 
 # 테마극장 연차 표지
 
-연차 선택 카드에 쓰는 정지 화면이다. 원작은 에피드게임즈의 트릭컬 리바이브이며, [Trickcal Wiki](https://wiki.cheeky.tsuncloud.com/korea)의 한국 서버 뷰어에서 장면을 확인했다.
+연차 선택 카드와 모음집에 쓰는 정지 화면이다. 원작은 에피드게임즈의 트릭컬 리바이브다. 1~3년차 장면은 [Trickcal Wiki](https://wiki.cheeky.tsuncloud.com/korea)의 한국 서버 뷰어에서 확인했다.
 
 - `theater/erpin.webp`는 메인 스토리 [1부 1장 8화 「반란에 뒤집어지기」](https://story.cheeky.tsuncloud.com/korea/101001/101001008) 끝에 나오는 [에르핀의 눈물](https://wiki.cheeky.tsuncloud.com/korea/spines/highlight-chapter01-1)이다.
 - `theater/tig-uros.webp`는 [「그을음 끝에 피어나는 빛무리」 16화](https://story.cheeky.tsuncloud.com/korea/107103/107103016)에서 [티그와 우로스가 검을 맞대는 장면](https://wiki.cheeky.tsuncloud.com/korea/spines/urosscene-2)이다.
 - `theater/silvia-vivi.webp`는 [「은빛 껍질 속의 너의 진심」 9화](https://story.cheeky.tsuncloud.com/korea/107137/107137009)의 [실비아와 비비가 나무 아래 있는 장면](https://wiki.cheeky.tsuncloud.com/korea/spines/highlight-silvia)이다.
-- `theater/yomi.webp`는 [「달빛 바라보는 꽃」](https://story.cheeky.tsuncloud.com/korea/107065)에서 [요미가 보름달 아래 꽃밭을 걷는 장면](https://wiki.cheeky.tsuncloud.com/korea/spines/highlight-yomi)이다.
+- `theater/arel.webp`는 [「별빛을 받드는 마음」 공식 안내](https://game.naver.com/lounge/Trickcal/board/detail/8638581)의 테마극장 로비에서 아르엘이 작은 별을 가리키는 장면을 잘라 썼다.
+- 이전 4년차 표지 `theater/yomi.webp`는 [「달빛 바라보는 꽃」](https://story.cheeky.tsuncloud.com/korea/107065)에서 [요미가 보름달 아래 꽃밭을 걷는 장면](https://wiki.cheeky.tsuncloud.com/korea/spines/highlight-yomi)이다.
 
 # 테마극장 글 썸네일
 
